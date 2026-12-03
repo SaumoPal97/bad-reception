@@ -2185,3 +2185,11 @@
   - The painter skips bad data instead of throwing: any non-finite number, an unknown colour, a negative radius (which would make `ellipse` throw) or a polygon with fewer than 3 points. A non-finite or non-positive scale paints nothing. It never changes `globalAlpha` or the transform.
 - Counterexamples and bugs: None found by reading. The tests were not run in this session because only file tools were allowed. `npm test` and `npm run lint` still need to be run by the operator.
 - Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-04
+
+- Operator check for `popup`: 1623 tests pass and one times out (reception-effects Property 14 takes over 6 seconds on a busy machine); lint and build are clean. The real toolbar popup was driven in Chromium 159 over the DevTools protocol: signal text, bars and stage name follow the stored signal; Demo mode shows its label and the tuner; the tuner sets the signal; a 25-second demo focus session counts down, completes and adds 40; cancelling records "you cancelled it"; Tab reaches every control. A popup opened as a tab cannot send control messages, as designed (the worker requires a sender with no tab).
+- Hooks in headless sessions: a probe in an empty folder showed `PreToolUse` and `PostFileSave` command hooks fire in non-interactive CLI runs, and Vitest's result file is rewritten after tasks, so the test hook runs too. `PostTaskExec` fires only when a task is run through the task tool, so the new commit hook listens for a saved `tasks.md` instead.
+- Real logged-in instagram.com, read with DevTools: the left navigation rail is a plain `div` (72 px wide, no role, outside `main`), so `findNavigation` never matched it and the phone layers covered it. x.com matched as designed.
+- Change of direction from the owner after trying the extension on real YouTube and Instagram: a device frame around the whole window, effects over the whole screen, and a block at signal 0. Steering updated; the `device-frame` spec follows.
+- `try-it-page` is paused after its pure modules (tasks 1 to 13) so the device frame can go first.
