@@ -44,9 +44,13 @@
  * button sits on the shadow root beside the `aria-hidden` wrapper, so it is the one
  * injected element that takes pointer events and focus. Each frame it is placed by
  * `indicatorPlacement` (`placeIndicator` at the top right of the feed area, or of the
- * viewport with no feed area, clear of `options.avoid()`), shows the Displayed_Reading's
+ * viewport with no Feed_Region, clear of `options.avoid()`), shows the Displayed_Reading's
  * `bars`, is hidden while `showControl` is false, and reports each use through
- * `options.onUse(event.timeStamp)`, on the same clock as the frame time.
+ * `options.onUse(event.timeStamp)`, on the same clock as the frame time. With a
+ * Feed_Region (or a `screen`) the indicator and the calm label are kept by
+ * `confineIndicator` and `confineToArea` wholly inside the feed area's visible part, and
+ * hidden when they do not fit, so no phone layer is ever drawn outside that box, even when
+ * it is scrolled partly or wholly out of the viewport.
  *
  * Pixel_Fallback: at mount the filter `<svg>` is built in the shadow root first, then
  * `pixelFilterUsable(shadow.root, options.pixelFilter)` (the Pixel_Filter_Check) runs once.
@@ -276,6 +280,75 @@ export function phoneCalmFilter(look: PhoneLook): string {
   if (desaturation > 0) parts.push(`grayscale(${filterNum(desaturation)})`);
   if (dimming > 0) parts.push(`brightness(${filterNum(1 - 0.6 * dimming)})`);
   return parts.length === 0 ? 'none' : parts.join(' ');
+}
+
+/**
+ * Float tolerance when checking that a placed box lies inside the feed area, in CSS px.
+ */
+const INSIDE_TOLERANCE = 1e-6;
+
+/** True when `inner` lies wholly inside `outer` (edges may touch), up to float tolerance. */
+function insideBox(inner: Box, outer: Box): boolean {
+  if (!finiteBox(inner) || !finiteBox(outer)) return false;
+  return (
+    inner.left >= outer.left - INSIDE_TOLERANCE &&
+    inner.top >= outer.top - INSIDE_TOLERANCE &&
+    inner.left + inner.width <= outer.left + outer.width + INSIDE_TOLERANCE &&
+    inner.top + inner.height <= outer.top + outer.height + INSIDE_TOLERANCE
+  );
+}
+
+/**
+ * Keeps a box drawn beside the feed (the calm searching label) inside the feed area.
+ *
+ * `box` and `area` are in viewport coordinates; `anchored` is true when the renderer has a
+ * Feed_Region (or a `screen`) box this frame, even one wholly outside the viewport.
+ *
+ * Invariants: pure and never throws; null when `box` is null; `box` unchanged when
+ * `anchored` is false (no Feed_Region: the viewport is the anchor, Requirement 19.5);
+ * otherwise `box` exactly when `area` is not null and `box` lies wholly inside it, else
+ * null. So with a Feed_Region nothing is ever drawn outside the part of it that is in
+ * the viewport (try-it-page task 26.2).
+ */
+export function confineToArea(box: Box | null, anchored: boolean, area: Box | null): Box | null {
+  if (box === null) return null;
+  if (!anchored) return box;
+  if (area === null) return null;
+  return insideBox(box, area) ? box : null;
+}
+
+/**
+ * Keeps the Reception_Indicator inside the feed area.
+ *
+ * `placement` is `indicatorPlacement`'s result (in the Shadow_Host's coordinates),
+ * `origin` the host's top-left and `area` the feed area, both in viewport coordinates.
+ *
+ * Invariants: pure and never throws; null when `placement` is null; `placement` unchanged
+ * when `anchored` is false (Requirement 19.5); otherwise null unless `area` is not null and
+ * the INDICATOR_WIDTH × INDICATOR_HEIGHT box at the placement lies wholly inside `area`, in
+ * which case the same left and top are returned, with `lift` kept only when the box moved
+ * up by `lift` is still inside `area` (else 0). So with a Feed_Region the control, raised
+ * or not, is never drawn outside the part of it that is in the viewport, and it is hidden
+ * when that part is too small or empty (try-it-page task 26.2).
+ */
+export function confineIndicator(
+  placement: IndicatorPlacement | null,
+  anchored: boolean,
+  area: Box | null,
+  origin: IndicatorOrigin,
+): IndicatorPlacement | null {
+  if (placement === null) return null;
+  if (!anchored) return placement;
+  if (area === null) return null;
+  const box: Box = {
+    left: placement.left + origin.left,
+    top: placement.top + origin.top,
+    width: INDICATOR_WIDTH,
+    height: INDICATOR_HEIGHT,
+  };
+  if (!insideBox(box, area)) return null;
+  const lifted: Box = { ...box, top: box.top - placement.lift };
+  return insideBox(lifted, area) ? placement : { ...placement, lift: 0 };
 }
 
 /** The feed layers a renderer creates. */
@@ -939,6 +1012,8 @@ function inertHandle(): RendererHandle {
  *   `showControl` is set and `indicatorPlacement` finds a spot clear of every `avoid()`
  *   box, with `phoneLook(reading, calm).bars` filled, and each click on it calls
  *   `options.onUse(event.timeStamp)` once (Requirements 9.11, 10.1 to 10.5, 20.1 to 20.4);
+ *   with a Feed_Region or `screen` box it is shown only wholly inside the feed area, so
+ *   it is hidden while that box is out of the viewport (`confineIndicator`);
  * - styles are written only when their value changes; the Feed_Region and every other
  *   Host_DOM node are only read from;
  * - feed images (`options.images(feed)`, once when the feed is watched and on every
@@ -1070,6 +1145,7 @@ function buildPhoneRenderer(options: PhoneRendererOptions): RendererHandle {
     readonly dpr: number;
     readonly navs: readonly Box[];
     readonly origin: IndicatorOrigin;
+    readonly anchored: boolean;
     readonly areaInViewport: Box | null;
     readonly area: Box | null;
   } => {
@@ -1082,10 +1158,12 @@ function buildPhoneRenderer(options: PhoneRendererOptions): RendererHandle {
     const origin: IndicatorOrigin =
       hostBox === null ? { left: 0, top: 0 } : { left: hostBox.left, top: hostBox.top };
     const feed = options.feed !== null && options.feed.isConnected ? options.feed : null;
-    const base = { feed, viewport, dpr, navs, origin };
     // With `screen` given (device-frame 5.4) its box replaces the Feed_Region's box.
     const feedBox =
       options.screen !== undefined ? options.screen() : feed === null ? null : boxOf(feed);
+    // Anchored: there is a Feed_Region (or Screen) box, in the viewport or not, so nothing
+    // may be drawn outside its visible part (try-it-page task 26.2).
+    const base = { feed, viewport, dpr, navs, origin, anchored: feedBox !== null };
     if (feedBox === null) return { ...base, areaInViewport: null, area: null };
     const areaInViewport = phoneFeedArea(feedBox, viewport, navs, dpr);
     if (areaInViewport === null) return { ...base, areaInViewport, area: null };
@@ -1120,20 +1198,26 @@ function buildPhoneRenderer(options: PhoneRendererOptions): RendererHandle {
 
     // Decide.
     const plan = phoneLayerPlan(input.reading, input.calm, usable);
-    // At the top right of the feed area, or of the viewport with no feed area (19.5).
+    // At the top right of the feed area, or of the viewport with no Feed_Region (19.5). With
+    // a Feed_Region it is kept inside the feed area's visible part, or hidden (task 26.2).
+    const origin = measured.origin;
     const indicatorBox = input.showControl
-      ? indicatorPlacement(
+      ? confineIndicator(
+          indicatorPlacement(
+            measured.areaInViewport,
+            measured.navs,
+            measured.viewport,
+            origin,
+            measured.dpr,
+          ),
+          measured.anchored,
           measured.areaInViewport,
-          measured.navs,
-          measured.viewport,
-          measured.origin,
-          measured.dpr,
+          origin,
         )
       : null;
     // Beside the indicator's unraised box; worked out in normal mode too, so the label
     // keeps its spot while it fades out after the Calm_Flag turns off.
-    const origin = measured.origin;
-    const labelInViewport =
+    const labelInViewport = confineToArea(
       indicatorBox === null
         ? null
         : calmLabelBox(
@@ -1148,7 +1232,10 @@ function buildPhoneRenderer(options: PhoneRendererOptions): RendererHandle {
             labelLayout.width,
             labelLayout.height,
             measured.dpr,
-          );
+          ),
+      measured.anchored,
+      measured.areaInViewport,
+    );
     const calmLabel: Box | null =
       labelInViewport === null
         ? null

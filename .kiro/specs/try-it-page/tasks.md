@@ -354,10 +354,11 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - This commit also carries the narrow Signal_Panel fix in `src/demo/styles.css` recorded after task 19.
   - _Requirements: 5.1, 5.3, 5.5_
 
-- [ ] 26.2 Keep the phone layers inside the Phone_Screen when it is scrolled out of view
+- [x] 26.2 Keep the phone layers inside the Phone_Screen when it is scrolled out of view
   - Operator finding: at 360 × 740, with the handset below the fold, the reception-bars indicator is drawn at the top right of the viewport over the page title; with `?mode=phone` it sits inside the handset's screen.
   - Every phone layer, the indicator included, stays inside the mount's own screen box: clipped to it when the box is partly outside the viewport and hidden when it is wholly outside. Add a test.
-  - _Requirements: 12.1, 13.5, 18.6_
+  - Fixed in the Phone_Renderer (`confineIndicator` and `confineToArea` in `src/content/phone/renderer.ts`): with a Feed_Region or `screen` box, the Reception_Indicator and the calm searching label are shown only wholly inside the visible feed area. With no Feed_Region at all the viewport fallback of reception-effects 19.5 is unchanged. Tests in `tests/content/phone/confine.test.ts` and `confine.property.test.ts`.
+  - _Requirements: 18.6; reception-effects 19.5, 20.3_
 
 ## Notes
 
