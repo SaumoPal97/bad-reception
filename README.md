@@ -20,7 +20,7 @@ Bad Reception keeps one number, your **signal**, from 100 down to 0. It is share
 As the signal falls, the screen gets worse, in six stages.
 
 - **On YouTube** an old television cabinet is drawn around the whole browser window, and everything on its screen decays: a little snow, then ghosting, then heavy snow with the colour draining away and the picture rolling, then almost nothing but static, then a sign-off and a test card.
-- **On Instagram and X** the window sits inside an old handset: the bars drop, pictures arrive line by line, the feed breaks into blocks, the colours collapse into a green-grey LCD, and at zero the screen reads No Service.
+- **On Instagram and X** the tab moves into its own phone-sized window, so the site lays itself out for a phone, and an old handset is drawn around it: the bars drop, pictures arrive line by line, the feed breaks into blocks, the colours collapse into a green-grey LCD, and at zero the screen reads No Service. (Turn **Phone window** off in the popup to stay in the tab; a phone-sized handset is then drawn over the feed and the rest of the window is covered.)
 
 **While there is signal, the site works**; it just gets steadily less worth watching. **At zero it is off the air:** the screen is fully covered, the site takes no clicks, scrolling or key presses, and its video and sound are paused, until you have been away long enough for some signal to return. The page itself is never navigated, reloaded or rewritten, and you can always close the tab.
 
@@ -28,7 +28,7 @@ You can drag the **antenna** on the cabinet (or raise the phone) for a burst of 
 
 | On YouTube | On Instagram and X | The popup |
 |---|---|---|
-| ![An old television cabinet around the browser window](docs/screenshots/tv-window.png) | ![An old handset around the browser window](docs/screenshots/phone-window.png) | ![The popup with reception bars and a focus session](docs/screenshots/popup.png) |
+| ![An old television cabinet around the browser window](docs/screenshots/tv-window.png) | ![An old handset over the feed](docs/screenshots/phone-window.png) | ![The popup with reception bars and a focus session](docs/screenshots/popup.png) |
 
 ## Install
 
@@ -44,7 +44,7 @@ Chrome 120 or later.
 
 Everything stays on your machine.
 
-- Permissions: `storage` (your signal and settings) and `alarms` (to settle the signal and finish focus sessions). Nothing else.
+- Permissions: `storage` (your signal and settings) and `alarms` (to settle the signal and finish focus sessions). Nothing else. Moving a tab into the phone window needs no permission.
 - Content scripts run only on `youtube.com`, `instagram.com`, `x.com` and `twitter.com`.
 - The extension makes no network requests. The build fails if a network call appears in any bundle.
 
@@ -84,7 +84,7 @@ No runtime dependencies.
 
 All of the application code was written by Kiro, spec first.
 
-- **Specs** (`.kiro/specs/`): seven features, each as requirements, a design with numbered correctness properties, and small tasks. 122 requirements, 102 correctness properties, 339 tasks.
+- **Specs** (`.kiro/specs/`): seven features, each as requirements, a design with numbered correctness properties, and small tasks. 127 requirements, 109 correctness properties, 353 tasks.
 - **Property-based tests**: every correctness property has a fast-check test, tagged with the spec and property it checks.
 - **Steering** (`.kiro/steering/`): the product rules, the technical limits, the folder structure, the look of each stage, and the accessibility limits.
 - **Hooks, agents and MCP** (`.kiro/hooks/`, `.kiro/agents/`, `.kiro/settings/mcp.json`): tests after each task, lint on save, a guard against network code, a manifest check, a build-log entry and a commit per task; an effects agent and a reviewer; a Playwright server for screenshots.
