@@ -24,10 +24,14 @@ const tasksFile = relative(root, resolve(filePath));
 const spec = tasksFile.match(/^\.kiro\/specs\/([^/]+)\/tasks\.md$/)?.[1];
 if (!spec) process.exit(0);
 
-// Task lines that are ticked now and were not ticked in the last commit.
-const diff = git('diff', '-U0', 'HEAD', '--', tasksFile).stdout;
+// Task lines that are ticked now and were not ticked in the last commit. A tasks file
+// that git has never seen is compared against nothing, so every ticked line counts.
+const tracked = git('ls-files', '--error-unmatch', '--', tasksFile).status === 0;
+const added = tracked
+  ? git('diff', '-U0', 'HEAD', '--', tasksFile).stdout.split('\n')
+  : readFileSync(resolve(root, tasksFile), 'utf8').split('\n').map((line) => `+${line}`);
 const done = [];
-for (const line of diff.split('\n')) {
+for (const line of added) {
   const match = line.match(/^\+\s*- \[x\]\*?\s+(\d+(?:\.\d+)*)\.?\s+(.+?)\s*$/);
   if (match) done.push({ id: match[1], title: match[2] });
 }

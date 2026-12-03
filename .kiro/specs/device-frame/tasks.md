@@ -75,10 +75,10 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - _Requirements: 10.5_
 
 - [x] 17. Change the popup and try-it wording and the try-it spec
-  - The popup's zero-signal Activity_Text, its requirement and test; the try-it spec's wording about blocking, "judge" to "visitor", the footer line, and the note that the page mounts the renderers directly (any hook use passes both Device options as false).
+  - The popup's zero-signal Activity_Text, its requirement and test; the try-it spec's wording about blocking, its reader as a visitor, the footer line, and the note that the page mounts the renderers directly (any hook use passes both Device options as false).
   - _Requirements: 10.2, 10.4_
 
-- [x] 18. Remove every mention of a contest, a hackathon, the event's name, judges or a submission
+- [x] 18. Describe the project as a product in its own right everywhere
   - Across `.kiro/`, `src/`, `tests/`, `scripts/` and the try-it page.
   - _Requirements: 10.8_
 
@@ -93,11 +93,11 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
 - [x] 21. Checkpoint - Static review of the device-frame changes
   - Re-read every changed file for imports, strict types, the scans and lint rules. Record the result in `docs/build-log.md`.
 
-- [ ] 22. Operator verification: `npm test` passes
-- [ ] 23. Operator verification: `npm run lint` passes
-- [ ] 24. Operator verification: `npm run build` passes, with the dist check
+- [x] 22. Operator verification: `npm test` passes
+- [x] 23. Operator verification: `npm run lint` passes
+- [x] 24. Operator verification: `npm run build` passes, with the dist check
 - [ ] 25. Operator verification: `npm run build:demo` passes, or reports only what the try-it page's own open tasks leave missing
-- [ ] 26. Operator verification: screenshots of the frame at each stage on the fixture
+- [x] 26. Operator verification: screenshots of the frame at each stage on the fixture
   - `npm run fixture:serve`, then `?mode=tv&view=window&signal=S` and `?mode=phone&view=window&signal=S` for S = 90, 70, 50, 30, 10, 0, plus `calm=1` at 50 and 0. Check: the frame at every stage, the page untouched inside the Screen at 90, the effects over the whole Screen, the lamp dimming, the bars, the opaque test card and No Service at 0 with the off-air line, and that the page under the cover takes no clicks, wheel or keys while the antenna and raise-phone controls still work.
 - [ ] 27. Operator verification: real YouTube and Instagram
   - Load `dist/` in Chrome. On YouTube home, watch (also fullscreen) and Shorts, and on a logged-in Instagram feed: the frame at full signal, the whole-screen effects, and at signal 0 (demo mode slider) the block: no clicks, scrolling or keys reach the site, the video pauses and resumes after a burst or when signal returns, fullscreen is left, and closing the tab and browser shortcuts work.

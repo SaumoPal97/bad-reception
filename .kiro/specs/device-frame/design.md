@@ -139,7 +139,7 @@ The Device reads the page (media state, fullscreen element) and calls `pause`, `
 
 - `reception-effects`: the clauses stating that nothing is blocked, that overlays never take pointer events, that the page's controls and navigation are never covered, that audio is never stopped, and that the Viewport_Screen leaves the masthead and guide clear, are amended in place with a pointer to this spec. Tests that asserted those rules for the hook are changed; renderer-level rules (renderer layers take no pointer events, renderers never pause media) still hold and keep their tests.
 - `popup`: the zero-signal Activity_Text says the site is off the air and blocked until signal returns.
-- `try-it-page`: the page mounts the renderers directly, so it has no window frame and no block; wording about never blocking is changed; "judge" becomes "visitor"; the footer line names no event.
+- `try-it-page`: the page mounts the renderers directly, so it has no window frame and no block; wording about never blocking is changed; the page addresses a visitor; the footer line only says the artwork is drawn in code.
 
 ## Error handling
 

@@ -158,4 +158,4 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 5. THE `reception-effects` requirements, design and tests that state the old rules (nothing blocked, overlays never take pointer events, the page's controls and navigation never covered, audio never stopped) SHALL be amended where they stand, pointing to this spec.
 6. THE popup stylesheet SHALL NOT fix the height of `html` or `body`, so Chrome can grow the popup when a session's outcome text appears.
 7. THE Property 14 test in `tests/content/shared/effects-model.property.test.ts` SHALL run well under its 5 second timeout without weakening what it checks.
-8. THE specs, code, comments and try-it page SHALL contain no mention of a contest, a hackathon or the event's name, judges or a submission; the try-it page addresses a visitor.
+8. THE specs, code, comments and try-it page SHALL describe Bad Reception as a product in its own right; the try-it page addresses a visitor.
