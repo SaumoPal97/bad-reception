@@ -5,6 +5,7 @@ import { calmFlag } from './calm';
 import { TREATMENT_Z_INDEX, mountDevice, type DeviceHandle } from './device';
 import { browserRenderEnv } from './dom';
 import { modelFrame, modelUse, startModel, type EffectsModel } from './effects-model';
+import { HANDSET_SCREEN_LIMITS } from './frame-layout';
 import type { Box } from './layout';
 import type { SignalReading } from './reading';
 import type { ReadingSource } from './reading-source';
@@ -13,6 +14,7 @@ import {
   YOUTUBE_PLAYER_Z_INDEX,
   findFeed,
   findFeedImages,
+  findMainColumn,
   findYouTubePlayer,
   type YouTubeElements,
 } from './selectors';
@@ -201,7 +203,9 @@ function combined(handles: readonly RendererHandle[]): RendererHandle {
  *   5.1, 5.2, 26.3, 26.6);
  * - while the Classification's intent is `untracked` no Device and no renderer exist
  *   (26.4); otherwise one Device (`mountDevice`, the TV_Cabinet in Mode `tv`, the Handset
- *   in Mode `phone`) frames the window at every signal (device-frame 4.1);
+ *   in Mode `phone`) frames the window at every signal (device-frame 4.1); the Handset gets
+ *   the site's Screen width limits and `findMainColumn` for its Main_Column (device-frame
+ *   task 30);
  * - Mode `tv`: on every YouTube page a Whole_Screen_Treatment (`mountTvRenderer` with no
  *   Picture_Source, fitted to `device.screen()`, z-index TREATMENT_Z_INDEX); on `watch` and
  *   `shorts` the player renderer too, inside the player at z-index 11 under its controls,
@@ -379,14 +383,21 @@ export function createEffectsHook(options: EffectsHookOptions = {}): EffectsHook
       lastIdle = false;
     };
 
-    const ensureDevice = (): void => {
+    const ensureDevice = (key: ScreenKey): void => {
       if (win === null || device !== null || failed) return;
+      const doc = win.document;
+      const site = key === 'feed-x' ? 'x' : 'instagram';
       device = mountDevice(win, {
         kind: mode,
         windowFrame,
         offAirBlock,
         onUse,
         onError,
+        // The Handset goes over the site's Main_Column (device-frame task 30).
+        handset:
+          mode === 'phone'
+            ? { limits: HANDSET_SCREEN_LIMITS[site], column: () => findMainColumn(doc, site) }
+            : undefined,
       });
     };
 
@@ -407,7 +418,7 @@ export function createEffectsHook(options: EffectsHookOptions = {}): EffectsHook
           return;
         }
 
-        ensureDevice();
+        ensureDevice(key);
         if (failed) return;
         const doc = win.document;
         const nowMs = win.performance.now();

@@ -29,6 +29,7 @@ import {
 } from '../../../src/content/shared/device';
 import { browserRenderEnv } from '../../../src/content/shared/dom';
 import { modelFrame, modelUse, startModel } from '../../../src/content/shared/effects-model';
+import { HANDSET_SCREEN_LIMITS } from '../../../src/content/shared/frame-layout';
 import type { Box } from '../../../src/content/shared/layout';
 import { readingForSignal, type SignalReading } from '../../../src/content/shared/reading';
 import type { FrameInput, RendererHandle } from '../../../src/content/shared/renderer-types';
@@ -438,15 +439,31 @@ function buildPhonePage(stage: HTMLElement): {
 }
 
 /**
- * The `window` view (device-frame Requirement 10.3): the Device around the whole window,
- * with the window frame and the off-air block on, over the home-grid page (TV) or the feed
- * page (phone), and the Whole_Screen_Treatment fitted to the Device's Screen, as the
- * Effects_Hook mounts them on the real sites. While Blocked the page, this fixture's
- * controls included, takes no input: change the signal through the URL.
+ * The `window` view (device-frame Requirement 10.3): the Device around the whole window
+ * (TV) or the phone-sized Handset over the feed column (phone, task 30), with the window
+ * frame and the off-air block on, over the home-grid page (TV) or the feed page (phone),
+ * and the Whole_Screen_Treatment fitted to the Device's Screen, as the Effects_Hook mounts
+ * them on the real sites. The page is built first, so the Handset's first measurement
+ * already finds the column. The Handset takes the X limits, since the fixture's column is
+ * 600 px wide like X's. While Blocked the page, this fixture's controls included, takes no
+ * input, and in phone mode the Backdrop always covers the controls panel: change the
+ * signal through the URL.
  */
 function mountWindow(stage: HTMLElement): void {
   const kind = current.mode;
-  device = mountDevice(win, { kind, windowFrame: true, offAirBlock: true, onUse, onError });
+  const phonePage = kind === 'phone' ? buildPhonePage(stage) : null;
+  if (kind === 'tv') buildViewportPage(stage);
+  device = mountDevice(win, {
+    kind,
+    windowFrame: true,
+    offAirBlock: true,
+    onUse,
+    onError,
+    handset:
+      phonePage === null
+        ? undefined
+        : { limits: HANDSET_SCREEN_LIMITS.x, column: () => boxOf(phonePage.feed) },
+  });
   const screen = (): Box | null => device?.screen() ?? null;
   const common = {
     frame,
@@ -456,8 +473,7 @@ function mountWindow(stage: HTMLElement): void {
     zIndex: TREATMENT_Z_INDEX,
     onError,
   };
-  if (kind === 'tv') {
-    buildViewportPage(stage);
+  if (phonePage === null) {
     handle = mountTvRenderer({
       ...common,
       mount: doc.documentElement,
@@ -466,11 +482,10 @@ function mountWindow(stage: HTMLElement): void {
       avoid: () => [],
     });
   } else {
-    const page = buildPhonePage(stage);
     handle = mountPhoneRenderer({
       ...common,
       mount: doc.documentElement,
-      feed: page.feed,
+      feed: phonePage.feed,
       images: feedImages,
       screen,
       avoid: () => [],
@@ -541,7 +556,7 @@ function buildControls(panel: HTMLElement): void {
     option('tv:viewport', 'TV: Viewport_Screen', choice === 'tv:viewport'),
     option('tv:window', 'TV: cabinet around the window', choice === 'tv:window'),
     option('phone', 'Phone: social feed', choice === 'phone'),
-    option('phone:window', 'Phone: handset around the window', choice === 'phone:window'),
+    option('phone:window', 'Phone: handset over the feed column', choice === 'phone:window'),
   );
   screenSelect.addEventListener('change', () => {
     const value = screenSelect.value;

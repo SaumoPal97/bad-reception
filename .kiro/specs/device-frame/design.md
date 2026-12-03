@@ -188,7 +188,7 @@ The Device reads the page (media state, fullscreen element) and calls `pause`, `
 
 ## Fixture
 
-`view=window` (both modes) mounts the Device with `windowFrame` and `offAirBlock` on, the TV Viewport_Screen page or the phone feed page under it, and the renderer fitted to `device.screen()`. `parseParams` keeps `window` in phone mode, and `formatParams` writes `view` in phone mode only for `window`. In phone mode the Device gets the X limits and the feed column (`#phone-screen`, 600 px wide) as its Main_Column, so the Handset sits over it; the Backdrop also covers the fixture's controls panel, so the signal is changed through the URL.
+`view=window` (both modes) mounts the Device with `windowFrame` and `offAirBlock` on, the TV Viewport_Screen page or the phone feed page under it, and the renderer fitted to `device.screen()`. `parseParams` keeps `window` in phone mode, and `formatParams` writes `view` in phone mode only for `window`. In phone mode the Device gets the X limits and the feed column (`#feed`, 600 px wide) as its Main_Column, so the Handset sits over it; the Backdrop also covers the fixture's controls panel, so the signal is changed through the URL.
 
 ## Changes to other specs
 

@@ -2539,3 +2539,15 @@
   - The fixture's controls panel is covered by the Backdrop in `view=window` phone mode; the signal is changed through the URL, as the fixture already says for the blocked state.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. The look and the settling need a browser.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 34 (Wire the Main_Column into the hook and the fixture).
+- Built:
+  - `src/content/shared/mount.ts`: `ensureDevice` now takes the Screen key and gives the phone Device `handset: { limits: HANDSET_SCREEN_LIMITS[site], column: () => findMainColumn(document, site) }`, with `site` `x` for `feed-x` and `instagram` otherwise. The TV Device gets no `handset`. The hook's doc comment says so.
+  - `tests/browser/fixture/fixture.ts`: `mountWindow` builds the page before it mounts the Device, so the first measurement already finds the column, and in phone mode passes the X limits and the feed's box (`#feed`, 600 px wide like X's column) as the Main_Column. The screen menu now says "Phone: handset over the feed column".
+- Decisions:
+  - The fixture uses X's limits, because its column is 600 px wide; with Instagram's the Screen would be cut to 480 px and the fixture would not show the Handset taking the column's width.
+  - The site comes from the Screen key the hook already computes, so the hook reads no new state.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
+- Kiro features used: specs, steering files, hooks.

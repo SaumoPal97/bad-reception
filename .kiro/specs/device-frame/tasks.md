@@ -133,7 +133,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - In `src/content/shared/device.ts`: `DeviceOptions.handset`, the layout from `handsetFrame`, the Backdrop pieces, the rounded shell, the full Keypad_Deck and the Deck_Strip from one set of part elements, the wheel and touch guard, `screen()` from the current layout, and the measuring and settling of the Main_Column with its timer, MutationObserver and listeners, all removed on teardown. The TV_Cabinet is unchanged.
   - _Requirements: 3.1, 4.3, 5.3, 11.9, 12.2 to 12.4_
 
-- [ ] 34. Follow-up: wire the Main_Column into the hook and the fixture
+- [x] 34. Follow-up: wire the Main_Column into the hook and the fixture
   - `src/content/shared/mount.ts` passes `handset` with the site's limits and `findMainColumn` to the phone Device. The fixture's `mode=phone&view=window` passes the X limits and the feed column's box.
   - _Requirements: 10.3, 12.1, 12.2_
 
