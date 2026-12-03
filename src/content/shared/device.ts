@@ -15,8 +15,10 @@
  *   or No Service panel is what shows, and nothing of the site can show through.
  *
  * Every decision comes from the pure modules: `frameLayout`/`bareLayout` place the TV's
- * parts, `handsetFrame` places the Handset's body, Screen, parts and Backdrop from the
- * column `settleColumn` has placed (bars, earpiece grille and badge above the Screen; soft
+ * parts, `phoneFrame` places the Handset's body, Screen, parts and Backdrop: in a window
+ * 600 px wide or less the Slim_Handset (a top strip with the bars, badge, earpiece grille and
+ * Raise_Phone_Control, thin sides and a chin; tasks 37 to 41), otherwise `handsetFrame` from
+ * the column `settleColumn` has placed (bars, earpiece grille and badge above the Screen; soft
  * keys, D-pad, keypad and the Raise_Phone_Control below, or the Deck_Strip on a short
  * window), `deviceView` decides the block, the lamp and the bars, `swallowsEvent`,
  * `preventsEvent` and `preventsKey` decide the Input_Filter, and `planPause`/`planResume`
@@ -56,7 +58,7 @@ import {
   HANDSET_SCREEN_LIMITS,
   bareLayout,
   frameLayout,
-  handsetFrame,
+  phoneFrame,
   type DeviceKind,
   type FrameLayout,
   type HandsetFrame,
@@ -191,7 +193,7 @@ const CAP_ROWS = 7;
 const BADGE_PAD_X = 5;
 const BADGE_PAD_Y = 3;
 
-/** The Handset's drawn parts, placed from `handsetFrame`. */
+/** The Handset's drawn parts, placed from `phoneFrame`. */
 interface HandsetParts {
   readonly lcd: HTMLElement;
   readonly badge: HTMLElement;
@@ -303,6 +305,14 @@ const PHONE_CSS = [
     ` inset 0 2px 0 ${PHONE.rim}, inset 0 3px 0 rgba(255, 255, 255, 0.16),` +
     ` inset 1px 0 0 rgba(255, 255, 255, 0.1), inset -1px 0 0 rgba(0, 0, 0, 0.5),` +
     ` inset 0 -1px 0 rgba(0, 0, 0, 0.6); }`,
+  // The Slim_Handset in the phone window (tasks 37 to 41): the whole window is the phone, so
+  // the top strip's shell has small rounded upper corners and the chin is a thin strip of the
+  // body's own slate with rounded lower corners; no keypad deck, no seam groove.
+  '.br-phone.br-deck-slim .br-strip--top::before { border-radius: 12px 12px 0 0; }',
+  `.br-phone.br-deck-slim .br-strip--bottom::before { border-radius: 0 0 10px 10px;` +
+    ` background: linear-gradient(180deg, ${PHONE.body} 0%, ${PHONE.bodyDark} 100%);` +
+    ` box-shadow: inset 0 1px 0 ${PHONE.rim}, inset 1px 0 0 rgba(255, 255, 255, 0.18),` +
+    ` inset -1px 0 0 rgba(0, 0, 0, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.6); }`,
   // Every drawn part is placed from handsetLayout and takes no pointer events.
   '.br-phone .br-part { position: absolute; box-sizing: border-box; pointer-events: none; }',
   `.br-phone .br-lcd { display: flex; align-items: flex-end; justify-content: center;` +
@@ -515,7 +525,7 @@ function isHandsetFrame(layout: FrameLayout): layout is HandsetFrame {
   return 'body' in layout && 'backdrop' in layout;
 }
 
-/** Places every Handset part inside its strip and the Backdrop pieces, from `handsetFrame`. */
+/** Places every Handset part and the Backdrop pieces, from `phoneFrame`. */
 function placeHandset(
   parts: HandsetParts,
   control: HTMLElement,
@@ -531,11 +541,10 @@ function placeHandset(
   parts.softKeys.forEach((el, i) => placePart(el, inStrip(p.softKeys[i] ?? null, deck)));
   placePart(parts.dpad, inStrip(p.dpad, deck));
   parts.keys.forEach((el, i) => placePart(el, inStrip(p.keys[i] ?? null, deck)));
-  const at = inStrip(p.control, deck);
-  if (at !== null) {
-    setStyle(control, 'left', px(at.left));
-    setStyle(control, 'top', px(at.top));
-  }
+  // The control is a child of the frame, not of a strip, so the same button sits on the
+  // Keypad_Deck of the wide Handset or on the Slim_Handset's top strip.
+  setStyle(control, 'left', px(p.control.left));
+  setStyle(control, 'top', px(p.control.top));
   backdrops.forEach((el, i) => placePart(el, layout.backdrop[i] ?? null));
 }
 
@@ -576,8 +585,9 @@ function inertDevice(win: Window): DeviceHandle {
  *   the frame host at once (with `windowFrame` it draws the TV_Cabinet or the Handset at
  *   every signal), and the Off_Air_Cover only while Blocked; never touches another node
  *   except to pause and resume media and leave fullscreen while Blocked;
- * - places every part from `frameLayout('tv', viewport)`, from `handsetFrame(viewport,
- *   placed column, limits, badge)` for the phone kind, or from `bareLayout` with
+ * - places every part from `frameLayout('tv', viewport)`, from `phoneFrame(viewport,
+ *   placed column, limits, badge)` for the phone kind (the Slim_Handset up to 600 px wide,
+ *   `handsetFrame` above), or from `bareLayout` with
  *   `windowFrame` off, on each `update` and on `resize`; nothing is drawn inside the
  *   Screen except, while Blocked, the off-air line plate; `screen()` is that layout's
  *   Screen, so the renderers and the Off_Air_Cover stay inside the phone's screen;
@@ -807,7 +817,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
     }
     strips.bottom.appendChild(row);
   } else {
-    // The Handset: every part is placed from handsetFrame on each relayout.
+    // The Handset: every part is placed from phoneFrame on each relayout.
     const lcd = decor(doc, 'br-part br-lcd');
     bars = receptionBars(doc);
     lcd.appendChild(bars.svg);
@@ -827,7 +837,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
       keyLayer.appendChild(key);
       return key;
     });
-    strips.bottom.append(...softKeys, dpad, keyLayer, control);
+    strips.bottom.append(...softKeys, dpad, keyLayer);
     const plate = textBitmap(MAKER_BADGE);
     handset = {
       lcd,
@@ -850,6 +860,8 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
 
   if (options.windowFrame) {
     frame.append(...backdrops, strips.top, strips.right, strips.bottom, strips.left, ...corners);
+    // The Handset's Raise_Phone_Control is placed in the frame from `parts.control`.
+    if (kind === 'phone') frame.append(control);
   }
 
   // The off-air line plate and the live region.
@@ -870,7 +882,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   const layoutFor = (viewport: Box): FrameLayout => {
     if (!options.windowFrame) return bareLayout(viewport);
     if (kind === 'tv') return frameLayout('tv', viewport);
-    return handsetFrame(viewport, settle.placed, limits, badgeSize);
+    return phoneFrame(viewport, settle.placed, limits, badgeSize);
   };
   let layout: FrameLayout = layoutFor(viewportOf(win));
   const relayout = (): void => {
@@ -882,6 +894,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
     if (handset !== null && isHandsetFrame(layout)) {
       placeHandset(handset, control, backdrops, layout);
       frame.classList.toggle('br-deck-keypad', layout.deck === 'keypad');
+      frame.classList.toggle('br-deck-slim', layout.deck === 'slim');
     }
     const s = layout.screen;
     const r = Math.min(radius, Math.floor(s.width / 2), Math.floor(s.height / 2));

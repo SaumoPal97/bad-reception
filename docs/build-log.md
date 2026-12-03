@@ -2626,3 +2626,17 @@
   - The choice is made on the sanitised width alone; the column only matters in a wide window.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Every example value was worked by hand.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 41 (Draw the Slim_Handset).
+- Built, in `src/content/shared/device.ts`; the TV_Cabinet's code path is unchanged:
+  - The phone kind is laid out with `phoneFrame` instead of `handsetFrame`, so `relayout`, `screen()` (and with it the Phone_Renderer, the Off_Air_Cover and the off-air line) follow the Slim_Handset in a window 600 px wide or less and the wide Handset above. A resize across 600 px switches between them on the next relayout.
+  - The Raise_Phone_Control is now a child of the frame, appended after the strips and corners, and `placeHandset` places it in viewport coordinates from `parts.control`; before, it sat inside the bottom strip. On the wide Handset it lands exactly where it did. Its name, `aria-disabled`, listeners and use rules are unchanged.
+  - The frame carries `br-deck-slim` while the deck is `slim`. The CSS gives the top strip's shell 12 px upper corners and turns the chin into a body-coloured strip with 10 px lower corners, a dark top edge and lit sides, without the deck's seam groove. The soft keys, D-pad and keys are hidden, because the plan has none. The corners still paint the Backdrop colour, so the page never shows through them.
+  - The doc comments name `phoneFrame` and the Slim_Handset.
+- Decisions:
+  - The Main_Column is still measured in the phone window: the layout ignores it there, and the settled column is ready if the window is made wide again.
+  - The slim chin covers the lowest 10 px of the window, where the sites draw their own bottom navigation (about 50 px tall on a phone), so the icons stay visible and usable; nothing else is drawn along the bottom. A page cannot be made shorter from outside, so this is the least the frame can cover there.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. The look, the switch at 600 px and the site's bottom navigation under the chin need a browser (task 42).
+- Kiro features used: specs, steering files, hooks.

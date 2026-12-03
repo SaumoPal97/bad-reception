@@ -167,7 +167,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - Example tests in `tests/content/shared/slim-handset.test.ts`; Property 11 in `slim-handset.property.test.ts`.
   - _Requirements: 15.1 to 15.4_
 
-- [ ] 41. Follow-up: draw the Slim_Handset
+- [x] 41. Follow-up: draw the Slim_Handset
   - In `src/content/shared/device.ts`: lay the phone kind out with `phoneFrame`, the `br-deck-slim` look, and the Raise_Phone_Control placed in the frame from `parts.control`. The TV_Cabinet and the wide Handset are unchanged.
   - _Requirements: 3.1, 15.5_
 
