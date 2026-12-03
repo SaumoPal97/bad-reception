@@ -96,7 +96,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
 - [x] 22. Operator verification: `npm test` passes
 - [x] 23. Operator verification: `npm run lint` passes
 - [x] 24. Operator verification: `npm run build` passes, with the dist check
-- [ ] 25. Operator verification: `npm run build:demo` passes, or reports only what the try-it page's own open tasks leave missing
+- [x] 25. Operator verification: `npm run build:demo` passes, or reports only what the try-it page's own open tasks leave missing
 - [x] 26. Operator verification: screenshots of the frame at each stage on the fixture
   - `npm run fixture:serve`, then `?mode=tv&view=window&signal=S` and `?mode=phone&view=window&signal=S` for S = 90, 70, 50, 30, 10, 0, plus `calm=1` at 50 and 0. Check: the frame at every stage, the page untouched inside the Screen at 90, the effects over the whole Screen, the lamp dimming, the bars, the opaque test card and No Service at 0 with the off-air line, and that the page under the cover takes no clicks, wheel or keys while the antenna and raise-phone controls still work.
 - [ ] 27. Operator verification: real YouTube and Instagram

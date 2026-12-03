@@ -14,7 +14,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - In `.gitignore`, add `dist-demo/`.
   - _Requirements: 1.6, 21.2, 21.3, 21.4_
 
-- [ ] 2. Options_Parser and Options_Formatter
+- [x] 2. Options_Parser and Options_Formatter
 
 - [x] 2.1 Implement the page options and the demo test arbitraries
   - Create `src/demo/options.ts` with `DisplayMode`, `PageOptions`, `OPENING_SIGNAL` (45), `SIGNAL_GRAMMAR`, `parseOptions` and `formatOptions`, exactly as in the design: one leading `?` dropped, split on `&`, name and value split at the first `=`, each part decoded with `decodeURIComponent` inside `try`/`catch` (used as written when it fails), `+` kept as `+`, the first entry of each name counts, case-sensitive; `signal` clamped to 0..100 then `Math.floor(x + 0.5)` with −0 written as 0; `calm` true exactly for `1`; `mode` `tv` or `phone` exactly, else `both`. `formatOptions` writes `signal`, `calm`, `mode` in that order and sanitises a signal that is not a whole number 0..100 as the parser would (NaN as `null`). Pure and total; reads no `location`.
@@ -33,7 +33,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 2: Formatting options round-trips**
   - **Validates: Requirements 6.8, 6.9, 6.10**
 
-- [ ] 3. Playback_Function and Playback_Clock
+- [x] 3. Playback_Function and Playback_Clock
 
 - [x] 3.1 Implement the playback
   - Create `src/demo/playback.ts` with `PlaybackPhase`, `HOLD_MS` (8000), `MAX_CLOCK_STEP_MS` (250), `PlaybackTimes`, `playbackTimes`, `PlaybackSample`, `playbackAt`, `PlaybackClock`, `startPlaybackClock` and `stepPlaybackClock`, as in the design. Durations are `(100 × 60000) / (rate × demoMultiplier)` in that order, with Infinity for a refill rate of 0 or an overflow. Every sample is one `advanceSignal` call from the start of its phase with `demoMode: true`; a negative or NaN reading counts as 0 and +Infinity as done. The clock adds nothing while hidden, on the first visible frame, after a hidden frame and for a non-finite or backwards time, and otherwise at most `MAX_CLOCK_STEP_MS`.
@@ -57,7 +57,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 5: The Playback_Clock counts only visible time**
   - **Validates: Requirements 8.11, 19.2, 19.3**
 
-- [ ] 4. Page_Model and device frames
+- [x] 4. Page_Model and device frames
 
 - [x] 4.1 Implement the Page_Model
   - Create `src/demo/page-model.ts` with `STAGE_NAMES`, `PictureKind`, `PageState`, `PageView`, `shownSignal`, `stageName` and `pageModel`, as in the design. `shownSignal` sanitises with the engine's `sanitiseSignal`, then gives 0 at exactly 0, 1 above 0 and below 1, and `Math.floor` otherwise. Stages come only from `stageForSignal`, readings only from `readingForSignal`, the Calm_Flag only from `calmFlag`. The six fixed sentences (the four Playback_Status texts, the reduced-motion note and the canvas sound note) are constants in this module. Never mutate the input; return plain data.
@@ -88,7 +88,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 6: The slider, the stage name and both renderers' reading always agree**
   - **Validates: Requirements 7.3, 7.4, 7.5, 7.6, 7.7, 7.9, 12.4**
 
-- [ ] 5. Stage_Announcer
+- [x] 5. Stage_Announcer
 
 - [x] 5.1 Implement the Stage_Announcer
   - Create `src/demo/announcer.ts` with `STAGE_ANNOUNCE_INTERVAL_MS` (1000), `StageAnnouncerState`, `startStageAnnouncer()` (`text` "" and `changedAtMs` −Infinity) and `announceStage(state, want, nowMs)`, as in the design.
@@ -102,7 +102,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 9: The Stage_Announcer is throttled and ends on the current stage**
   - **Validates: Requirements 16.4**
 
-- [ ] 6. Rule_Texts
+- [x] 6. Rule_Texts
 
 - [x] 6.1 Implement the Rule_Texts
   - Create `src/demo/rules.ts` with `decimalText`, `ruleTexts` and `decayNote`, as in the design. `decimalText` expands an exponent form from `String(n)` into plain digits and writes −0 and non-finite inputs as "0". The away rule says "point" exactly when the number is 1. The three fixed How_It_Works sentences are exported constants (`HOW_IT_WORKS_FACTS`), so the static-file test can compare them.
@@ -115,7 +115,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 10: The rule texts carry the configured numbers**
   - **Validates: Requirements 4.2, 4.3, 4.6**
 
-- [ ] 7. Page_Palette and shape types
+- [x] 7. Page_Palette and shape types
 
 - [x] 7.1 Implement the Page_Palette and the shape types
   - Create `src/demo/palette.ts` with `PAGE_PALETTE`, `PAGE_COLOURS`, `TEXT_PAIRS` and `FOCUS_PAIRS`: the night page scheme, phosphor green accent, amber focus ring, walnut cabinet and brass knobs, slate phone body and LCD screen, and the Broadcast, Avatar and Feed_Photo colours named in the design. Declare `PAGE_PALETTE` with `as const satisfies Record<string, Rgb>` so its keys are literal names. Mark the Avatar colours with a name prefix (`avatar-…`) so tests can select them. Warm colours stay at hues of 35° to 50°.
@@ -129,7 +129,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 16: The Page_Palette is safe to look at and legible**
   - **Validates: Requirements 16.2, 16.7, 18.3**
 
-- [ ] 8. Scene_Model and Broadcast draw gate
+- [x] 8. Scene_Model and Broadcast draw gate
 
 - [x] 8.1 Implement the Scene_Model
   - Create `src/demo/scene.ts` with `BROADCAST_SIZE` (640 × 480), `BROADCAST_LOOP_MS` (24000), `CALM_SCENE_MS` (12000), `CAPTION` ("CH 13 HOLLOWMERE", "Moon Watch, live till dawn"), `SceneElement` and `sceneAt`, as in the design: the whole-number phase `p`, elements back to front, fixed sky, stars, moon, hills and caption, three clouds with periods of 24000 or 12000 ms, the ghost crossing from one ghost-width left to one ghost-width right once per loop with a 6000 ms bob and alpha 0.7 + 0.1 × sin(2πp / 6000), covering at most 6% of the picture. Colours from the Page_Palette only. No blink and no "LIVE" lamp.
@@ -159,7 +159,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 14: The Broadcast is drawn at most 30 times a second**
   - **Validates: Requirements 10.10, 19.1**
 
-- [ ] 9. Sample_Feed data, Avatars and Feed_Photos
+- [x] 9. Sample_Feed data, Avatars and Feed_Photos
 
 - [x] 9.1 Implement the Sample_Post data
   - Create `src/demo/feed-data.ts` with `PhotoKind`, `SamplePost` and `SAMPLE_POSTS`: the nine posts of the design's table, each with its name, handle, a short age, text, Feed_Photo kind or `null`, and a describing `photoAlt` for each photo (for example "A full moon over a row of crooked roofs").
@@ -180,7 +180,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - **Property 15: Avatars and photos are deterministic, in bounds and in palette**
   - **Validates: Requirements 11.3, 11.4, 18.3**
 
-- [ ] 10. Repository links and the Demo_Check
+- [x] 10. Repository links and the Demo_Check
 
 - [x] 10.1 Implement the repository links and coordinate TRY_IT_URL
   - Create `src/demo/links.ts` with `REPO_URL = ''`, `isRepoUrl` and `pagesUrlFor`, as in the design (owner 1 to 39 letters, digits and single inner hyphens; repo 1 to 100 of letters, digits, `.`, `_`, `-`, not `.` or `..` and not `<owner>.github.io` in any case; no trailing slash, query or fragment). This is the only copy of the repository address in `src/demo/`.
@@ -212,10 +212,10 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - In the same file, scan each Pure_Demo_Module (with `stripComments` from `tests/source-scan.ts`) and fail on `chrome.`, `window`, `document`, `location`, `matchMedia`, `crypto`, `requestAnimationFrame`, `setTimeout`, `setInterval`, `performance`, `Date.now`, `Math.random`, `export default`, the word `any` as a type, an import from `platform/`, `background/`, `intent/`, `popup/`, `shared/selectors`, `shared/dom` or a renderer, an import of a Look_Function, Schedule, slew or antenna module other than `effects-model.ts`, or a stage-threshold literal (20, 40, 60, 80) in `page-model.ts`.
   - _Requirements: 12.5, 18.1, 21.1, 21.2, 21.3, 21.5_
 
-- [ ] 12. Checkpoint - Ensure all tests pass
+- [x] 12. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. The page in the browser
+- [x] 13. The page in the browser
 
 - [x] 13.1 Implement the shape painter
   - Create `src/demo/painter.ts` with `paintShapes(ctx, shapes, scaleX, scaleY)`, as in the design: rectangles, ellipses and polygons filled with `cssColour(PAGE_PALETTE[colour], alpha)`; text from `textBitmap(text)`, each lit pixel a `scale × scale` square at a whole-number position; `imageSmoothingEnabled` false. No decisions of its own.
@@ -262,7 +262,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Create `src/demo/main.ts`, the only module that reads `location`, `matchMedia` and `crypto`: parse `location.search` once; read `matchMedia('(prefers-reduced-motion: reduce)')` (false when `matchMedia` is missing) with a `change` listener; `pickSeeds(globalThis.crypto)`; `buildPage`; `startBroadcast` only when the TV is shown and `buildSampleFeed` only when the phone is shown, placing the feed in the Phone_Screen; `createPageController`; `mountPhone` at once and `mountTv` once `broadcast.ready` settles, before which no TV frame is drawn; the page frame loop with `startFrameLoop(browserRenderEnv(window), controller.step, guard)`; a `visibilitychange` listener calling `onHidden` when hidden; a `ResizeObserver` on the Devices row that wakes the renderers and sets `--panel-height` while `panelIsFixed()`; `avoid` returning the Signal_Panel's box while fixed. Wrap every listener in the page's error guard and catch every promise, so nothing is logged and no error escapes. Never write the URL.
   - _Requirements: 6.11, 6.13, 12.3, 14.1, 14.2, 17.4, 17.6, 19.2, 19.3, 20.4, 20.5, 21.6_
 
-- [ ] 14. Build, scans and deployment
+- [x] 14. Build, scans and deployment
 
 - [x] 14.1 Implement the Demo_Build and the Demo_Server
   - Create `scripts/demo-config.mjs` exporting `demoViteConfig(rootDir)`, the Vite config from the design (`configFile: false`, `root` `src/demo`, `base: './'`, `mode: 'production'`, `publicDir: false`, `outDir` `dist-demo`, `emptyOutDir: true`, `target: 'chrome120'`, `minify: 'esbuild'`, `sourcemap: false`, `modulePreload: { polyfill: false }`, `assetsInlineLimit: 0`, `reportCompressedSize: false`, `preview` at `127.0.0.1:4174` with `strictPort: true` and `open: false`), with absolute paths built from `rootDir`, and `scripts/demo-config.d.mts`.
@@ -283,7 +283,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Add `tests/scripts/pages-workflow.test.ts` that reads the file as text and asserts: both triggers and the `main` branch; the step order `npm ci`, `npm test`, `npm run lint`, `npm run build:demo`; `node-version: 22`; every `uses:` starts with `actions/` and ends with `@v<major>`; `permissions: {}` at the top; `contents: read` in `build` and exactly `pages: write` and `id-token: write` in `deploy`; `needs: build`; `name: github-pages`; `cancel-in-progress: false`; no `secrets.` reference.
   - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.7, 22.8_
 
-- [ ] 15. Checkpoint - Ensure all tests pass
+- [x] 15. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. Operator and reviewer check: invented names against real brands
@@ -306,35 +306,35 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - The operator also turns on GitHub Pages with the source "GitHub Actions" in the repository settings (a one-time manual setting, not code).
   - _Requirements: 5.1, 5.2, 5.3, 5.5_
 
-- [ ] 20. Operator verification: all tests pass
+- [x] 20. Operator verification: all tests pass
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm test` and confirm it exits clean, including the existing Dist_Check tests after the `FORBIDDEN_CODE` export.
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 2.6, 21.1_
 
-- [ ] 21. Operator verification: lint passes
+- [x] 21. Operator verification: lint passes
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm run lint` and confirm it exits clean.
   - Confirm the lint probes: a `Math.random()` or `Date.now()` call added to `src/demo/scene.ts` is rejected; a `document` reference added to `src/demo/page-model.ts` is rejected; an `innerHTML` assignment added to `src/demo/page.ts` is rejected; an import from `../popup/try-it` added to `src/demo/page.ts` is rejected. Revert all four afterwards.
   - _Requirements: 21.2, 21.3, 21.4, 21.5_
 
-- [ ] 22. Operator verification: the extension build is unchanged
+- [x] 22. Operator verification: the extension build is unchanged
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm run build` and confirm it exits clean, including "dist check passed", and that `dist/` holds no try-it page files and `dist-demo/` is not touched.
   - _Requirements: 1.5, 2.6_
 
-- [ ] 23. Operator verification: the demo build and check succeed
+- [x] 23. Operator verification: the demo build and check succeed
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does. Run this after task 19 has set REPO_URL.
   - Run `npm run build:demo` and confirm it exits clean with "demo check passed"; `dist-demo/` holds `index.html`, one script, one stylesheet and the icon under `assets/`, every reference relative; the script and stylesheet together are under 400 KB; `dist/` and `.fixture/` are unchanged.
   - Temporarily set `REPO_URL` back to `''` (and `TRY_IT_URL` to `''`), run `npm run build:demo` again and confirm it exits 1 with the REPO_URL problem. Restore both values afterwards.
   - _Requirements: 1.2, 1.3, 1.5, 1.7, 1.8, 2.7, 5.5, 19.6_
 
-- [ ] 24. Operator verification: the demo server runs
+- [x] 24. Operator verification: the demo server runs
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm run demo` in a terminal and open `http://127.0.0.1:4174/` in Chrome 120 (and current Chrome). Confirm the page opens at signal 45 ("Poor"); the DevTools network panel shows only the page's own HTML, script, stylesheet and icon; the console is empty; the Source_Link points at REPO_URL. Stop the server afterwards.
   - _Requirements: 1.4, 2.1, 3.5, 5.3, 20.4_
 
-- [ ] 25. Operator verification: screenshots of every stage in both modes
+- [x] 25. Operator verification: screenshots of every stage in both modes
   - Left for the operator to confirm. The implementing agent must not mark this task complete. The operator (or the effects-artist agent with Playwright on the Demo_Server, confirmed by the operator) takes the screenshots and sends back what they show; the agent then records the findings in `docs/build-log.md` and fixes what they reveal in new tasks.
   - With `npm run demo` running, screenshot:
     - Every stage in TV mode: `?signal=90&mode=tv`, `?signal=70&mode=tv`, `?signal=50&mode=tv`, `?signal=30&mode=tv`, `?signal=10&mode=tv` and `?signal=0&mode=tv` (after the Sign_Off, showing the Test_Card).
@@ -346,7 +346,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Also report: each stage is clearly worse than the one before and stage 0 (Clear, signal 90) draws nothing over the Broadcast or feed; nothing flashes; no sound plays until the Sound_Switch is turned on, then a faint hiss follows the picture; the antenna and raise-phone bursts get shorter on each use; with a screen reader the TV is "Television showing a late-night broadcast" and stage changes are announced as "Stage: <name>"; the page works at 200% zoom; the noscript view (JavaScript disabled) shows the headline, sentence, How_It_Works and Install_Steps; and a 10 s performance trace at `?signal=10` in both mode on a 1280 × 800 window averages at least 55 fps.
   - _Requirements: 2.1, 3.1, 3.4, 3.7, 6.11, 6.12, 8.10, 8.11, 8.12, 9.1, 9.2, 9.3, 9.4, 10.11, 11.5, 12.8, 13.4, 14.4, 14.6, 15.1, 15.3, 16.1, 16.2, 16.3, 16.4, 16.8, 16.9, 17.1, 17.2, 17.3, 17.4, 17.5, 17.7, 18.2, 18.6, 19.4_
 
-- [ ] 26. Follow-up fixes from the operator's runs after task 19
+- [x] 26. Follow-up fixes from the operator's runs after task 19
 
 - [x] 26.1 Keep REPO_URL typed as `string`
   - Operator finding: `npm run lint` fails in tsc with TS2367 at `src/demo/page.ts(258,7)` and `tests/demo/links.test.ts(8,12)`, because `REPO_URL` now has the literal type of its address, so comparing it with `''` has no overlap.

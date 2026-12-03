@@ -12,7 +12,7 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - Do not change any existing block.
   - _Requirements: 20.4, 22.2_
 
-- [ ] 2. Record why a focus session was abandoned (cross-spec change to extension-shell)
+- [x] 2. Record why a focus session was abandoned (cross-spec change to extension-shell)
 
 - [x] 2.1 Add `focusAbandonedBy` to the Stored_State, its repair and the Settler
   - In `src/engine/state.ts`, add `readonly focusAbandonedBy: 'cancel' | 'tracked-site' | null` to `StoredState` and export the `FocusAbandonedBy` type. `freshState` sets it to `null`. `repairState` keeps `cancel` or `tracked-site` only when the repaired `focus` is an abandoned session, and uses `null` when the field is missing, has any other value, or `focus` is not abandoned. `version` stays 1 (`STATE_VERSION` unchanged). Update the doc comments of `StoredState`, `freshState` and `repairState` to state the new invariant.
@@ -50,7 +50,7 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - Doc comment on every public function stating its invariants.
   - _Requirements: 6.1, 6.4, 7.1, 7.2, 7.3, 7.4, 7.5, 8.3, 8.4, 8.8, 8.9, 8.10, 9.1, 9.3, 9.6, 10.1, 10.2, 10.3, 10.4, 10.5, 12.1, 22.4, 22.5_
 
-- [ ] 4. View_Builder
+- [x] 4. View_Builder
 
 - [x] 4.1 Implement the View_Builder
   - Create `src/popup/view-model.ts` with `FocusAction`, `ViewModel` and `buildView(state, nowMs)`, following the design's nine steps: the not-loaded View_Model for `undefined` ("Tuning in…", `controlsDisabled` true, `focusAction` `start`, `countdown`, `outcome`, `demoLabel` and `demoSliderValue` `null`, `displayedSignal` and `barCount` 0); otherwise project with `settle`, take the Active_Config with `activeConfig`, compute the Displayed_Signal, Displayed_Stage, Bar_Count (`5 − stage`), texts, Activity (`combinedContextAt(projected.tabs, projected.settledAtMs)`), the Focus_Action, label and hint, the Countdown from the running session's own `startedAtMs` and `lengthMs`, the Outcome_Text from `projected.focusAbandonedBy` and the Active_Config `focusBonus`, the Demo_Label and Demo_Slider value, and the switch states. The start label uses `focusSessionMinutes × 60000`, divided by `demoMultiplier` while demo mode is on.
@@ -100,7 +100,7 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - **Property 10: The demo label and slider appear exactly in demo mode**
   - **Validates: Requirements 12.1, 12.2, 12.4**
 
-- [ ] 5. Announcer
+- [x] 5. Announcer
 
 - [x] 5.1 Implement the Announcer
   - Create `src/popup/announcer.ts` with `ANNOUNCE_INTERVAL_MS` (5000), `AnnouncerState`, `startAnnouncer()` (`text` "" and `changedAtMs` −Infinity) and `announce(state, want, nowMs)`, as in the design: a change exactly when `want !== state.text` and `nowMs − state.changedAtMs >= ANNOUNCE_INTERVAL_MS`. A NaN `nowMs` never changes the text (the comparison is false), except on the first call; document this in the doc comment.
@@ -113,7 +113,7 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - **Property 11: The Announcer throttles and eventually settles**
   - **Validates: Requirements 16.3, 16.4, 16.5, 16.6**
 
-- [ ] 6. Popup_Palette
+- [x] 6. Popup_Palette
 
 - [x] 6.1 Implement the Popup_Palette
   - Create `src/popup/palette.ts` with `POPUP_PALETTE` (tube-glass background, a slightly lighter panel, phosphor green, dim green for empty-bar outlines and descriptions, amber, focus ring and focus ring outer), `POPUP_COLOURS` (every colour as a flat list), `POPUP_TEXT_PAIRS` (every text-on-background pair the popup uses, by palette name) and `POPUP_FOCUS_PAIRS` (each focus-ring colour against each background it is drawn on). Colours are `Rgb` from `src/content/shared/colour.ts`. Add `paletteCssVariables()`, a pure function returning `[name, value]` pairs such as `['--br-green', '#…']` for the page to set on the root element.
@@ -139,7 +139,7 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
 - [x] 9. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 10. Popup page
+- [x] 10. Popup page
 
 - [x] 10.1 Implement the Bitmap_Meter and the bitmap title
   - Create `src/popup/meter.ts` with the pure `meterPlan(barCount, displayed, scale)` and `titlePlan(scale)`, returning the canvas size and a list of whole-pixel rectangles with a palette name each: five bars of rising height, the first `barCount` filled in phosphor green and the rest drawn as 1-scale-pixel outlines; the Displayed_Signal and the title "BAD RECEPTION" from `textBitmap`, each font pixel a square of `scale` px. Add `drawMeter(canvas, barCount, displayed)` and `drawTitle(canvas)`, which size the canvas, clear it and fill the plan's rectangles with `fillRect` only. The canvases are shown with `image-rendering: pixelated`. No font file is loaded.
@@ -161,7 +161,7 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - Add `tests/popup/static-files.test.ts`: `popup.html` has exactly one `script` element, with `src="popup.js"`, no attribute starting with `on`, no `style` element and one stylesheet link; `popup.css` has no hex, `rgb(` or `hsl(` colour literal, no `@font-face` and no `url(`, sets `width: 320px` on `body`, has a `:focus-visible` rule with an outline width of at least 2 px, and has a `.calm` rule turning off transitions and animations; every `var(--br-…)` it uses is a name `paletteCssVariables()` returns.
   - _Requirements: 1.2, 1.3, 14.1, 14.2, 14.3, 15.4, 17.1, 17.3, 20.1, 20.2_
 
-- [ ] 11. Popup_Controller
+- [x] 11. Popup_Controller
 
 - [x] 11.1 Let the fake runtime answer messages
   - In `src/platform/runtime.ts`, add `FakeRuntime.respondWith(responder)`, where `responder(message)` returns the response `sendMessage` resolves with (or a promise of it). With no responder set, `sendMessage` keeps resolving with `undefined`; a set rejection still wins. Update the class doc comment.
@@ -185,7 +185,7 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
 - [x] 12. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 13. Wiring and build
+- [x] 13. Wiring and build
 
 - [x] 13.1 Create the popup entry
   - Create `src/popup/main.ts`: find the `main` root, call `buildPage(root, TRY_IT_URL)`, build a `PageEnv` over `window.setInterval`, `window.clearInterval` and `matchMedia('(prefers-reduced-motion: reduce)')` (with a `change` listener), and call `startController(chromePlatform(), env)`. Touch `chrome` only through `chromePlatform()`. No other logic. If the root is missing, do nothing and throw nothing.
@@ -222,25 +222,25 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - Append an entry to `docs/build-log.md` for the completed task groups, in the format of the existing entries: what was added; the `focusAbandonedBy` change to the extension-shell state and which existing tests were updated; the decisions this plan took beyond the design (the pure `pageUpdate`, `PAGE_ORDER`, `meterPlan` and `titlePlan` helpers, `POPUP_TEXT_PAIRS`, `POPUP_FOCUS_PAIRS` and `paletteCssVariables`, CSS colours as palette variables, `FakeRuntime.respondWith`, the emit plugin in the popup pass, Properties 13 to 15 placed in `tests/popup/`, and no automated test running the full Build); the reviewer's findings; any counterexamples fast-check found; and any other deviation from this spec.
   - _Requirements: 22.5_
 
-- [ ] 17. Operator verification: all tests pass
+- [x] 17. Operator verification: all tests pass
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm test` and confirm it exits clean, including the updated extension-shell tests.
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 21.5_
 
-- [ ] 18. Operator verification: lint passes
+- [x] 18. Operator verification: lint passes
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm run lint` and confirm it exits clean.
   - Confirm the lint probes: a `Date.now()` or `Math.random()` call added to `src/popup/view-model.ts` is rejected; an `innerHTML` assignment added to `src/popup/page.ts` is rejected; an import from `../platform` added to `src/popup/text.ts` is rejected. Revert all three afterwards.
   - _Requirements: 20.4, 21.5, 22.2_
 
-- [ ] 19. Operator verification: the build and the dist check succeed
+- [x] 19. Operator verification: the build and the dist check succeed
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm run build` and confirm it exits clean, including "dist check passed". Confirm `dist/` holds `popup.html`, `popup.js` and `popup.css` next to the existing bundles, that `popup.js` has no `import` or `export` statement, and that `dist/manifest.json` has `action.default_popup` `popup.html` and permissions exactly `storage` and `alarms`.
   - Run `npm run dev`, edit `src/popup/popup.css`, and confirm `dist/popup.css` is rewritten. Stop the watcher afterwards.
   - _Requirements: 1.1, 21.1, 21.2, 21.3, 21.4_
 
-- [ ] 20. Operator verification: screenshots of the popup
+- [x] 20. Operator verification: screenshots of the popup
   - Left for the operator to confirm. The implementing agent must not mark this task complete. The operator takes the screenshots and sends back what they show; the agent then records the findings in `docs/build-log.md` and fixes what they reveal in new tasks.
   - Load `dist/` unpacked in Chrome 120 (and current Chrome) and open the popup from the toolbar button. Screenshot:
     - Not loaded: open `dist/popup.html` as a plain file in a tab (no `chrome.storage`, so every read fails), showing "Tuning in…" with every control disabled. Loaded: the popup from the toolbar.
