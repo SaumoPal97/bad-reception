@@ -442,7 +442,7 @@ With DEFAULT_CONFIG the Rule_Texts read:
 3. "While no tracked site is in the active tab, the signal refills by 1 point a minute." (singular "point" exactly when the number is 1)
 4. "Completing a 25-minute focus session adds 40 points once, on completion. An abandoned session adds nothing."
 
-The How_It_Works section also holds three fixed sentences (Requirement 4.5): "The signal is one number from 0 to 100, shared by YouTube, x.com and instagram.com.", "Nothing is ever blocked: at 0 the content is unwatchable, but the page still works and you can always leave." and "This page and the extension send nothing anywhere. There are no accounts and no analytics."
+The How_It_Works section also holds three fixed sentences (Requirement 4.5): "The signal is one number from 0 to 100, shared by YouTube, x.com and instagram.com.", "At 0 the site is off the air and blocked until signal returns, but you can always close or leave the tab. This page only shows the effect and blocks nothing." and "This page and the extension send nothing anywhere. There are no accounts and no analytics."
 
 ### demo/scene.ts: the Scene_Model of the Broadcast
 
@@ -743,6 +743,8 @@ Each device holds its own Effects_Model, started with `startModel()` when the pa
 
 `avoid` returns the Signal_Panel's bounding box while it is fixed at the bottom of the viewport and no box otherwise, so neither the Antenna_Control nor the Reception_Indicator is placed under the panel, and no phone layer covers it.
 
+The page mounts the renderers directly, so it shows no window frame and no off-air block; if it ever mounts through the Effects_Hook it uses `createEffectsHook({ windowFrame: false, offAirBlock: false })` (device-frame Requirement 10.2).
+
 ### demo/main.ts: the entry (DOM)
 
 `main.ts` is the only module that reads `location`, `matchMedia` and `crypto` (Requirement 21.6). In order:
@@ -782,7 +784,7 @@ Every listener is wrapped in the page's error guard, and every promise rejection
       <section aria-labelledby="how"> h2 "How it works", the four rule paragraphs, the three fixed sentences </section>
       <section aria-labelledby="install"> h2 "Install it", ol of the Install_Steps </section>
     </main>
-    <footer> one line: "Made for Kiroween 2026. All artwork on this page is drawn in code." </footer>
+    <footer> one line: "All artwork on this page is drawn in code." </footer>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

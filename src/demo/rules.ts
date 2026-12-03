@@ -90,13 +90,14 @@ export function decayNote(config: EngineConfig): string {
 
 /**
  * The three fixed How_It_Works sentences (Requirement 4.5), in page order: one shared
- * signal from 0 to 100, nothing is ever blocked, and nothing is sent anywhere.
+ * signal from 0 to 100, at 0 the site is off the air and blocked until signal returns
+ * (this page only shows the effect), and nothing is sent anywhere.
  *
  * Invariants: frozen; exactly the sentences written in the design and in `index.html`.
  */
 export const HOW_IT_WORKS_FACTS: readonly [string, string, string] = Object.freeze([
   'The signal is one number from 0 to 100, shared by YouTube, x.com and instagram.com.',
-  'Nothing is ever blocked: at 0 the content is unwatchable, but the page still works and ' +
-    'you can always leave.',
+  'At 0 the site is off the air and blocked until signal returns, but you can always ' +
+    'close or leave the tab. This page only shows the effect and blocks nothing.',
   'This page and the extension send nothing anywhere. There are no accounts and no analytics.',
 ] as const);

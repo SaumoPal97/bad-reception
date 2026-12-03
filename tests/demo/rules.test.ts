@@ -74,7 +74,7 @@ describe('HOW_IT_WORKS_FACTS', () => {
   it('holds the three fixed sentences of the design', () => {
     expect(HOW_IT_WORKS_FACTS).toEqual([
       'The signal is one number from 0 to 100, shared by YouTube, x.com and instagram.com.',
-      'Nothing is ever blocked: at 0 the content is unwatchable, but the page still works and you can always leave.',
+      'At 0 the site is off the air and blocked until signal returns, but you can always close or leave the tab. This page only shows the effect and blocks nothing.',
       'This page and the extension send nothing anywhere. There are no accounts and no analytics.',
     ]);
   });

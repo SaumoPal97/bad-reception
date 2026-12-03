@@ -2,7 +2,7 @@
 
 ## Introduction
 
-The try-it page is the public "working app" link for Bad Reception and the first thing a judge opens. It is a standalone web page that needs no extension and no network: a short headline and one sentence, an old television drawn in CSS showing an original late-night Broadcast, an old mobile phone drawn in CSS showing an invented Sample_Feed, and one large Signal_Slider that drives both through the real signal engine, stage mapping and renderers. This spec covers, all in `src/demo/` unless stated:
+The try-it page is the public "working app" link for Bad Reception and the first thing a visitor opens. It is a standalone web page that needs no extension and no network: a short headline and one sentence, an old television drawn in CSS showing an original late-night Broadcast, an old mobile phone drawn in CSS showing an invented Sample_Feed, and one large Signal_Slider that drives both through the real signal engine, stage mapping and renderers. This spec covers, all in `src/demo/` unless stated:
 
 - The pure page logic: the Options_Parser and Options_Formatter for `?signal=`, `?calm=` and `?mode=`, the Playback_Function that runs a full decay and refill with the engine in demo mode, the Page_Model that ties the Signal_Slider, the Stage_Name and the Live_Reading together, the How_It_Works text built from the engine defaults, and the scene model of the Broadcast.
 - The Try_It_Page itself: `src/demo/index.html`, its stylesheet and its script, the TV_Set and the Phone_Handset drawn in CSS, the Broadcast drawn on a canvas, the Sample_Feed with generated avatars and photos, the Decay_Button, the Calm_Switch and the Sound_Switch, the How_It_Works section, the Source_Link and the Install_Steps.
@@ -29,7 +29,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Display_Mode.** `?mode=tv` mounts only the TV_Set and `?mode=phone` only the Phone_Handset, each centred, for screenshots. Any other value, or none, shows both. The Signal_Slider and the other controls are shown in every Display_Mode.
 - **URL grammar.** Option names and values are case-sensitive. The first occurrence of a name counts. `signal` accepts an optional sign, digits and an optional decimal fraction (no exponent, hex or `Infinity`); the number is clamped to 0 to 100 and then rounded to the nearest whole number (halves up). `calm` is on exactly for `1`. An Options_Formatter prints options back to a query string, so the operator's screenshot list can be generated and the parser has a round-trip test. The URL is only read, never rewritten.
 - **No reception bars on the phone frame.** The Phone_Handset drawn in CSS has no status bar of its own. The only bars are the Phone_Renderer's Reception_Indicator, which appears from stage 1, as on a real social site. The TV_Set likewise has no decorative antenna: the only antenna is the real Antenna_Control.
-- **Headline and sentence.** The headline is "Bad Reception", drawn with the Bitmap_Font with the same text visually hidden for assistive technology. The sentence is "A Chrome extension that makes YouTube fade like an old TV and social feeds fade like an old phone the longer you watch, without blocking anything."
+- **Headline and sentence.** The headline is "Bad Reception", drawn with the Bitmap_Font with the same text visually hidden for assistive technology. The sentence is "A Chrome extension that makes YouTube fade like an old TV and social feeds fade like an old phone the longer you watch. At zero the site is off the air and blocked until signal returns." The Try_It_Page itself only shows the effect: it blocks nothing on its own page.
 - **Narrow screens.** Below 720 CSS pixels of viewport width the devices stack (TV first) and the Signal_Panel (slider, stage name, Decay_Button) stays fixed at the bottom of the viewport, so the visitor can drag the slider while looking at either device.
 - **Repository address.** The repository has no remote yet, so the GitHub owner and name are unknown. REPO_URL (in `src/demo/links.ts`) and the popup's TRY_IT_URL are set together in one change once the operator names the repository: REPO_URL `https://github.com/<owner>/<repo>` and TRY_IT_URL `https://<owner in lower case>.github.io/<repo>/`. Until then both are the empty string, the page shows the Install_Steps without the Source_Link, and the Demo_Check fails the Demo_Build, so a page without its source link cannot be deployed. If `src/popup/try-it.ts` does not exist yet, this spec creates it as the popup spec defines it.
 - **Install steps.** The extension is not in the Chrome Web Store, so the Install_Steps describe building from source and loading `dist/` unpacked. `chrome://extensions` is written as text, because pages cannot link to it.
@@ -133,13 +133,13 @@ Decisions taken where the notes were silent (reviewable):
 
 ### Requirement 3: Layout and first impression
 
-**User Story:** As a judge opening the link, I want to understand the product within ten seconds, so that I know what I am looking at before I touch anything.
+**User Story:** As a visitor opening the link, I want to understand the product within ten seconds, so that I know what I am looking at before I touch anything.
 
 #### Acceptance Criteria
 
 1. THE Try_It_Page SHALL show, from top to bottom: the headline, the explanation sentence, the Devices for the Display_Mode, the Signal_Panel, the Calm_Switch and the Sound_Switch, How_It_Works, and the Install_Steps with the Source_Link.
 2. THE Try_It_Page SHALL show the headline "Bad Reception" drawn with the Bitmap_Font at a whole-number scale, with the same text in a visually hidden `h1`, and the drawn headline hidden from assistive technology.
-3. THE Try_It_Page SHALL show the explanation sentence "A Chrome extension that makes YouTube fade like an old TV and social feeds fade like an old phone the longer you watch, without blocking anything." directly below the headline.
+3. THE Try_It_Page SHALL show the explanation sentence "A Chrome extension that makes YouTube fade like an old TV and social feeds fade like an old phone the longer you watch. At zero the site is off the air and blocked until signal returns." directly below the headline.
 4. WHILE the viewport is at least 1280 × 720 CSS pixels and the Display_Mode is `both`, THE Try_It_Page SHALL show the headline, the explanation sentence, the whole TV_Screen, the whole screen of the Phone_Handset and the Signal_Panel without scrolling.
 5. WHEN the Try_It_Page opens with no `signal` option, THE Try_It_Page SHALL set the Demo_Signal to the Opening_Signal.
 6. THE TV_Set and the Phone_Handset SHALL be drawn with HTML elements and CSS only, with no image file.
@@ -155,12 +155,12 @@ Decisions taken where the notes were silent (reviewable):
 2. THE Rule_Texts SHALL be built by a pure function from an engine configuration, and THE Try_It_Page SHALL build them from DEFAULT_CONFIG.
 3. FOR ALL valid engine configurations, the Rule_Texts SHALL contain `passiveDrainPerMinute`, `intentionalDrainPerMinute`, `awayRefillPerMinute`, `focusSessionMinutes` and `focusBonus` written in base-10 digits without trailing zeros, each in its own rule.
 4. THE passive Rule_Text SHALL name feeds, YouTube Shorts, autoplay and the YouTube home feed; THE intentional Rule_Text SHALL name a video reached from search, a direct link or a subscription; THE away Rule_Text SHALL say the signal refills while no tracked site is in the active tab; THE focus Rule_Text SHALL say the bonus is given once on completing the session and not for an abandoned session.
-5. THE How_It_Works section SHALL state that the signal is one value from 0 to 100 shared by all tracked sites, that nothing is ever blocked, and that the page and the extension send nothing anywhere.
+5. THE How_It_Works section SHALL state that the signal is one value from 0 to 100 shared by all tracked sites, that at zero the site is off the air and blocked until signal returns (the Try_It_Page only shows the effect and blocks nothing on its own page), and that the page and the extension send nothing anywhere.
 6. THE Try_It_Page SHALL state next to the Decay_Button that "Watch it decay" runs in demo mode, with time running `demoMultiplier` times faster, with `demoMultiplier` from DEFAULT_CONFIG.
 
 ### Requirement 5: Source link and install steps
 
-**User Story:** As a judge who likes what they see, I want the source and the install steps on the same page, so that I can install the extension without searching.
+**User Story:** As a visitor who likes what they see, I want the source and the install steps on the same page, so that I can install the extension without searching.
 
 #### Acceptance Criteria
 
@@ -211,7 +211,7 @@ Decisions taken where the notes were silent (reviewable):
 
 ### Requirement 8: Decay playback
 
-**User Story:** As a judge with no time, I want one button that plays the whole decay and refill, so that I see every stage without dragging anything.
+**User Story:** As a visitor with no time, I want one button that plays the whole decay and refill, so that I see every stage without dragging anything.
 
 #### Acceptance Criteria
 
@@ -280,7 +280,7 @@ Decisions taken where the notes were silent (reviewable):
 
 ### Requirement 12: The real engine and renderers
 
-**User Story:** As the author, I want the page to run the same code as the extension, so that what judges see is what users get.
+**User Story:** As the author, I want the page to run the same code as the extension, so that what visitors see is what users get.
 
 #### Acceptance Criteria
 
