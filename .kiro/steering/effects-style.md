@@ -22,9 +22,9 @@ Each stage must be recognisable from real hardware at a glance, and each must be
 
 - The effects cover the whole screen: the entire window inside the frame, on every page of the site. No part of the site is left outside the treatment.
 - **TV cabinet (YouTube):** a thin bezel along the top and sides, rounded inner screen corners, and a control strip along the bottom with the maker's badge "BAD RECEPTION", two knobs, a speaker grille and a power lamp that dims with the signal. The antenna stands on the cabinet.
-- **Handset (Instagram, X):** a thin body edge at the sides, a top strip with the reception bars, the maker's badge and an earpiece grille, and a bottom strip with two soft keys, a D-pad, a row of keypad keys and the raise-phone control.
+- **Handset (Instagram, X):** a phone-sized, upright candy-bar handset, not a frame around the whole window. Its screen is a phone-sized window (about 360 to 480 px wide, wider only where the site's own column is wider) placed over the site's main column, so the feed shows through it at its normal size. Above the screen: the reception bars, the maker's badge and an earpiece grille. Below it: two soft keys, a D-pad, a keypad and the raise-phone control. Everything outside the handset is covered by a plain dark backdrop that takes no input: the site is used through the phone's screen and nowhere else.
 - It should read as a real object: bevels, a highlight, seams or screws. Not a flat coloured border.
-- The site shows through the screen at its normal size. The frame covers the page's edges and takes pointer events itself.
+- The site shows through the screen at its normal size and is never rescaled or restyled. On the television the frame covers the page's edges; on the handset everything outside the handset is covered. The device takes pointer events itself.
 
 ## Look
 
