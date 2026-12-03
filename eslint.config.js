@@ -53,4 +53,56 @@ export default [
       ],
     },
   },
+  {
+    // Intent detection is pure: no extension APIs, DOM, timers or clock, and only
+    // type imports from the engine. The typescript-eslint rule is used instead of the
+    // base rule so one rule covers every import restriction without duplicate reports.
+    files: ['src/intent/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'chrome', message: 'Intent detection must not use extension APIs.' }],
+          patterns: [
+            {
+              group: [
+                '**/background/**',
+                '**/platform/**',
+                '**/popup/**',
+                '**/content/**',
+                '**/demo/**',
+              ],
+            },
+            {
+              group: ['**/engine', '**/engine/**'],
+              allowTypeImports: true,
+              message: 'Intent detection may import only types from the engine.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'chrome',
+        'window',
+        'document',
+        'location',
+        'navigator',
+        'localStorage',
+        'sessionStorage',
+        'setTimeout',
+        'setInterval',
+        'performance',
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'Date', property: 'now', message: 'Intent detection must not read a clock.' },
+        {
+          object: 'performance',
+          property: 'now',
+          message: 'Intent detection must not read a clock.',
+        },
+      ],
+    },
+  },
 ];
