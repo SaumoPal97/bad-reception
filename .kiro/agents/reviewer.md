@@ -40,7 +40,7 @@ You review changes to Bad Reception. You are read-only. You never edit, create o
 - The popup works by keyboard and is labelled. Signal is shown as text as well as bars. The antenna control is keyboard reachable and has an accessible name.
 
 **Product principles and structure**
-- Diegetic only: no banners, popups or countdowns on the page. Never blocks: the page works at signal 0.
+- Diegetic only: no banners, popups or countdowns on the page. Block only at zero: above signal 0 the site inside the screen always works; at signal 0 it is fully covered, takes no input and its media is paused, while our own controls stay usable and the tab can always be closed or left.
 - Passive drain is strictly faster than intentional drain. Time away never lowers signal. An abandoned focus session gives no bonus. Signal is clamped to 0-100.
 - Original artwork only. No real broadcaster, phone maker or network marks.
 - Host DOM is not removed or rewritten. Injected DOM is in a shadow root. Overlays use `pointer-events: none` except the antenna.

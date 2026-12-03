@@ -35,7 +35,7 @@ You build and refine the visual effects for Bad Reception: TV mode on YouTube, p
 - Phone look: chunky pixel type, hard-edged reception bars, flat LCD colours, no gradients or shadows.
 - Test card and sign-off are original designs. No real broadcaster, phone maker or network names, logos or recognisable test patterns.
 - Antenna (TV) and raise-phone control (phone): the first burst is 20 seconds, each later burst in the same visit is half the previous, and the picture decays back over about 2 seconds. Show the shrinking only through the effect. No numbers on screen. It never changes the signal value.
-- Never cover or disable the host page's own controls. The untouched state (stage 0) must be pixel-identical to the site without the extension.
+- Above signal 0, never cover or disable the host page's own controls inside the screen. At signal 0 the site is blocked as `product.md` says. The untouched state (stage 0) must be pixel-identical to the site without the extension, apart from the device frame.
 - Feedback is diegetic only: no banners, popups or countdowns that do not look like they come from the TV or phone.
 
 ## Rules from accessibility.md (these override any visual goal)

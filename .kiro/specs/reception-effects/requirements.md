@@ -21,7 +21,7 @@ Decisions taken where the brief was silent (reviewable):
 - **Displayed_Reading and slew.** The renderers never draw the live reading directly. The Displayed_Reading's signal moves towards its target by at most the Slew_Rate, 50 signal points per second, so a demo-mode `set-signal` jump from 100 to 0 takes 2 seconds instead of a hard cut. At the start of a Burst the limit is the Burst_Onset_Rate, 400 points per second, so the picture clears within 250 ms, as fiddling an antenna does.
 - **Ease-back shape.** After a Burst, the Antenna_Controller's target signal falls linearly from 100 to the live signal over the Ease_Duration, 2000 ms.
 - **Visit.** A Visit starts when the Content_Script starts (a page load). In-page navigation on these single-page sites does not start a new Visit, so reloading is the only way to reset the antenna. An antenna use during a running Burst is ignored and does not count; a use during the Ease_Back counts.
-- **Antenna visibility.** The Antenna_Control and the Raise_Phone_Control appear only while the live reading is stage 1 or worse, or while a Burst or Ease_Back is running, so stage 0 stays pixel-identical. Once the bursts have run out (burst 0), the control stays usable and gives no clear picture.
+- **Antenna visibility.** The Antenna_Control and the Raise_Phone_Control appear only while the live reading is stage 1 or worse, or while a Burst or Ease_Back is running, so stage 0 stays pixel-identical. Once the bursts have run out (burst 0), the control stays usable and gives no clear picture. Amended by device-frame Decisions ("Our own antenna and raise-phone controls", "Uses at stage 0 are ignored"): through the Effects_Hook the controls are the Device's, drawn at every stage; a use counts only when this rule would show the control, and the renderers' own controls are hidden (`showControl: false`).
 - **Raise_Phone_Control is the Reception_Indicator.** In phone mode the bars themselves are the button: activating them raises the phone.
 - **Continuity step.** Every Continuous_Quantity is stated as a fraction of its own maximum, and two signals 1 point apart give values at most 0.1 apart (the Continuity_Step). Discrete quantities (bars, Test_Card, No Service) are exempt.
 - **Stage distinctness.** Adjacent Stage_Midpoints (90, 70, 50, 30, 10, 0) differ by at least 0.15 of maximum in at least one quantity, in normal and in calm mode.
@@ -29,8 +29,8 @@ Decisions taken where the brief was silent (reviewable):
 - **Fades for full-frame changes.** Every on/off change of a Full_Frame_Element is a fade of at least 250 ms, so no full-frame element switches between light and dark in one frame. Each Full_Frame_Element changes at most 3 times in any 1000 ms window, which is stricter than 3 flashes per second (a flash is two opposing changes).
 - **Saturated red.** A colour is Saturated_Red when its hue is from 330° to 30° and its HSL saturation is above 0.6. No colour the Effects define is Saturated_Red; colours taken from the video or the page are not counted.
 - **Hiss level.** Hiss gain is at most Hiss_Max (0.3) times the Picture_Source's own volume, starts only in stage 3, and plays in calm mode too, because "Mute effects sound" is the setting for sound. Hiss is generated noise played through its own audio output and never reroutes the video's audio.
-- **Which screen on YouTube.** On the `watch` and `shorts` Surfaces, TV mode uses the Player_Screen; if the player is not found it shows nothing and keeps looking. On every other tracked YouTube Surface it uses the Viewport_Screen.
-- **The Viewport_Screen and the Feed_Region exclude navigation.** The YouTube Viewport_Screen covers the page viewport minus the YouTube masthead and side guide (found through the Selector_Module, falling back to leaving the top 56 CSS pixels uncovered). Phone mode applies its feed effects to the Feed_Region only; if no Feed_Region is found, phone mode shows the Reception_Indicator and nothing else.
+- **Which screen on YouTube.** On the `watch` and `shorts` Surfaces, TV mode uses the Player_Screen; if the player is not found it shows nothing and keeps looking. On every other tracked YouTube Surface it uses the Viewport_Screen. Amended by device-frame Requirement 5.1 and 5.2: the Effects_Hook mounts the Viewport_Screen treatment over the whole Device Screen on every YouTube page, and on `watch` and `shorts` keeps the Player_Screen renderer underneath it.
+- **The Viewport_Screen and the Feed_Region exclude navigation.** The YouTube Viewport_Screen covers the page viewport minus the YouTube masthead and side guide (found through the Selector_Module, falling back to leaving the top 56 CSS pixels uncovered). Phone mode applies its feed effects to the Feed_Region only; if no Feed_Region is found, phone mode shows the Reception_Indicator and nothing else. Amended by device-frame Requirement 5.1, 5.3 and 5.4: the Effects_Hook fits both treatments to the whole Device Screen, with no gap for the masthead or guide and no navigation left uncovered. The renderer options still support the behaviour described here.
 - **Untracked pages.** While the Classification's intent is `untracked`, no effect is shown, even on a tracked host.
 - **Figure in the static.** The brief faint figure appears only in TV mode, in the static of stages 4 and 5 (including the sign-off), for at most 250 ms, at most once in any 15 seconds.
 - **Calm mode on the phone at stage 4.** The intermittent Searching_Panel is replaced by the static text "Searching for network…" next to the Reception_Indicator, with stronger dimming of the Feed_Region.
@@ -42,7 +42,7 @@ Decisions taken where the brief was silent (reviewable):
 ## Glossary
 
 - **Effects**: everything this spec adds to `src/content/`: the Look_Functions, Schedules, renderers, controls, Selector_Module and the Effects_Hook body.
-- **Effects_Hook**: the function `mountEffects` in `src/content/shared/mount.ts`, called once per Content_Script with the Mode and the Reading_Source.
+- **Effects_Hook**: the function `mountEffects` in `src/content/shared/mount.ts`, called once per Content_Script with the Mode and the Reading_Source. Amended by device-frame Requirement 10.1: `mountEffects` is `createEffectsHook()` with the defaults, and it also mounts the Device.
 - **Content_Script**: one of the two content-script bundles from the extension-shell spec: YouTube (Mode `tv`) or social (Mode `phone`).
 - **Reading_Source**: the object from the extension-shell spec that provides the live Signal_Reading, the Classification, the effect settings and `subscribe`.
 - **Signal_Reading**: `{ signal, stage, stageProgress }` from `src/content/shared/reading.ts`.
@@ -87,9 +87,9 @@ Decisions taken where the brief was silent (reviewable):
 - **Shadow_Host**: the one element the Effects add to the page for a renderer; all other injected nodes live in its shadow root.
 - **TV_Renderer**: the module that draws TV mode on a Mount_Point from a Picture_Source and the Displayed_Reading.
 - **Phone_Renderer**: the module that draws phone mode on a Mount_Point over a Feed_Region from the Displayed_Reading.
-- **Screen**: the area TV mode degrades: the Player_Screen or the Viewport_Screen.
+- **Screen**: the area TV mode degrades: the Player_Screen or the Viewport_Screen. In the device-frame spec, Screen means the area inside the Device's frame.
 - **Player_Screen**: the YouTube player element and its video, on the `watch` and `shorts` Surfaces.
-- **Viewport_Screen**: the YouTube page viewport minus the masthead and side guide, on every other tracked YouTube Surface.
+- **Viewport_Screen**: the YouTube page viewport minus the masthead and side guide, on every other tracked YouTube Surface. Amended by device-frame Requirement 5.1: as mounted by the Effects_Hook it is the whole Device Screen, on every YouTube page.
 - **Player_Controls**: the YouTube player's own control elements (for example the bottom control bar and the top title bar), found through the Selector_Module.
 - **Feed_Region**: the main feed column of a social page, found through the Selector_Module.
 - **Navigation_Elements**: a host page's primary navigation (YouTube masthead and side guide; the X and Instagram navigation bars), found through the Selector_Module.
@@ -256,10 +256,10 @@ Decisions taken where the brief was silent (reviewable):
 2. WHEN the Antenna_Control or the Raise_Phone_Control has keyboard focus and Enter or Space is pressed, THE Effects SHALL count one use of that control.
 3. THE Antenna_Control SHALL have the accessible name "Adjust antenna", and THE Raise_Phone_Control SHALL have the accessible name "Raise phone".
 4. WHILE the Antenna_Control or the Raise_Phone_Control has keyboard focus, THE Effects SHALL draw a visible focus outline on that control.
-5. WHILE the Live_Reading is stage 1 or worse, or a Burst or Ease_Back is running, THE Effects SHALL show the control for the current mode; otherwise THE Effects SHALL hide the control and remove the control from the tab order.
-6. THE Antenna_Control SHALL sit at a top corner of the Screen and SHALL not overlap any Player_Controls element's box.
+5. WHILE the Live_Reading is stage 1 or worse, or a Burst or Ease_Back is running, THE Effects SHALL show the control for the current mode; otherwise THE Effects SHALL hide the control and remove the control from the tab order. Amended by device-frame Decisions and Requirements 2.2 and 3.3: through the Effects_Hook the Device's own controls are always drawn and carry `aria-disabled="true"` while a use would not count; the renderers' controls are hidden. This clause still holds for the renderers mounted directly.
+6. THE Antenna_Control SHALL sit at a top corner of the Screen and SHALL not overlap any Player_Controls element's box. Amended by device-frame Requirement 2.2: the Device's Antenna_Control stands on the cabinet's control strip, outside the Screen.
 7. THE Effects SHALL call `focus()` on no element, so that keyboard focus moves to a control only when the user moves it there.
-8. THE Effects SHALL mark every injected element other than the controls as hidden from assistive technology.
+8. THE Effects SHALL mark every injected element other than the controls as hidden from assistive technology. Amended by device-frame Requirement 9.2: the Device's polite live region, which announces the block, is also exposed.
 
 ### Requirement 11: Renderers independent of Chrome and of host pages
 
@@ -281,24 +281,26 @@ Decisions taken where the brief was silent (reviewable):
 
 #### Acceptance Criteria
 
-1. THE Effects SHALL add to the Host_DOM only Shadow_Hosts, one per renderer, and SHALL put every other injected node inside the shadow root of a Shadow_Host.
+1. THE Effects SHALL add to the Host_DOM only Shadow_Hosts, one per renderer, and SHALL put every other injected node inside the shadow root of a Shadow_Host. Amended by device-frame Requirement 4.2 and 6.2: the Device adds two more fixed hosts with their own shadow roots, the frame host and, while Blocked, the Off_Air_Cover.
 2. THE Effects SHALL remove, move, rewrite or change the attributes, classes or inline styles of no Host_DOM node.
 3. THE Effects SHALL build every injected node with `createElement` (or `createElementNS`) and set text only through `textContent`, and SHALL use no `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `document.write`.
 4. THE Effects SHALL put every style rule they use inside a shadow root, so that no style rule applies to a Host_DOM node and no host style rule applies to an injected node other than the Shadow_Host itself.
-5. THE Effects SHALL give every injected element `pointer-events: none` except the Antenna_Control and the Raise_Phone_Control.
-6. WHILE the Displayed_Reading is stage 0, no Burst or Ease_Back is running and the Live_Reading is stage 0, THE Effects SHALL render nothing, so that the page is pixel-identical to the page without the extension.
+5. THE Effects SHALL give every injected element `pointer-events: none` except the Antenna_Control and the Raise_Phone_Control. Amended by device-frame Requirement 4.3 and 6.2: this still holds for every renderer layer, but the Device's Frame_Strips and the Off_Air_Cover take pointer events.
+6. WHILE the Displayed_Reading is stage 0, no Burst or Ease_Back is running and the Live_Reading is stage 0, THE Effects SHALL render nothing, so that the page is pixel-identical to the page without the extension. Amended by device-frame Requirement 4.1 and 4.4: the renderers still render nothing, but the Device frame is always drawn around the window; only the page inside the Screen is untouched.
 7. THE Shadow_Host SHALL be absolutely or fixed positioned so that adding the Shadow_Host changes the layout of no Host_DOM node.
 
 ### Requirement 13: Never blocking
+
+Amended by device-frame Requirements 6 to 8: at a Displayed_Signal of exactly 0 with no Burst the site is Blocked. The clauses below still hold for the renderers and, above zero, for the whole extension, except where each states otherwise.
 
 **User Story:** As a user, I want the site to keep working at any signal, so that the extension is friction and never a wall.
 
 #### Acceptance Criteria
 
-1. WHILE the Displayed_Reading is any stage, THE Effects SHALL leave every Player_Controls element and every Navigation_Element visible and usable by pointer and keyboard.
-2. WHILE the Displayed_Reading is stage 5, THE Effects SHALL leave the video playing, paused, muted or at the volume the user chose, and SHALL leave scrolling, links, forms and navigation working.
-3. THE Effects SHALL pause, seek, mute or change the volume or playback rate of no media element.
-4. THE Effects SHALL cancel, prevent or stop the propagation of no host page event.
+1. WHILE the Displayed_Reading is any stage, THE Effects SHALL leave every Player_Controls element and every Navigation_Element visible and usable by pointer and keyboard. Amended by device-frame Requirements 4.3, 5 and 6.2: above zero no control of the site inside the Screen is disabled, though the effects may draw over it and the Device frame may cover the page's edges; while Blocked everything is covered.
+2. WHILE the Displayed_Reading is stage 5, THE Effects SHALL leave the video playing, paused, muted or at the volume the user chose, and SHALL leave scrolling, links, forms and navigation working. Amended by device-frame Requirements 6 to 8: this holds in stage 5 above zero; while Blocked the site takes no input and its media is paused.
+3. THE Effects SHALL pause, seek, mute or change the volume or playback rate of no media element. Amended by device-frame Requirement 8: the renderers still never do; the Device pauses playing media when the block starts, resumes what it paused when the block lifts, and leaves fullscreen.
+4. THE Effects SHALL cancel, prevent or stop the propagation of no host page event. Amended by device-frame Requirement 7: while Blocked, the Device's Input_Filter stops input in the capture phase; at all other times this clause holds.
 
 ### Requirement 14: Finding elements and failing quietly
 
@@ -321,7 +323,7 @@ Decisions taken where the brief was silent (reviewable):
 #### Acceptance Criteria
 
 1. WHILE the Classification's Surface is `watch` or `shorts` and the player is found, THE Effects SHALL mount the TV_Renderer with the player element as Mount_Point and the found video as Picture_Source.
-2. THE TV_Renderer SHALL stack its Shadow_Host above the video and below the Player_Controls, so that the Player_Controls stay above every effect.
+2. THE TV_Renderer SHALL stack its Shadow_Host above the video and below the Player_Controls, so that the Player_Controls stay above every effect. Amended by device-frame Requirement 5.1 and 5.2: this holds for the player renderer; the Whole_Screen_Treatment above it covers the whole Screen, the Player_Controls included, and takes no pointer events.
 3. WHILE the player is in fullscreen, THE TV_Renderer SHALL show the effects over the whole fullscreen picture.
 4. WHILE video frames can be drawn, THE TV_Renderer SHALL draw the degraded picture on the Picture_Canvas from the video frames, at an internal width of at most 640 pixels and at most the video's own width.
 5. IF the video has no current frame, drawing a frame throws, or the video has media keys set, THEN THE TV_Renderer SHALL use the Frame_Fallback until frames can be drawn again.
@@ -334,9 +336,9 @@ Decisions taken where the brief was silent (reviewable):
 
 #### Acceptance Criteria
 
-1. WHILE the Classification is tracked, the Mode is `tv` and the Surface is neither `watch` nor `shorts`, THE Effects SHALL mount the TV_Renderer on the Viewport_Screen with no Picture_Source frames.
+1. WHILE the Classification is tracked, the Mode is `tv` and the Surface is neither `watch` nor `shorts`, THE Effects SHALL mount the TV_Renderer on the Viewport_Screen with no Picture_Source frames. Amended by device-frame Requirement 5.1: the Effects_Hook mounts this treatment on every YouTube page, `watch` and `shorts` included.
 2. THE Viewport_Screen treatment SHALL draw snow, scanlines, vignette, colour wash, dimming and the static of `staticShare` over the Viewport_Screen, and SHALL need no video frames.
-3. THE Viewport_Screen SHALL exclude the boxes of the masthead and the side guide; IF the masthead is not found, THEN THE Viewport_Screen SHALL leave the top 56 CSS pixels of the viewport uncovered.
+3. THE Viewport_Screen SHALL exclude the boxes of the masthead and the side guide; IF the masthead is not found, THEN THE Viewport_Screen SHALL leave the top 56 CSS pixels of the viewport uncovered. Amended by device-frame Requirement 5.1: the Effects_Hook no longer looks up the masthead or guide and fits the treatment to the whole Device Screen; `viewportScreenBox` and the renderer's `screen` option still support the behaviour described here.
 4. WHILE the Viewport_Screen treatment is shown, THE TV_Renderer SHALL draw no Hiss.
 
 ### Requirement 17: Sign-off and test card
@@ -346,11 +348,11 @@ Decisions taken where the brief was silent (reviewable):
 #### Acceptance Criteria
 
 1. WHEN the Displayed_Reading enters stage 5, THE TV_Renderer SHALL play the Sign_Off once, lasting from 2000 ms to 6000 ms, and then show the Test_Card.
-2. WHILE the Displayed_Reading is stage 5 and the Sign_Off has finished, THE TV_Renderer SHALL show the Test_Card over the whole Screen and below the Player_Controls.
+2. WHILE the Displayed_Reading is stage 5 and the Sign_Off has finished, THE TV_Renderer SHALL show the Test_Card over the whole Screen and below the Player_Controls. Amended by device-frame Requirement 5.1: on the Whole_Screen_Treatment the Test_Card covers the whole Screen, the Player_Controls included.
 3. WHEN the Displayed_Reading leaves stage 5, THE TV_Renderer SHALL hide the Test_Card with a Fade of at least 250 ms.
 4. THE Test_Card and the Sign_Off SHALL be our own design, with no real broadcaster, channel or network name or logo and no recognisable published test pattern.
 5. THE Test_Card SHALL contain no Saturated_Red and no text other than Messages drawn with the Bitmap_Font.
-6. WHILE the Test_Card is shown, THE Effects SHALL leave the video's audio playing as the user set it.
+6. WHILE the Test_Card is shown, THE Effects SHALL leave the video's audio playing as the user set it. Amended by device-frame Requirement 8: the TV_Renderer still never touches the audio, but while Blocked the Device pauses the video.
 
 ### Requirement 18: Hiss
 
@@ -373,8 +375,8 @@ Decisions taken where the brief was silent (reviewable):
 
 #### Acceptance Criteria
 
-1. WHILE the Classification is tracked and the Mode is `phone`, THE Effects SHALL mount the Phone_Renderer with a fixed-position Shadow_Host covering the viewport and the found Feed_Region.
-2. THE Phone_Renderer SHALL apply pixelation, the LCD palette, blur, desaturation, dimming and grain only to the area of the Feed_Region, through elements inside its shadow root and filters defined inside the same shadow root, without changing any Host_DOM node.
+1. WHILE the Classification is tracked and the Mode is `phone`, THE Effects SHALL mount the Phone_Renderer with a fixed-position Shadow_Host covering the viewport and the found Feed_Region. Amended by device-frame Requirement 5.3 and 5.4: the Effects_Hook also passes the Device Screen as the `screen` box and no navigation boxes to avoid.
+2. THE Phone_Renderer SHALL apply pixelation, the LCD palette, blur, desaturation, dimming and grain only to the area of the Feed_Region, through elements inside its shadow root and filters defined inside the same shadow root, without changing any Host_DOM node. Amended by device-frame Requirement 5.4: when the `screen` option is given, that box replaces the Feed_Region's box as the area covered.
 3. IF the Pixel_Filter_Check fails, THEN THE Phone_Renderer SHALL use the Pixel_Fallback: the calm `blur`, `desaturation`, `dimming` and `grain` of the same Displayed_Reading in place of the pixelation and the LCD palette, in normal mode too.
 4. WHEN the Feed_Region moves, resizes or the page scrolls, THE Phone_Renderer SHALL fit its overlays to the Feed_Region's box within one animation frame.
 5. IF no Feed_Region is found, THEN THE Phone_Renderer SHALL show only the Reception_Indicator.
@@ -414,7 +416,7 @@ Decisions taken where the brief was silent (reviewable):
 1. WHILE the Calm_Flag is false and `searchingShare` is above 0, THE Phone_Renderer SHALL show the Searching_Panel over the Feed_Region whenever its Schedule says showing.
 2. WHILE the Displayed_Reading is stage 5, THE Phone_Renderer SHALL show the No_Service_Panel over the Feed_Region.
 3. THE Searching_Panel and the No_Service_Panel SHALL show their Messages in the Bitmap_Font, in flat LCD colours, with `pointer-events: none`.
-4. THE Searching_Panel and the No_Service_Panel SHALL leave every Navigation_Element uncovered.
+4. THE Searching_Panel and the No_Service_Panel SHALL leave every Navigation_Element uncovered. Amended by device-frame Requirement 5.3: through the Effects_Hook both panels cover the whole Screen, navigation included.
 5. THE Searching_Panel SHALL be an opaque flat #C4CCAE fill of the whole feed area with an inner panel centred in the feed area: a flat #C4CCAE plate with a #2B3326 border 1 or 2 CSS px wide that holds the signal glyph row above the Message, with padding on every side.
 6. THE Searching_Panel's inner panel SHALL be sized from the glyph row and Message bitmap at one integer scale plus its padding and border, SHALL lie inside the feed area, and SHALL contain the glyph row and the Message entirely, so that no lettering or bar overflows the inner panel.
 7. IF the inner panel does not fit inside the feed area at scale 1, THEN THE Phone_Renderer SHALL show the opaque fill without the inner panel.
@@ -438,7 +440,7 @@ Decisions taken where the brief was silent (reviewable):
 
 #### Acceptance Criteria
 
-1. THE Effects SHALL draw no text on the page other than Messages and the controls' accessible names.
+1. THE Effects SHALL draw no text on the page other than Messages and the controls' accessible names. Amended by device-frame Requirements 2.2, 9.1 and 9.2: the Device also draws its maker's badge and the off-air line, and announces the block once.
 2. THE Effects SHALL show no signal number, time, count, countdown, banner, pop-up or notification on the page.
 3. THE Effects SHALL use only artwork, test cards, logos and lettering of our own or openly licensed, with no real broadcaster, phone maker or network marks.
 4. THE Effects SHALL load no remote resource and make no network request.
@@ -462,8 +464,8 @@ Decisions taken where the brief was silent (reviewable):
 
 #### Acceptance Criteria
 
-1. WHEN `mountEffects` is called with Mode `tv`, THE Effects_Hook SHALL choose the Screen from the Reading_Source's Classification and mount the TV_Renderer by Requirements 15 and 16.
-2. WHEN `mountEffects` is called with Mode `phone`, THE Effects_Hook SHALL mount the Phone_Renderer by Requirement 19.
+1. WHEN `mountEffects` is called with Mode `tv`, THE Effects_Hook SHALL choose the Screen from the Reading_Source's Classification and mount the TV_Renderer by Requirements 15 and 16. Amended by device-frame Requirements 4 and 5: it also mounts the TV_Cabinet, fits the Viewport_Screen treatment to the Device Screen on every YouTube page, and adds the player renderer on `watch` and `shorts`.
+2. WHEN `mountEffects` is called with Mode `phone`, THE Effects_Hook SHALL mount the Phone_Renderer by Requirement 19. Amended by device-frame Requirements 4 and 5: it also mounts the Handset and fits the feed layers to the Device Screen.
 3. THE Effects_Hook SHALL subscribe to the Reading_Source and feed each Live_Reading into the Displayed_Reading.
 4. WHILE the Classification's intent is `untracked`, THE Effects_Hook SHALL show no effect.
 5. WHEN the cleanup function returned by the Effects_Hook is called, THE Effects_Hook SHALL unsubscribe from the Reading_Source and destroy every renderer, and calling the cleanup again SHALL do nothing.
