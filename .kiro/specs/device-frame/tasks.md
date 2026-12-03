@@ -174,6 +174,11 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
 - [ ] 42. Operator verification: the phone window in a browser
   - Load `dist/` in Chrome. Open instagram.com and x.com in a normal window wider than 600 px: each tab moves into a 430 px popup window as tall as the screen allows (600 to 900 px) and shows the site's mobile layout with the Slim_Handset; the site's bottom navigation is visible and usable above the chin; the bars, badge, grille and raise-phone control sit on the top strip; every stage and the No Service block show inside the Screen. Widen the popup window past 600 px: the wide Handset appears and the tab is not moved again, also after a reload. Turn "Phone window" off in the popup and open a new Instagram tab: it stays in the normal window. YouTube and the try-it page are unchanged.
 
+- [x] 43. Follow-up: fix the engine portability scan after tasks 36 to 41
+  - Operator finding: `npm test` had one failure, `tests/engine/index.test.ts > engine portability > "state.ts has no forbidden API or any type"`: `state.ts contains window`. The match was the words "phone-sized window" in the doc comment of `Settings.phoneWindow`, not the identifier (`\bwindow\b` does not match inside `phoneWindow`). The engine uses no browser global. The operator also ran the feature in a real Chromium window: a stand-in instagram.com page in a 1200 px normal window moved into a 430 x 884 popup window, saw an inner width of 430, showed its bottom navigation above the Slim_Handset's chin, was not moved again by a reload, and stayed in the normal window with the setting off.
+  - In `tests/engine/index.test.ts`: scan the code with comments removed, and match every forbidden name only as a whole identifier, so `phoneWindow` is not `window`. The setting is not renamed and no engine source changes. Add examples for both cases: longer names not flagged, the global flagged, including beside `phoneWindow`, and comments ignored.
+  - _Requirements: 14.1_
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
