@@ -2613,3 +2613,16 @@
   - A failed send still resolves true ("asked"), because the request did go out; nothing depends on the value except the tests.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Risk: if a test pins the exact text of `src/content/phone/index.ts`, it needs the new lines.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 40 (Lay out the Slim_Handset, pure).
+- Built, in `src/content/shared/frame-layout.ts`: `HANDSET_SLIM` (top 44, side 6, chin 10, and the earpiece and LCD rows of the wide Handset's top part), `DeckKind` gains `slim`, `slimHandsetFrame(viewport, badge)` and `phoneFrame(viewport, column, limits, badge)`. `HANDSET_SLIM_MAX_WIDTH` (600) came in task 39. The Slim_Handset's body is the whole window with no Backdrop; the strips shrink by one `scale = min(1, 0.5 W / 12, 0.5 H / 54)` (floored), so a window from 108 px tall and 24 px wide has them at full size. All parts are on the top strip in viewport coordinates: the Raise_Phone_Control at the 10 px right inset, centred down the strip (2 px from the top), the LCD window at the 10 px left inset on the LCD row (24 px down), and at full height the earpiece grille (7 px down) and the badge (on the LCD row) centred across, each only when it keeps 8 px from the LCD window and the control. `phoneFrame` is the Slim_Handset up to 600 px wide and exactly `handsetFrame` above. `handsetFrame`, `handsetLayout`, `frameLayout` and their properties are unchanged.
+- At 430 × 860: Screen `{ 6, 44, 418, 806 }`, chin `{ 0, 850, 430, 10 }`, LCD `{ 10, 24 }`, earpiece `{ 183, 7 }`, badge `{ 174, 25 }`, control `{ 376, 2 }`.
+- Tests: `tests/content/shared/slim-handset.test.ts` (430 × 860 strips and parts, 320 px with every part, 160 px without the badge and grille, a 60 px tall window that shrinks the strips and keeps 31 of 60 px of Screen, a broken window, and the choice at 600, 601 and 1512 px). `slim-handset.property.test.ts`, Property 11: for widths 320 to 600 (whole and fractional), any height (including broken values), any offset, column, limits and badge, `phoneFrame` gives the Slim_Handset with the body as the window and no Backdrop, a Screen of positive area ending exactly the chin's height (at most 10 px) above the window's bottom and keeping half the height, no strip over the Screen, strips and Screen tiling the window, no keys, no two parts overlapping and every part on the top strip at full size; for any width above 600 it equals `handsetFrame`.
+- Decisions:
+  - The control is centred down the 44 px strip (2 px from its top) rather than on the LCD row, so its 40 px height fits the strip.
+  - Requirement 15.4 now says "from a 320 px wide window no two parts overlap": below about 110 px the always-drawn LCD window and control cannot both fit, as on the wide Handset.
+  - The choice is made on the sanitised width alone; the column only matters in a wide window.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Every example value was worked by hand.
+- Kiro features used: specs, steering files, hooks.

@@ -406,8 +406,8 @@ export const HANDSET_DECK = Object.freeze({
   keypadTop: 58,
 });
 
-/** Which Keypad_Deck the Handset has. */
-export type DeckKind = 'keypad' | 'strip';
+/** Which Keypad_Deck the Handset has; `slim` is the Slim_Handset's chin, with no keys. */
+export type DeckKind = 'keypad' | 'strip' | 'slim';
 
 /** Where the Handset's parts go, in viewport coordinates. */
 export interface HandsetPartBoxes {
@@ -665,4 +665,128 @@ export function handsetFrame(
     deck,
     parts: { ...topParts, ...deckParts },
   };
+}
+
+// ---------------------------------------------------------------------------------------
+// The Slim_Handset in the phone window (device-frame tasks 37 to 41)
+// ---------------------------------------------------------------------------------------
+
+/** The Slim_Handset's sizes, in CSS px. */
+export const HANDSET_SLIM = Object.freeze({
+  /** The top strip: bars, badge, earpiece grille and the Raise_Phone_Control. */
+  top: 44,
+  /** Each side edge. */
+  side: 6,
+  /** The chin along the bottom; the site's own navigation bar sits just above it. */
+  chin: 10,
+  /** Where the earpiece grille and the LCD row sit in the full top strip. */
+  earpieceTop: HANDSET_BODY.earpieceTop,
+  lcdTop: HANDSET_BODY.lcdTop,
+});
+
+/**
+ * The Slim_Handset: the whole window is the phone (device-frame Requirement 15).
+ *
+ * Invariants:
+ * - pure, deterministic and total, with the viewport sanitised as in `frameLayout`;
+ * - the body is the viewport and there is no Backdrop; `deck` is `slim`;
+ * - the strips are `floor(size × scale)` of 44 (top), 6 (sides) and 10 (chin) with
+ *   `scale = min(1, 0.5 W / 12, 0.5 H / 54)`, placed as in `frameLayout`, so the strips and
+ *   the Screen tile the window, no strip overlaps the Screen, the Screen keeps at least half
+ *   of each side and its bottom is exactly the chin's height above the window's bottom;
+ * - every part is in the top strip, in viewport coordinates: the control (44 × 40) at the
+ *   10 px right inset and the LCD window (35 × 16) at the 10 px left inset, both always
+ *   given; at full strip height the earpiece grille (64 × 10, 7 px down) and the badge (on
+ *   the LCD row) are centred across and each given only when it keeps 8 px from the LCD
+ *   window and from the control; there are no soft keys, D-pad or keys;
+ * - from 320 px wide no two parts overlap and, at full strip size, every part lies inside
+ *   the top strip; no field is −0.
+ */
+export function slimHandsetFrame(viewport: Box, badge: Size): HandsetFrame {
+  const S = HANDSET_SLIM;
+  const P = HANDSET_PARTS;
+  const x = offset(viewport.left);
+  const y = offset(viewport.top);
+  const w = side(viewport.width);
+  const h = side(viewport.height);
+  const keep = 1 - MIN_SCREEN_SHARE_EDGE;
+  const scale = Math.min(1, (w * keep) / (2 * S.side), (h * keep) / (S.top + S.chin));
+  const t = Math.floor(S.top * scale);
+  const s = Math.floor(S.side * scale);
+  const c = Math.floor(S.chin * scale);
+  const middle = h - t - c;
+
+  const whole = box(x, y, w, h);
+  const top = box(x, y, w, t);
+  const bottom = box(x, y + h - c, w, c);
+  const left = box(x, y + t, s, middle);
+  const right = box(x + w - s, y + t, s, middle);
+  const screen = box(x + s, y + t, w - 2 * s, middle);
+
+  const full = t >= S.top;
+  const control = box(
+    x + Math.max(0, w - P.edgeInset - P.control.width),
+    y + centredTop(t, P.control.height),
+    P.control.width,
+    P.control.height,
+  );
+  const lcd = box(
+    x + P.edgeInset,
+    y + (full ? S.lcdTop : centredTop(t, P.lcd.height)),
+    P.lcd.width,
+    P.lcd.height,
+  );
+  const clearAcross = (partLeft: number, width: number): boolean =>
+    partLeft >= rightEdge(lcd) + P.clearGap && partLeft + width + P.clearGap <= control.left;
+
+  const earLeft = x + Math.round((w - P.earpiece.width) / 2);
+  const earpiece =
+    full && clearAcross(earLeft, P.earpiece.width)
+      ? box(earLeft, y + S.earpieceTop, P.earpiece.width, P.earpiece.height)
+      : null;
+
+  const plate = usableSize(badge);
+  const badgeLeft = x + Math.round((w - plate.width) / 2);
+  const badgeBox =
+    full &&
+    plate.width > 0 &&
+    plate.height > 0 &&
+    plate.height <= P.lcd.height &&
+    clearAcross(badgeLeft, plate.width)
+      ? box(badgeLeft, lcd.top + centredTop(P.lcd.height, plate.height), plate.width, plate.height)
+      : null;
+
+  return {
+    viewport: whole,
+    screen,
+    top,
+    right,
+    bottom,
+    left,
+    scale,
+    body: whole,
+    backdrop: [],
+    deck: 'slim',
+    parts: { lcd, badge: badgeBox, earpiece, softKeys: [], dpad: null, keys: [], control },
+  };
+}
+
+/**
+ * The Handset for a window (device-frame Requirement 15.1): the Slim_Handset in a window
+ * HANDSET_SLIM_MAX_WIDTH (600) px wide or less, the phone-sized Handset over the
+ * Main_Column otherwise.
+ *
+ * Invariants: pure, deterministic and total; equals `slimHandsetFrame(viewport, badge)`
+ * exactly when the sanitised viewport width (a width that is not finite or below 1 counts
+ * as 1) is at most 600, and `handsetFrame(viewport, column, limits, badge)` otherwise.
+ */
+export function phoneFrame(
+  viewport: Box,
+  column: Box | null,
+  limits: ScreenLimits,
+  badge: Size,
+): HandsetFrame {
+  return side(viewport.width) <= HANDSET_SLIM_MAX_WIDTH
+    ? slimHandsetFrame(viewport, badge)
+    : handsetFrame(viewport, column, limits, badge);
 }

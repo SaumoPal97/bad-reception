@@ -162,7 +162,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - Example tests in `tests/content/shared/phone-window.test.ts`; Property 9 in `phone-window.property.test.ts`.
   - _Requirements: 13.1, 13.2_
 
-- [ ] 40. Follow-up: lay out the Slim_Handset (pure)
+- [x] 40. Follow-up: lay out the Slim_Handset (pure)
   - `HANDSET_SLIM_MAX_WIDTH`, `HANDSET_SLIM`, `slimHandsetFrame` and `phoneFrame` in `src/content/shared/frame-layout.ts`; `DeckKind` gains `slim`. `handsetFrame` is unchanged.
   - Example tests in `tests/content/shared/slim-handset.test.ts`; Property 11 in `slim-handset.property.test.ts`.
   - _Requirements: 15.1 to 15.4_
