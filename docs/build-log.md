@@ -2509,3 +2509,15 @@
   - The same state object comes back whenever nothing changes, so the Device can relayout only when `placed` changes identity.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 32 (Add the Main_Column finder).
+- Built: in `src/content/shared/selectors.ts`, the selectors `main article`, `main video` and `[data-testid="primaryColumn"]`, the pure `pickMainColumn(posts, videos, viewport)` and `findMainColumn(doc, site)`. `pickMainColumn` returns the box of the first connected, non-empty post that overlaps the viewport, else the box of the largest visible video when it overlaps the viewport, else null. `findMainColumn` gives it the Instagram posts and videos, or X's primary column as the only post. Like every lookup there, it reads the page only, catches its own errors and logs nothing.
+- Tests: `tests/content/shared/main-column.test.ts` uses the operator's 1512 × 758 measurements: the first post in view when posts above have scrolled away, disconnected and empty posts skipped, the Reels video beating a small preview, a post preferred over a video, nothing in view, X's 600 px column, and broken boxes and viewports.
+- Decisions:
+  - A post counts only when it overlaps the viewport, so after scrolling the Handset follows the post on screen, not one above it. All posts share the same x, so this changes nothing on the home feed but keeps the rule honest on pages with mixed widths.
+  - X gets no fallback to the old Feed_Region selectors: the owner named the primary column only, and with nothing found the Handset is centred at 420 px.
+  - The finder returns a box, not an element, because the Device only needs the box and must not import the Selector_Module.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. The selectors are as measured by the operator and still need the real sites to confirm.
+- Kiro features used: specs, steering files, hooks.

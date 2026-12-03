@@ -95,6 +95,15 @@ const INSTAGRAM_EDGE_TABLIST = '[role="tablist"]';
 
 const FEED_IMAGE = 'img';
 
+/**
+ * The Main_Column (device-frame task 30), as the operator measured it on the real sites:
+ * Instagram home posts are `main article` (470 px wide), Reels show one `main video`
+ * (406 px wide, centred), and X's column is the primary column (600 px wide).
+ */
+const INSTAGRAM_COLUMN_POST = 'main article';
+const INSTAGRAM_COLUMN_VIDEO = 'main video';
+const X_COLUMN = '[data-testid="primaryColumn"]';
+
 // --- Pure picking ---------------------------------------------------------------------------
 
 /** One element offered to `pickLargestVisible`: its box and whether it is in the document. */
@@ -159,6 +168,35 @@ export function pickLargestVisible<T extends Candidate>(
       }
     }
     return best;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The Main_Column's box from the page's candidates (device-frame Requirement 12.1).
+ *
+ * Invariants:
+ * - Returns the box of the first post, in list order, that is connected, has a non-empty
+ *   box and overlaps the viewport with a positive area.
+ * - Otherwise the box of `pickLargestVisible(videos, viewport)` when that overlaps the
+ *   viewport with a positive area.
+ * - Otherwise, or on any error, null. Returns a candidate's own box, never a copy. Pure:
+ *   reads no DOM, clock or random source, never mutates its inputs, and never throws.
+ */
+export function pickMainColumn(
+  posts: readonly Candidate[],
+  videos: readonly Candidate[],
+  viewport: Box,
+): Box | null {
+  try {
+    for (const post of posts) {
+      if (post.connected && isNonEmpty(post.box) && visibleArea(post.box, viewport) > 0) {
+        return post.box;
+      }
+    }
+    const video = pickLargestVisible(videos, viewport);
+    return video !== null && visibleArea(video.box, viewport) > 0 ? video.box : null;
   } catch {
     return null;
   }
@@ -435,6 +473,35 @@ export function findNavigation(doc: Document, site: 'x' | 'instagram'): readonly
     return found.filter((element) => visibleArea(boxOf(element), viewport) <= maxArea);
   } catch {
     return [];
+  }
+}
+
+/**
+ * Finds the Main_Column on instagram.com (`instagram`) or x.com and twitter.com (`x`), the
+ * box the Handset is centred on (device-frame Requirement 12.1).
+ *
+ * Instagram: the first `main article` in the viewport (a home feed post), else the largest
+ * visible `main video` (Reels). X: the first `[data-testid="primaryColumn"]` in the
+ * viewport. Both through `pickMainColumn`.
+ *
+ * Invariants:
+ * - Returns a box in viewport coordinates, or null when nothing matches or on any error;
+ *   never throws and writes nothing to the console (Requirement 14.4).
+ * - Reads the Host_DOM only, so the Device can call it every 250 ms.
+ */
+export function findMainColumn(doc: Document, site: 'x' | 'instagram'): Box | null {
+  try {
+    const viewport = viewportOf(doc);
+    if (site === 'x') {
+      return pickMainColumn(htmlMatches(doc, X_COLUMN).map(candidateOf), [], viewport);
+    }
+    const posts = htmlMatches(doc, INSTAGRAM_COLUMN_POST).map(candidateOf);
+    const videos = Array.from(doc.querySelectorAll(INSTAGRAM_COLUMN_VIDEO))
+      .filter(isVideo)
+      .map(candidateOf);
+    return pickMainColumn(posts, videos, viewport);
+  } catch {
+    return null;
   }
 }
 

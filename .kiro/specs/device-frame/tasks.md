@@ -125,7 +125,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - Example tests in `tests/content/shared/column-settle.test.ts`; Property 8 in `column-settle.property.test.ts`.
   - _Requirements: 12.3, 12.4_
 
-- [ ] 32. Follow-up: add the Main_Column finder
+- [x] 32. Follow-up: add the Main_Column finder
   - `pickMainColumn` and `findMainColumn` in `src/content/shared/selectors.ts`, with example tests for `pickMainColumn` in `tests/content/shared/main-column.test.ts`.
   - _Requirements: 12.1_
 
