@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "commit-on-task",
+      "description": "When a spec's tasks.md is saved with newly completed tasks, commit the work for those tasks. One small commit per task.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)\\.kiro/specs/[^/]+/tasks\\.md$",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/commit-task.mjs"
+      },
+      "timeout": 30
+    }
+  ]
+}
