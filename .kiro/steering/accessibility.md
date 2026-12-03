@@ -31,3 +31,4 @@ When `prefers-reduced-motion: reduce` is set, or the user turns on "Calm effects
 - The popup is fully usable by keyboard and labelled for screen readers.
 - The signal level is exposed as text in the popup (for example "Signal 42 of 100"), not only as bars.
 - The antenna control is reachable by keyboard and has an accessible name.
+- While the site is blocked at zero, our own controls stay reachable by keyboard and the block is announced once to screen readers in plain words. Browser shortcuts and closing the tab are never interfered with.

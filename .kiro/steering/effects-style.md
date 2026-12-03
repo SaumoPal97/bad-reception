@@ -11,12 +11,20 @@ Each stage must be recognisable from real hardware at a glance, and each must be
 
 | Stage | Signal | TV mode (YouTube) | Phone mode (social feed) |
 |---|---|---|---|
-| 0 Clear | 100–80 | Untouched picture | Untouched feed, nothing drawn on the page (the popup shows 5 bars) |
+| 0 Clear | 100–80 | Untouched page inside the cabinet | Untouched page inside the handset, 5 bars |
 | 1 Weak | 80–60 | Faint snow, slight colour bleed at edges | 4 bars, images reveal top to bottom, line by line |
 | 2 Poor | 60–40 | Ghosting (a faint offset double image), scanlines, colours wash out | 3 bars, images shown at low resolution with blocky pixels, new posts appear after a delay |
 | 3 Bad | 40–20 | Picture rolls vertically now and then, heavy snow, audio hiss mixed in | 2 bars, feed shifts to a monochrome green-grey LCD palette |
 | 4 Failing | 20–1 | Mostly static, picture breaks through briefly | 1 bar, "Searching for network…" covers the feed on and off |
-| 5 Off-air | 0 | Station sign-off, then a test card | 0 bars, "No Service" |
+| 5 Off-air | 0 | Station sign-off, then a test card over the whole screen. The site is blocked | 0 bars, "No Service" over the whole screen. The site is blocked |
+
+## The device
+
+- The effects cover the whole screen: the entire window inside the frame, on every page of the site. No part of the site is left outside the treatment.
+- **TV cabinet (YouTube):** a thin bezel along the top and sides, rounded inner screen corners, and a control strip along the bottom with the maker's badge "BAD RECEPTION", two knobs, a speaker grille and a power lamp that dims with the signal. The antenna stands on the cabinet.
+- **Handset (Instagram, X):** a thin body edge at the sides, a top strip with an earpiece slot and the reception bars, a bottom strip with two soft keys, the maker's badge and the raise-phone control.
+- It should read as a real object: bevels, a highlight, seams or screws. Not a flat coloured border.
+- The site shows through the screen at its normal size. The frame covers the page's edges and takes pointer events itself.
 
 ## Look
 
@@ -24,18 +32,19 @@ Each stage must be recognisable from real hardware at a glance, and each must be
 - **Phone:** chunky pixel type, hard-edged reception bars, flat LCD colours with no gradients or shadows.
 - **Type:** pixel lettering is drawn from our own bitmap font defined in code. No font files, no web fonts.
 - **Test card and sign-off:** our own original design. No real broadcaster names, logos or recognisable test patterns.
-- **Halloween touch, used sparingly:** at stages 4 and 5 a faint figure or face may appear in the static for a fraction of a second. It must be subtle enough to doubt.
+- **A figure in the static, used sparingly:** at stages 4 and 5 a faint figure or face may appear in the static for a fraction of a second. It must be subtle enough to doubt.
 
 ## Antenna ritual
 
-- TV: a small rabbit-ears antenna sits at the top corner of the player. Dragging it clears the picture for the burst duration, then the picture decays back over about 2 seconds.
-- Phone: a "raise phone" control at the top of the feed does the same.
+- TV: a small rabbit-ears antenna stands on the cabinet. Dragging it clears the picture for the burst duration, then the picture decays back over about 2 seconds.
+- Phone: a "raise phone" control on the handset does the same.
 - Show the shrinking return only through the effect itself: each burst is visibly shorter. No numbers.
 
 ## Rules
 
 - Follow `accessibility.md` for every effect.
-- Never cover or disable the host page's own controls (play, pause, volume, close, navigation).
-- The untouched state must be pixel-identical to the site without the extension.
+- Above zero, never disable the site's own controls inside the screen (play, pause, volume, close, navigation). The frame may cover the edges of the page.
+- At zero the site is blocked as `product.md` says: fully covered, no input reaches it, its media is paused. Our own controls stay usable.
+- At full signal the page inside the screen must be pixel-identical to the site without the extension. Only the frame is drawn.
 - Build injected DOM with `createElement` and `textContent` only. YouTube enforces Trusted Types, so `innerHTML`, `outerHTML` and `insertAdjacentHTML` throw there.
-- On YouTube the overlay lives inside the player element, above the video and below the player controls, so it also shows in fullscreen.
+- The frame and the whole-screen treatment are fixed to the viewport. On YouTube watch and Shorts pages the degraded picture is also drawn inside the player element, above the video and below the player controls, so it shows in fullscreen. At zero, fullscreen is left so that the block applies.
