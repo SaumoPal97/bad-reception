@@ -140,6 +140,11 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
 - [ ] 35. Operator verification: the phone-sized Handset in a browser
   - `?mode=phone&view=window&signal=S` on the fixture for S = 100, 50, 10 and 0, at 1512 × 758, 1280 × 800, 800 × 500 and 360 × 740; then logged-in instagram.com home and /reels and x.com home at 1512 × 758. Check: the Handset over the column at its measured width, the Backdrop opaque and inert (no clicks or wheel scrolling from it), the site usable inside the Screen above zero, every phone treatment and the No Service cover inside the Screen, the Handset staying still while the feed loads and moving once after navigation, the Deck_Strip on a short window, and no overlap at any size.
 
+- [x] 36. Follow-up: fix the two operator failures after tasks 30 to 34
+  - `npm run lint`: `src/content/shared/device.ts(1043,5)` TS2588, the Column_Settle state was declared `const` and reassigned in `measureColumn`. At run time the throw made the hook fail open, so the fixture at 1512 × 758 showed no Handset and no Backdrop. Declare it with `let`.
+  - `npm test`: Property 7, seed -545710340, a window 10.509 px wide at x = 6 with no usable column. The body takes the whole window, but the right Backdrop piece's width was computed as `(x + w) − (x + w)` in absolute coordinates and came out as about 4e-15, a sliver the filter kept. The layout is wrong and the property is right (Requirement 11.5: no Backdrop when the body does not fit). Compute the gaps either side of the body relative to the window, so a body that takes the whole window leaves gaps of exactly 0.
+  - _Requirements: 11.5, 11.6, 12.2_
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.

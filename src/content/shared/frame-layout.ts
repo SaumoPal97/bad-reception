@@ -586,7 +586,12 @@ export function handsetFrame(
   const bodyW = fits ? want + 2 * B.side : w;
   const screenW = bodyW - 2 * sideW;
   const centre = col === null ? x + w / 2 : col.centre;
-  const bodyLeft = fits ? clampTo(Math.round(centre - bodyW / 2), x, x + w - bodyW) : x;
+  // The gaps either side of the body are worked out relative to the window, so a body that
+  // takes the whole window leaves gaps of exactly 0 even at a fractional offset and width
+  // (in absolute coordinates `(x + w) − (x + w)` can come out as a 1e-15 sliver).
+  const gapLeft = fits ? clampTo(Math.round(centre - bodyW / 2) - x, 0, w - bodyW) : 0;
+  const gapRight = fits ? w - bodyW - gapLeft : 0;
+  const bodyLeft = x + gapLeft;
 
   // Height: the deck, then one shrink for every vertical part if the window is very short.
   const margin = fits ? B.margin : 0;
@@ -612,8 +617,8 @@ export function handsetFrame(
   const backdrop = [
     box(x, y, w, m),
     box(x, y + h - m, w, m),
-    box(x, bodyTop, bodyLeft - x, bodyH),
-    box(bodyLeft + bodyW, bodyTop, x + w - bodyLeft - bodyW, bodyH),
+    box(x, bodyTop, gapLeft, bodyH),
+    box(bodyLeft + bodyW, bodyTop, gapRight, bodyH),
   ].filter((piece) => piece.width > 0 && piece.height > 0);
 
   // Parts.

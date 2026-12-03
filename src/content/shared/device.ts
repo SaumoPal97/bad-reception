@@ -866,7 +866,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   // Layout. The Handset is laid out from the column the Column_Settle has placed.
   const limits: ScreenLimits = options.handset?.limits ?? HANDSET_SCREEN_LIMITS.instagram;
   const badgeSize: Size = handset?.badgeSize ?? { width: 0, height: 0 };
-  const settle: ColumnSettle = startColumnSettle();
+  let settle: ColumnSettle = startColumnSettle();
   const layoutFor = (viewport: Box): FrameLayout => {
     if (!options.windowFrame) return bareLayout(viewport);
     if (kind === 'tv') return frameLayout('tv', viewport);

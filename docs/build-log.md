@@ -2551,3 +2551,14 @@
   - The site comes from the Screen key the hook already computes, so the hook reads no new state.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 36 (Fix the two operator failures after tasks 30 to 34).
+- Operator findings: `npm run lint` had one tsc error, `src/content/shared/device.ts(1043,5): TS2588 Cannot assign to 'settle' because it is a constant`; at run time the throw made the hook fail open, and the fixture at 1512 × 758 (`?mode=phone&view=window`) showed no Handset and no Backdrop. `npm test` had one failure, Property 7 in `tests/content/shared/handset-frame.property.test.ts` (seed -545710340, shrunk 49 times): viewport `{ left: 6, top: -0, width: 10.509…, height: 1 }`, an empty column, the Instagram limits, and one Backdrop piece at `left: 16.5089994060371` where none was expected.
+- Cause of the test failure: the layout was wrong and the property was right. The body is wider than a 10.5 px window, so it takes the whole window and Requirement 11.5 says no Backdrop is left. The right piece's width was `x + W − bodyLeft − bodyWidth` in absolute coordinates; with `x = 6` and a fractional width, `16.5089994060371 − 6 − 10.508999406037097` is about 3.6e-15, a positive sliver that the `width > 0` filter kept. A window starting at 0 or with a whole-pixel width never shows it, which is why the examples passed.
+- Built:
+  - `src/content/shared/frame-layout.ts`: `handsetFrame` now works out the gaps left and right of the body relative to the window (`gapLeft = clamp(round(centre − bodyWidth / 2) − x, 0, W − bodyWidth)` when the body fits, else 0; `gapRight = W − bodyWidth − gapLeft`, else 0) and places the side Backdrop pieces from them. A body that takes the whole window now leaves gaps of exactly 0, and one clamped to the right edge leaves a right gap of exactly 0. For whole-pixel offsets every value is the same as before, so the example tests are unchanged.
+  - `src/content/shared/device.ts`: the Column_Settle state is declared with `let`.
+- Counterexamples and bugs: the two above. No test changed. Not run (file tools only); the hooks run the tests. The operator's counterexample was worked by hand: `gapLeft` and `gapRight` are 0 and the Backdrop is empty.
+- Kiro features used: specs, steering files, hooks.
