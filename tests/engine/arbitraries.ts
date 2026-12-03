@@ -7,7 +7,13 @@ import {
 } from '../../src/engine/config';
 import type { FocusSession } from '../../src/engine/focus';
 import type { ViewingContext } from '../../src/engine/sanitise';
-import type { RateOverrides, Settings, StoredState, TabEntry } from '../../src/engine/state';
+import type {
+  FocusAbandonedBy,
+  RateOverrides,
+  Settings,
+  StoredState,
+  TabEntry,
+} from '../../src/engine/state';
 
 /** Number of runs for every property test. */
 export const PROPERTY_RUNS = 200;
@@ -209,8 +215,10 @@ export const settingsArb: fc.Arbitrary<Settings> = fc
 /**
  * A valid Stored_State (Requirement 1): empty and many-tab maps with every
  * lastReportMs at or before settledAtMs, running, completed, abandoned or null
- * focus, demo mode on and off, and empty or valid overrides. Plain objects only,
- * never -0, so it survives structuredClone and a JSON round trip unchanged.
+ * focus, demo mode on and off, and empty or valid overrides. focusAbandonedBy is
+ * cancel, tracked-site or null beside an abandoned session and null otherwise.
+ * Plain objects only, never -0, so it survives structuredClone and a JSON round
+ * trip unchanged.
  */
 export const storedStateArb: fc.Arbitrary<StoredState> = fc
   .record({
@@ -218,9 +226,10 @@ export const storedStateArb: fc.Arbitrary<StoredState> = fc
     settledAtMs: timeMsArb,
     tabSeeds: tabSeedsArb,
     focusSeed: focusSeedArb,
+    abandonedBy: fc.constantFrom<FocusAbandonedBy>('cancel', 'tracked-site', null),
     settings: settingsArb,
   })
-  .map(({ signal, settledAtMs, tabSeeds, focusSeed, settings }): StoredState => {
+  .map(({ signal, settledAtMs, tabSeeds, focusSeed, abandonedBy, settings }): StoredState => {
     const tabs: { [tabId: string]: TabEntry } = {};
     for (const seed of tabSeeds) {
       tabs[String(seed.id)] = {
@@ -229,7 +238,16 @@ export const storedStateArb: fc.Arbitrary<StoredState> = fc
       };
     }
     const focus = focusFromSeed(focusSeed, settledAtMs);
-    return { version: 1, signal: noNegativeZero(signal), settledAtMs, tabs, focus, settings };
+    const focusAbandonedBy = focus !== null && focus.status === 'abandoned' ? abandonedBy : null;
+    return {
+      version: 1,
+      signal: noNegativeZero(signal),
+      settledAtMs,
+      tabs,
+      focus,
+      focusAbandonedBy,
+      settings,
+    };
   });
 
 const badNumberArb: fc.Arbitrary<number> = fc.constantFrom(
@@ -256,7 +274,15 @@ const wrongTypeArb: fc.Arbitrary<unknown> = fc.oneof(
   fc.constant(null).map(() => ({})),
 );
 
-const STATE_FIELDS = ['version', 'signal', 'settledAtMs', 'tabs', 'focus', 'settings'] as const;
+const STATE_FIELDS = [
+  'version',
+  'signal',
+  'settledAtMs',
+  'tabs',
+  'focus',
+  'focusAbandonedBy',
+  'settings',
+] as const;
 const SETTINGS_FLAGS = ['demoMode', 'calmEffects', 'muteEffectsSound'] as const;
 const BAD_TAB_KEYS = [
   '-1',

@@ -13,7 +13,15 @@ const SETTINGS: Settings = {
 
 /** A state with no tabs, read at its own settledAtMs, so settling leaves the signal unchanged. */
 function stateWithSignal(signal: number): StoredState {
-  return { version: 1, signal, settledAtMs: T0, tabs: {}, focus: null, settings: SETTINGS };
+  return {
+    version: 1,
+    signal,
+    settledAtMs: T0,
+    tabs: {},
+    focus: null,
+    focusAbandonedBy: null,
+    settings: SETTINGS,
+  };
 }
 
 describe('buildReading', () => {

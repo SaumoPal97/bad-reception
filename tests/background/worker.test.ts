@@ -138,6 +138,7 @@ describe('startWorker', () => {
       settledAtMs: T0,
       tabs: { '5': { context: 'intentional', lastReportMs: T0 } },
       focus: { status: 'running', startedAtMs: T0, lengthMs: SESSION_MS },
+      focusAbandonedBy: null,
       settings: {
         demoMode: false,
         calmEffects: true,

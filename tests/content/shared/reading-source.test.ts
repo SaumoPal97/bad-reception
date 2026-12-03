@@ -26,6 +26,7 @@ function stateWithSignal(signal: number, calmEffects = false): StoredState {
     settledAtMs: T0,
     tabs: {},
     focus: null,
+    focusAbandonedBy: null,
     settings: { demoMode: false, calmEffects, muteEffectsSound: false, rateOverrides: {} },
   };
 }

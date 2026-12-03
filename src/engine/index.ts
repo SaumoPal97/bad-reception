@@ -36,6 +36,7 @@ export {
   activeConfig,
   freshState,
   repairState,
+  type FocusAbandonedBy,
   type RateOverrides,
   type Settings,
   type StoredState,

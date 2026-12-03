@@ -48,7 +48,15 @@ import {
 const runs = { numRuns: PROPERTY_RUNS };
 
 const CONFIG_KEYS = Object.keys(DEFAULT_CONFIG) as readonly (keyof EngineConfig)[];
-const STATE_KEYS = ['focus', 'settings', 'settledAtMs', 'signal', 'tabs', 'version'];
+const STATE_KEYS = [
+  'focus',
+  'focusAbandonedBy',
+  'settings',
+  'settledAtMs',
+  'signal',
+  'tabs',
+  'version',
+];
 const SETTINGS_KEYS = ['calmEffects', 'demoMode', 'muteEffectsSound', 'rateOverrides'];
 const TAB_KEYS = ['context', 'lastReportMs'];
 const FOCUS_KEYS = ['lengthMs', 'startedAtMs', 'status'];
@@ -225,6 +233,7 @@ const runningStateArb: fc.Arbitrary<StoredState> = fc
     return {
       ...state,
       focus: { status: 'running', startedAtMs: startedAtMs === 0 ? 0 : startedAtMs, lengthMs },
+      focusAbandonedBy: null,
     };
   });
 
@@ -262,7 +271,8 @@ function isViewingReport(event: Event): boolean {
  */
 function signalWithoutSession(state: StoredState, event: Event, nowMs: number): number {
   const sameSignalEvent: Event = event.kind === 'start-focus' ? { kind: 'get-state' } : event;
-  return reduceEvent({ ...state, focus: null }, sameSignalEvent, nowMs).state.signal;
+  const withoutSession: StoredState = { ...state, focus: null, focusAbandonedBy: null };
+  return reduceEvent(withoutSession, sameSignalEvent, nowMs).state.signal;
 }
 
 function expectNewSession(focus: FocusSession | null, startedAtMs: number): void {

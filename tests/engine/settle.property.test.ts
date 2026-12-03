@@ -113,6 +113,7 @@ function expectEqualApartFromSignal(two: StoredState, one: StoredState): void {
   expect(two.settledAtMs).toBe(one.settledAtMs);
   expect(two.tabs).toEqual(one.tabs);
   expect(two.focus).toEqual(one.focus);
+  expect(two.focusAbandonedBy).toBe(one.focusAbandonedBy);
   expect(two.settings).toBe(one.settings);
   expect(Object.keys(two).sort()).toEqual(Object.keys(one).sort());
 }

@@ -28,7 +28,15 @@ import {
 const runs = { numRuns: PROPERTY_RUNS };
 
 const CONFIG_KEYS = Object.keys(DEFAULT_CONFIG) as readonly (keyof EngineConfig)[];
-const STATE_KEYS = ['focus', 'settings', 'settledAtMs', 'signal', 'tabs', 'version'];
+const STATE_KEYS = [
+  'focus',
+  'focusAbandonedBy',
+  'settings',
+  'settledAtMs',
+  'signal',
+  'tabs',
+  'version',
+];
 const SETTINGS_KEYS = ['calmEffects', 'demoMode', 'muteEffectsSound', 'rateOverrides'];
 const TAB_KEYS = ['context', 'lastReportMs'];
 const FOCUS_KEYS = ['lengthMs', 'startedAtMs', 'status'];

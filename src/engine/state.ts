@@ -21,7 +21,18 @@ export interface Settings {
   readonly rateOverrides: RateOverrides;
 }
 
-/** The one plain-data object kept in storage under the key `state`. */
+/**
+ * Why the most recent focus session was abandoned: `cancel` (a cancel-focus
+ * message), `tracked-site` (a Viewing report during the session), or null when
+ * the session was not abandoned or the reason is not known.
+ */
+export type FocusAbandonedBy = 'cancel' | 'tracked-site' | null;
+
+/**
+ * The one plain-data object kept in storage under the key `state`.
+ *
+ * Invariant: focusAbandonedBy is null unless focus is an abandoned session.
+ */
 export interface StoredState {
   readonly version: 1;
   /** Finite, 0..100. */
@@ -32,6 +43,8 @@ export interface StoredState {
   readonly tabs: { readonly [tabId: string]: TabEntry };
   /** The most recent focus session, or null. */
   readonly focus: FocusSession | null;
+  /** Why focus was abandoned; null unless focus is an abandoned session. */
+  readonly focusAbandonedBy: FocusAbandonedBy;
   readonly settings: Settings;
 }
 
@@ -194,6 +207,14 @@ function repairFlag(value: unknown): boolean {
   return typeof value === 'boolean' ? value : false;
 }
 
+/** Keeps cancel or tracked-site only beside an abandoned session; anything else is null. */
+function repairAbandonedBy(value: unknown, focus: FocusSession | null): FocusAbandonedBy {
+  if (focus === null || focus.status !== 'abandoned') {
+    return null;
+  }
+  return value === 'cancel' || value === 'tracked-site' ? value : null;
+}
+
 function repairSettings(value: unknown): Settings {
   const record = asRecord(value);
   if (record === null) {
@@ -218,12 +239,14 @@ function repairRecord(value: unknown, nowMs: number): StoredState {
   const settledAtMs = isFiniteNumber(rawSettledAtMs)
     ? noNegativeZero(rawSettledAtMs)
     : sanitiseClock(nowMs);
+  const focus = repairFocus(readField(record, 'focus'));
   return {
     version: STATE_VERSION,
     signal: noNegativeZero(signal),
     settledAtMs,
     tabs: repairTabs(readField(record, 'tabs'), settledAtMs),
-    focus: repairFocus(readField(record, 'focus')),
+    focus,
+    focusAbandonedBy: repairAbandonedBy(readField(record, 'focusAbandonedBy'), focus),
     settings: repairSettings(readField(record, 'settings')),
   };
 }
@@ -232,10 +255,11 @@ function repairRecord(value: unknown, nowMs: number): StoredState {
  * Builds the Stored_State of a fresh install.
  *
  * Invariants: pure and never throws; returns a new object each call with
- * version 1, signal 100 (FRESH_SIGNAL), no Tab_Entries, focus null, all three
- * flags false and empty rateOverrides; settledAtMs is the clock reading when
- * it is finite, and 0 (the epoch) when it is NaN or infinite, the same choice
- * startFocusSession makes for a non-finite start time; -0 is stored as 0.
+ * version 1, signal 100 (FRESH_SIGNAL), no Tab_Entries, focus null,
+ * focusAbandonedBy null, all three flags false and empty rateOverrides;
+ * settledAtMs is the clock reading when it is finite, and 0 (the epoch) when
+ * it is NaN or infinite, the same choice startFocusSession makes for a
+ * non-finite start time; -0 is stored as 0.
  */
 export function freshState(nowMs: number): StoredState {
   return {
@@ -244,6 +268,7 @@ export function freshState(nowMs: number): StoredState {
     settledAtMs: sanitiseClock(nowMs),
     tabs: {},
     focus: null,
+    focusAbandonedBy: null,
     settings: freshSettings(),
   };
 }
@@ -268,6 +293,10 @@ export function freshState(nowMs: number): StoredState {
  *   settledAtMs and its extra fields are dropped;
  * - focus is null unless status is running, completed or abandoned,
  *   startedAtMs is finite and lengthMs is finite and greater than 0;
+ * - focusAbandonedBy is kept only when it is cancel or tracked-site and the
+ *   repaired focus is an abandoned session; it is null when it is missing,
+ *   has any other value, or focus is null, running or completed (so a state
+ *   written before the field existed needs no migration and version stays 1);
  * - a flag that is not a boolean becomes false;
  * - rateOverrides become empty unless they are a plain object of
  *   EngineConfig fields with finite numbers whose createConfig passes

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../../src/engine/config';
+import type { FocusSession } from '../../src/engine/focus';
 import {
   STATE_VERSION,
   activeConfig,
@@ -20,6 +21,7 @@ const VALID: StoredState = {
     ['12', { context: 'intentional', lastReportMs: NOW }],
   ]),
   focus: { status: 'running', startedAtMs: NOW - 60_000, lengthMs: 1_500_000 },
+  focusAbandonedBy: null,
   settings: {
     demoMode: true,
     calmEffects: false,
@@ -44,6 +46,7 @@ describe('freshState', () => {
       settledAtMs: NOW,
       tabs: {},
       focus: null,
+      focusAbandonedBy: null,
       settings: {
         demoMode: false,
         calmEffects: false,
@@ -159,6 +162,70 @@ describe('repairState', () => {
     revoke();
     expect(repairState(hostile, NOW)).toEqual(freshState(NOW));
     expect(repairState(proxy, NOW)).toEqual(freshState(NOW));
+  });
+});
+
+describe('repairState of focusAbandonedBy', () => {
+  const abandoned: FocusSession = {
+    status: 'abandoned',
+    startedAtMs: NOW - 60_000,
+    lengthMs: 1_500_000,
+  };
+
+  function withFocus(focus: FocusSession | null, focusAbandonedBy: unknown): unknown {
+    return { ...VALID, focus, focusAbandonedBy };
+  }
+
+  it('uses null when the field is missing, as in a state written before it existed', () => {
+    const older = Object.fromEntries(
+      Object.entries({ ...VALID, focus: abandoned }).filter(([key]) => key !== 'focusAbandonedBy'),
+    );
+    expect(Object.hasOwn(older, 'focusAbandonedBy')).toBe(false);
+    const repaired = repairState(older, NOW);
+    expect(repaired).toEqual({ ...VALID, focus: abandoned, focusAbandonedBy: null });
+    expect(repaired.version).toBe(1);
+  });
+
+  it('keeps cancel beside an abandoned session', () => {
+    const repaired = repairState(withFocus(abandoned, 'cancel'), NOW);
+    expect(repaired.focusAbandonedBy).toBe('cancel');
+    expect(repaired.focus).toEqual(abandoned);
+  });
+
+  const notAbandoned: [string, FocusSession | null][] = [
+    ['running', { ...abandoned, status: 'running' }],
+    ['completed', { ...abandoned, status: 'completed' }],
+    ['null', null],
+  ];
+
+  it.each(notAbandoned)('uses null for cancel beside a %s focus', (_label, focus) => {
+    expect(repairState(withFocus(focus, 'cancel'), NOW).focusAbandonedBy).toBeNull();
+  });
+
+  it('uses null for cancel when the stored focus is repaired to null', () => {
+    const broken = { status: 'abandoned', startedAtMs: NOW, lengthMs: 0 };
+    const repaired = repairState({ ...VALID, focus: broken, focusAbandonedBy: 'cancel' }, NOW);
+    expect(repaired.focus).toBeNull();
+    expect(repaired.focusAbandonedBy).toBeNull();
+  });
+
+  it.each([
+    ['other', 'other'],
+    ['1', 1],
+    ['true', true],
+  ])('uses null for the value %s beside an abandoned session', (_label, value) => {
+    expect(repairState(withFocus(abandoned, value), NOW).focusAbandonedBy).toBeNull();
+  });
+
+  it('keeps tracked-site through structuredClone and a JSON round trip', () => {
+    const repaired = repairState(withFocus(abandoned, 'tracked-site'), NOW);
+    expect(repaired.focusAbandonedBy).toBe('tracked-site');
+    const cloned: unknown = structuredClone(repaired);
+    const parsed: unknown = JSON.parse(JSON.stringify(repaired));
+    expect(cloned).toEqual(repaired);
+    expect(parsed).toEqual(repaired);
+    expect(repairState(cloned, NOW + 5000)).toEqual(repaired);
+    expect(repairState(parsed, NOW + 5000)).toEqual(repaired);
   });
 });
 

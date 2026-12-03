@@ -119,7 +119,13 @@ function expectedProgress(signal: number, stage: Stage): number {
  * changes the signal.
  */
 function readingAtSignal(state: StoredState, signal: number): SignalReading {
-  const controlled: StoredState = { ...state, signal, tabs: {}, focus: null };
+  const controlled: StoredState = {
+    ...state,
+    signal,
+    tabs: {},
+    focus: null,
+    focusAbandonedBy: null,
+  };
   return buildReading(controlled, controlled.settledAtMs);
 }
 

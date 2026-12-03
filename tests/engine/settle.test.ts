@@ -27,6 +27,7 @@ function makeState(fields: Partial<StoredState> = {}): StoredState {
     settledAtMs: T0,
     tabs: {},
     focus: null,
+    focusAbandonedBy: null,
     settings: SETTINGS,
     ...fields,
   };

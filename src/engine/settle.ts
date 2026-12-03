@@ -167,6 +167,9 @@ function breakpoints(
  *   Effective_Time is removed; the others are kept unchanged;
  * - settings is returned unchanged (the same object); signal is finite in
  *   0..100; with no counted tabs the signal never falls;
+ * - focusAbandonedBy is returned unchanged: the Settler never abandons a
+ *   session, and one it completes was running, so for a valid Stored_State
+ *   the field is already null and stays null beside the completed session;
  * - settling to t1 and then to t2 >= t1 equals settling to t2, with the
  *   signal equal within floating-point error and every other field exactly
  *   equal, and the result does not depend on the order of the tabs.
@@ -205,6 +208,7 @@ export function settle(state: StoredState, nowMs: number): StoredState {
     settledAtMs: to,
     tabs,
     focus: step.focus,
+    focusAbandonedBy: state.focusAbandonedBy,
     settings: state.settings,
   };
 }

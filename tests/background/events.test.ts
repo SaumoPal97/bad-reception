@@ -155,3 +155,47 @@ describe('reduceEvent', () => {
     expect(result.state).toEqual(settle(state, T0 + MINUTE));
   });
 });
+
+describe('reduceEvent focusAbandonedBy', () => {
+  it('cancel-focus during a session records cancel', () => {
+    const result = reduceEvent(stateWith({ focus: running }), { kind: 'cancel-focus' }, T0 + 1000);
+    expect(result.state.focus?.status).toBe('abandoned');
+    expect(result.state.focusAbandonedBy).toBe('cancel');
+  });
+
+  it('a Viewing report during a session records tracked-site', () => {
+    const result = reduceEvent(stateWith({ focus: running }), report(7, 'intentional'), T0 + 1000);
+    expect(result.state.focus?.status).toBe('abandoned');
+    expect(result.state.focusAbandonedBy).toBe('tracked-site');
+  });
+
+  it('a hidden or untracked report leaves the session running and the field null', () => {
+    const state = stateWith({ focus: running });
+    for (const event of [report(7, 'passive', false), report(7, 'untracked')]) {
+      const result = reduceEvent(state, event, T0 + 1000);
+      expect(result.state.focus).toEqual(running);
+      expect(result.state.focusAbandonedBy).toBeNull();
+    }
+  });
+
+  it('start-focus after an abandoned session sets the field to null', () => {
+    const state = stateWith({
+      focus: { ...running, status: 'abandoned' },
+      focusAbandonedBy: 'tracked-site',
+    });
+    const result = reduceEvent(state, { kind: 'start-focus' }, T0 + MINUTE);
+    expect(result.state.focus?.status).toBe('running');
+    expect(result.state.focusAbandonedBy).toBeNull();
+  });
+
+  it('cancel-focus with no running session changes nothing but settling', () => {
+    const abandoned = stateWith({
+      focus: { ...running, status: 'abandoned' },
+      focusAbandonedBy: 'tracked-site',
+    });
+    for (const state of [freshState(T0), abandoned]) {
+      const result = reduceEvent(state, { kind: 'cancel-focus' }, T0 + MINUTE);
+      expect(result.state).toEqual(settle(state, T0 + MINUTE));
+    }
+  });
+});

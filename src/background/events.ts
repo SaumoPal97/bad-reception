@@ -8,6 +8,7 @@ import {
   startFocusSession,
   validateConfig,
   type EngineConfig,
+  type FocusAbandonedBy,
   type RateOverrides,
   type Settings,
   type StoredState,
@@ -82,13 +83,39 @@ function withoutTab(
   return next;
 }
 
-/** Abandons the session when it is running. Otherwise returns the state unchanged. */
-function abandonIfRunning(state: StoredState): StoredState {
+/**
+ * Abandons the session when it is running and records why. Otherwise returns
+ * the state unchanged (the reason is not touched).
+ */
+function abandonIfRunning(
+  state: StoredState,
+  reason: Exclude<FocusAbandonedBy, null>,
+): StoredState {
   if (state.focus === null || state.focus.status !== 'running') {
     return state;
   }
   const result = abandonFocusSession(state.focus, state.signal);
-  return { ...state, focus: result.session, signal: noNegativeZero(result.signal) };
+  return {
+    ...state,
+    focus: result.session,
+    focusAbandonedBy: reason,
+    signal: noNegativeZero(result.signal),
+  };
+}
+
+/**
+ * Keeps focusAbandonedBy only beside an abandoned session, so the returned
+ * state always satisfies the Stored_State invariant. For a valid input every
+ * path already does this; the check only guards against an invalid one.
+ */
+function withReasonInvariant(state: StoredState): StoredState {
+  if (state.focusAbandonedBy === null) {
+    return state;
+  }
+  if (state.focus !== null && state.focus.status === 'abandoned') {
+    return state;
+  }
+  return { ...state, focusAbandonedBy: null };
 }
 
 function reduceReport(
@@ -103,7 +130,7 @@ function reduceReport(
   const key = String(tabId);
   if (visible && intent !== 'untracked') {
     const entry: TabEntry = { context: intent, lastReportMs: state.settledAtMs };
-    return abandonIfRunning({ ...state, tabs: { ...state.tabs, [key]: entry } });
+    return abandonIfRunning({ ...state, tabs: { ...state.tabs, [key]: entry } }, 'tracked-site');
   }
   if (!Object.hasOwn(state.tabs, key)) {
     return state;
@@ -119,7 +146,11 @@ function reduceStartFocus(state: StoredState): StoredState {
   const focusConfig: EngineConfig = state.settings.demoMode
     ? { ...config, focusSessionMinutes: config.focusSessionMinutes / config.demoMultiplier }
     : config;
-  return { ...state, focus: startFocusSession(state.settledAtMs, focusConfig) };
+  return {
+    ...state,
+    focus: startFocusSession(state.settledAtMs, focusConfig),
+    focusAbandonedBy: null,
+  };
 }
 
 /**
@@ -177,7 +208,7 @@ function apply(state: StoredState, event: Event): StoredState {
     case 'start-focus':
       return reduceStartFocus(state);
     case 'cancel-focus':
-      return abandonIfRunning(state);
+      return abandonIfRunning(state, 'cancel');
     case 'update-settings':
       return reduceUpdateSettings(state, event.settings);
     case 'set-signal':
@@ -218,10 +249,16 @@ function apply(state: StoredState, event: Event): StoredState {
  * - set-signal sets the sanitised signal only with demo mode on;
  * - get-state, tick and focus-end only settle (a due focus bonus is applied by
  *   the Settler, so it is added at most once whichever event comes first);
+ * - focusAbandonedBy is set to cancel when cancel-focus abandons a running
+ *   session, to tracked-site when a Viewing report abandons one, and to null
+ *   when start-focus starts one; every other event (and a cancel-focus or
+ *   start-focus that changes no session) leaves the settled value; every
+ *   returned state has focusAbandonedBy null unless focus is an abandoned
+ *   session (a state that breaks this on input is corrected on output);
  * - the returned state satisfies Requirement 1 (signal finite in 0..100) and
  *   the response is { ok: true, state } with that same state.
  */
 export function reduceEvent(state: StoredState, event: Event, nowMs: number): ReduceResult {
-  const next = apply(settle(state, nowMs), event);
+  const next = withReasonInvariant(apply(settle(state, nowMs), event));
   return { state: next, response: { ok: true, state: next } };
 }
