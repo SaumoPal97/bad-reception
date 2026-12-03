@@ -129,7 +129,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - `pickMainColumn` and `findMainColumn` in `src/content/shared/selectors.ts`, with example tests for `pickMainColumn` in `tests/content/shared/main-column.test.ts`.
   - _Requirements: 12.1_
 
-- [ ] 33. Follow-up: draw the phone-sized Handset with its Backdrop
+- [x] 33. Follow-up: draw the phone-sized Handset with its Backdrop
   - In `src/content/shared/device.ts`: `DeviceOptions.handset`, the layout from `handsetFrame`, the Backdrop pieces, the rounded shell, the full Keypad_Deck and the Deck_Strip from one set of part elements, the wheel and touch guard, `screen()` from the current layout, and the measuring and settling of the Main_Column with its timer, MutationObserver and listeners, all removed on teardown. The TV_Cabinet is unchanged.
   - _Requirements: 3.1, 4.3, 5.3, 11.9, 12.2 to 12.4_
 

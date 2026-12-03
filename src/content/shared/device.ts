@@ -1,32 +1,36 @@
 /**
- * The Device (device-frame spec): the old television cabinet (YouTube) or the old handset
- * (Instagram, X) drawn around the whole window, and the off-air block at signal 0.
+ * The Device (device-frame spec): the old television cabinet drawn around the whole window
+ * (YouTube), or the phone-sized handset over the site's Main_Column with a dark Backdrop
+ * over the rest of the window (Instagram, X; task 30), and the off-air block at signal 0.
  *
  * Two of our own fixed Shadow_Hosts are added to `document.documentElement`:
  * - the frame host (`bad-reception-device`, z-index DEVICE_Z_INDEX): the Frame_Strips with
- *   their drawing, the rounded inner screen corners, the Own_Controls, the off-air line
- *   plate and a polite live region. The host itself takes no pointer events; the strips
- *   and controls do, so nothing under them can be clicked, while the Screen hole passes
- *   every event to the page;
+ *   their drawing, the Handset's Backdrop, the rounded inner screen corners, the
+ *   Own_Controls, the off-air line plate and a polite live region. The host itself takes no
+ *   pointer events; the strips, the Backdrop and the controls do, so nothing under them can
+ *   be clicked, while the Screen hole passes every event to the page;
  * - the Off_Air_Cover (`bad-reception-cover`, z-index COVER_Z_INDEX), attached only while
  *   Blocked: one opaque element over the Screen that takes pointer events. It sits under
  *   the Whole_Screen_Treatment (TREATMENT_Z_INDEX), so the renderer's sign-off, test card
  *   or No Service panel is what shows, and nothing of the site can show through.
  *
- * Every decision comes from the pure modules: `frameLayout`/`bareLayout` place the parts,
- * `handsetLayout` places the Handset's drawing inside its strips (bars, badge and earpiece
- * grille on top; soft keys, D-pad, the row of twelve keys and the Raise_Phone_Control
- * below, the keys dropped first on narrow windows), `deviceView` decides the block, the
- * lamp and the bars, `swallowsEvent`, `preventsEvent`
- * and `preventsKey` decide the Input_Filter, and `planPause`/`planResume` decide the media.
- * This module only applies them.
+ * Every decision comes from the pure modules: `frameLayout`/`bareLayout` place the TV's
+ * parts, `handsetFrame` places the Handset's body, Screen, parts and Backdrop from the
+ * column `settleColumn` has placed (bars, earpiece grille and badge above the Screen; soft
+ * keys, D-pad, keypad and the Raise_Phone_Control below, or the Deck_Strip on a short
+ * window), `deviceView` decides the block, the lamp and the bars, `swallowsEvent`,
+ * `preventsEvent` and `preventsKey` decide the Input_Filter, and `planPause`/`planResume`
+ * decide the media. This module only applies them.
  *
- * Page contact: while Blocked it pauses the page's playing media (and resumes exactly those
- * when the block lifts), leaves fullscreen, and stops input in the capture phase on the
- * window. It never adds attributes, classes or styles to a page node, never removes or
- * moves one, never navigates, reloads or touches `beforeunload`. Nodes are built with
- * `createElement` and `createElementNS` only; pixel lettering is painted on canvases from
- * the Bitmap_Font, and the only DOM text is the live region's Message.
+ * Page contact: it reads the Main_Column's box through `options.handset.column` (which only
+ * reads), observes the document's child list to know when to measure again, and prevents
+ * the default of a wheel or touch scroll that starts on the Handset's body or Backdrop.
+ * While Blocked it pauses the page's playing media (and resumes exactly those when the
+ * block lifts), leaves fullscreen, and stops input in the capture phase on the window. It
+ * never adds attributes, classes or styles to a page node, never removes or moves one,
+ * never navigates, reloads or touches `beforeunload`. Nodes are built with `createElement`
+ * and `createElementNS` only; pixel lettering is painted on canvases from the Bitmap_Font,
+ * and the only DOM text is the live region's Message.
  */
 
 import { textBitmap } from './bitmap-font';
@@ -41,12 +45,22 @@ import {
   type ShadowHost,
 } from './dom';
 import {
+  COLUMN_MEASURE_MS,
+  settleColumn,
+  settleDueMs,
+  startColumnSettle,
+  type ColumnSettle,
+} from './column-settle';
+import {
   HANDSET_KEY_CAPS,
+  HANDSET_SCREEN_LIMITS,
   bareLayout,
   frameLayout,
-  handsetLayout,
+  handsetFrame,
   type DeviceKind,
   type FrameLayout,
+  type HandsetFrame,
+  type ScreenLimits,
   type Size,
 } from './frame-layout';
 import type { Box } from './layout';
@@ -103,6 +117,19 @@ export interface DeviceOptions {
   readonly onUse: (nowMs: number) => void;
   /** Called once after the Device has torn itself down because something threw. */
   readonly onError?: () => void;
+  /**
+   * Phone kind only (device-frame task 30): the site's Screen width limits and a lookup of
+   * the Main_Column, which the Handset is centred on. Without it the Handset is centred in
+   * the window with the Instagram limits.
+   */
+  readonly handset?: HandsetOptions;
+}
+
+/** Where the phone-sized Handset goes (device-frame Requirements 11 and 12). */
+export interface HandsetOptions {
+  readonly limits: ScreenLimits;
+  /** The Main_Column's box in viewport coordinates, or null; must only read the page. */
+  readonly column: () => Box | null;
 }
 
 /** A mounted Device. */
@@ -153,6 +180,8 @@ const PHONE = {
   lcdPale: '#c4ccae',
   lcdDark: '#2b3326',
   cover: '#c4ccae',
+  /** Everything outside the Handset: plain, very dark, opaque. */
+  backdrop: '#07080a',
 } as const;
 
 /** The Bitmap_Font's cap-height rows; the Handset's badge and key caps have no descenders. */
@@ -162,7 +191,7 @@ const CAP_ROWS = 7;
 const BADGE_PAD_X = 5;
 const BADGE_PAD_Y = 3;
 
-/** The Handset's drawn parts, placed from `handsetLayout`. */
+/** The Handset's drawn parts, placed from `handsetFrame`. */
 interface HandsetParts {
   readonly lcd: HTMLElement;
   readonly badge: HTMLElement;
@@ -241,12 +270,23 @@ const TV_CSS = [
 
 const PHONE_CSS = [
   '.br-phone [hidden] { display: none !important; }',
+  // The Backdrop: a plain, opaque cover over the window outside the Handset. It takes
+  // pointer events, so nothing under it can be clicked, and no touch scroll starts on it.
+  `.br-phone .br-backdrop { position: absolute; pointer-events: auto; touch-action: none;` +
+    ` background: ${PHONE.backdrop}; }`,
+  '.br-phone .br-strip { touch-action: none; }',
+  // The rounded shell: the top part and the deck paint the Backdrop colour and draw the
+  // shell in a ::before layer, so the body's rounded corners never let the page show.
+  `.br-phone .br-strip--top, .br-phone .br-strip--bottom { background: ${PHONE.backdrop}; }`,
+  ".br-phone .br-strip--top::before, .br-phone .br-strip--bottom::before { content: '';" +
+    ' position: absolute; inset: 0; pointer-events: none; }',
   // Two-tone body: a lighter slate shell along the top and sides, lit along its outer edge,
   // with a parting seam a few pixels in, like the TV's bezel highlight and rim.
-  `.br-phone .br-strip--top { background: linear-gradient(180deg, ${PHONE.bodyLight} 0%,` +
+  `.br-phone .br-strip--top::before { border-radius: 20px 20px 0 0;` +
+    ` background: linear-gradient(180deg, ${PHONE.bodyLight} 0%,` +
     ` ${PHONE.body} 45%, ${PHONE.bodyDark} 100%); box-shadow:` +
-    ` inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 3px 0 rgba(0, 0, 0, 0.12),` +
-    ` inset 0 -1px 0 ${PHONE.rim}; }`,
+    ` inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 1px 0 0 rgba(255, 255, 255, 0.18),` +
+    ` inset -1px 0 0 rgba(0, 0, 0, 0.5), inset 0 -1px 0 ${PHONE.rim}; }`,
   `.br-phone .br-strip--left { background: linear-gradient(90deg, ${PHONE.bodyLight} 0%,` +
     ` ${PHONE.body} 45%, ${PHONE.bodyDark} 100%); box-shadow:` +
     ` inset 1px 0 0 rgba(255, 255, 255, 0.24), inset 3px 0 0 rgba(0, 0, 0, 0.3),` +
@@ -255,10 +295,13 @@ const PHONE_CSS = [
     ` ${PHONE.bodyDark} 100%); box-shadow:` +
     ` inset -1px 0 0 rgba(0, 0, 0, 0.5), inset -3px 0 0 rgba(0, 0, 0, 0.3),` +
     ` inset -4px 0 0 rgba(255, 255, 255, 0.08), inset 1px 0 0 ${PHONE.rim}; }`,
-  // The keypad deck: the body's darker second tone, under a seam (a dark groove and a lit lip).
-  `.br-phone .br-strip--bottom { background: linear-gradient(180deg, ${PHONE.deck} 0%,` +
+  // The keypad deck: the body's darker second tone, under a seam (a dark groove and a lit
+  // lip), with a rounded chin.
+  `.br-phone .br-strip--bottom::before { border-radius: 0 0 24px 24px;` +
+    ` background: linear-gradient(180deg, ${PHONE.deck} 0%,` +
     ` ${PHONE.deckDark} 100%); box-shadow: inset 0 1px 0 ${PHONE.rim},` +
     ` inset 0 2px 0 ${PHONE.rim}, inset 0 3px 0 rgba(255, 255, 255, 0.16),` +
+    ` inset 1px 0 0 rgba(255, 255, 255, 0.1), inset -1px 0 0 rgba(0, 0, 0, 0.5),` +
     ` inset 0 -1px 0 rgba(0, 0, 0, 0.6); }`,
   // Every drawn part is placed from handsetLayout and takes no pointer events.
   '.br-phone .br-part { position: absolute; box-sizing: border-box; pointer-events: none; }',
@@ -280,8 +323,8 @@ const PHONE_CSS = [
   `.br-phone .br-dpad { border-radius: 50%; background: radial-gradient(circle at 40% 32%,` +
     ` ${PHONE.keyLight} 0%, ${PHONE.key} 50%, ${PHONE.keyDark} 100%);` +
     ` box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25); }`,
-  `.br-phone .br-dpad::before { content: ''; position: absolute; left: 9px; top: 9px;` +
-    ` width: 10px; height: 10px; border-radius: 50%; background: ${PHONE.deck};` +
+  `.br-phone .br-dpad::before { content: ''; position: absolute; inset: 32%;` +
+    ` border-radius: 50%; background: ${PHONE.deck};` +
     ` box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.18); }`,
   `.br-phone .br-dpad::after { content: ''; position: absolute; inset: 2px; background:` +
     ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 50% 0 / 6px 6px no-repeat,` +
@@ -294,6 +337,10 @@ const PHONE_CSS = [
     ` border-radius: 3px; background: linear-gradient(180deg, ${PHONE.keyLight} 0%,` +
     ` ${PHONE.key} 100%); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65),` +
     ` inset 0 1px 0 rgba(255, 255, 255, 0.22); }`,
+  // Each key holds its digit at 1× (Deck_Strip keys) and 2× (full keypad keys).
+  '.br-phone .br-cap--big { display: none; }',
+  '.br-phone.br-deck-keypad .br-cap--big { display: block; }',
+  '.br-phone.br-deck-keypad .br-cap--small { display: none; }',
   `.br-phone .br-control { position: absolute; background: ${PHONE.deckDark};` +
     ` box-shadow: inset 0 0 0 1px ${PHONE.key}, 0 1px 0 rgba(255, 255, 255, 0.1); }`,
   `.br-phone .br-control:focus-visible { box-shadow: 0 0 0 4px ${FOCUS_OUTER}; }`,
@@ -458,17 +505,38 @@ function placePart(el: HTMLElement, box: Box | null): void {
   if (box !== null) placeEl(el, box);
 }
 
-/** Places every Handset part inside its strip, dropping the parts `handsetLayout` drops. */
-function placeHandset(parts: HandsetParts, control: HTMLElement, layout: FrameLayout): void {
-  const plan = handsetLayout(layout.top, layout.bottom, parts.badgeSize);
-  placePart(parts.lcd, plan.top.lcd);
-  placePart(parts.badge, plan.top.badge);
-  placePart(parts.earpiece, plan.top.earpiece);
-  parts.softKeys.forEach((el, i) => placePart(el, plan.bottom.softKeys[i] ?? null));
-  placePart(parts.dpad, plan.bottom.dpad);
-  parts.keys.forEach((el, i) => placePart(el, plan.bottom.keys[i] ?? null));
-  setStyle(control, 'left', px(plan.bottom.control.left));
-  setStyle(control, 'top', px(plan.bottom.control.top));
+/** A viewport box in the coordinates of a strip whose box is `strip`. */
+function inStrip(b: Box | null, strip: Box): Box | null {
+  if (b === null) return null;
+  return { left: b.left - strip.left, top: b.top - strip.top, width: b.width, height: b.height };
+}
+
+function isHandsetFrame(layout: FrameLayout): layout is HandsetFrame {
+  return 'body' in layout && 'backdrop' in layout;
+}
+
+/** Places every Handset part inside its strip and the Backdrop pieces, from `handsetFrame`. */
+function placeHandset(
+  parts: HandsetParts,
+  control: HTMLElement,
+  backdrops: readonly HTMLElement[],
+  layout: HandsetFrame,
+): void {
+  const p = layout.parts;
+  const top = layout.top;
+  const deck = layout.bottom;
+  placePart(parts.lcd, inStrip(p.lcd, top));
+  placePart(parts.badge, inStrip(p.badge, top));
+  placePart(parts.earpiece, inStrip(p.earpiece, top));
+  parts.softKeys.forEach((el, i) => placePart(el, inStrip(p.softKeys[i] ?? null, deck)));
+  placePart(parts.dpad, inStrip(p.dpad, deck));
+  parts.keys.forEach((el, i) => placePart(el, inStrip(p.keys[i] ?? null, deck)));
+  const at = inStrip(p.control, deck);
+  if (at !== null) {
+    setStyle(control, 'left', px(at.left));
+    setStyle(control, 'top', px(at.top));
+  }
+  backdrops.forEach((el, i) => placePart(el, layout.backdrop[i] ?? null));
 }
 
 function viewportOf(win: Window): Box {
@@ -480,6 +548,15 @@ function viewportOf(win: Window): Box {
 
 function mediaFacts(el: HTMLMediaElement): MediaFacts {
   return { paused: el.paused, ended: el.ended };
+}
+
+/** The page's address, read only, to notice in-page navigation; '' if it cannot be read. */
+function hrefOf(win: Window): string {
+  try {
+    return win.location.href;
+  } catch {
+    return '';
+  }
 }
 
 /** A handle that does nothing, for a Device that could not be built. */
@@ -499,9 +576,19 @@ function inertDevice(win: Window): DeviceHandle {
  *   the frame host at once (with `windowFrame` it draws the TV_Cabinet or the Handset at
  *   every signal), and the Off_Air_Cover only while Blocked; never touches another node
  *   except to pause and resume media and leave fullscreen while Blocked;
- * - places every part from `frameLayout(kind, viewport)` (or `bareLayout` with
- *   `windowFrame` off) on each `update` and on `resize`; nothing is drawn inside the
- *   Screen except, while Blocked, the off-air line plate;
+ * - places every part from `frameLayout('tv', viewport)`, from `handsetFrame(viewport,
+ *   placed column, limits, badge)` for the phone kind, or from `bareLayout` with
+ *   `windowFrame` off, on each `update` and on `resize`; nothing is drawn inside the
+ *   Screen except, while Blocked, the off-air line plate; `screen()` is that layout's
+ *   Screen, so the renderers and the Off_Air_Cover stay inside the phone's screen;
+ * - phone kind with `windowFrame`: the Backdrop pieces cover the window outside the body,
+ *   take pointer events and are `aria-hidden`; a wheel or touch-move that starts on the
+ *   body or the Backdrop has its default prevented; with `options.handset` the Main_Column
+ *   is measured at mount, on `resize`, `popstate`, the document becoming visible and a
+ *   changed `location.href`, and at most every COLUMN_MEASURE_MS while a MutationObserver
+ *   on the document reports changes, never while hidden; each measurement goes through
+ *   `settleColumn`, a pending run gets a timer for `settleDueMs`, and the Handset is laid
+ *   out again only when the placed column changes;
  * - `update` applies `deviceView(input)`: the lamp's opacity, the bars, whether a use of
  *   an Own_Control counts (`aria-disabled` while not), and the block. Entering the block
  *   attaches the cover over the Screen, shows the off-air line, announces
@@ -517,7 +604,8 @@ function inertDevice(win: Window): DeviceHandle {
  *   click; the Raise_Phone_Control counts every click; each counted use calls
  *   `options.onUse(event.timeStamp)` only while the last view's `controlUsable` is true;
  * - any throw tears the Device down (lifting the block) and calls `options.onError` once,
- *   with nothing logged; `destroy` is idempotent. A Device that cannot be built calls
+ *   with nothing logged; `destroy` is idempotent and also clears the measuring timer and
+ *   disconnects the observer. A Device that cannot be built calls
  *   `onError` and returns a handle that does nothing.
  */
 export function mountDevice(win: Window, options: DeviceOptions): DeviceHandle {
@@ -719,7 +807,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
     }
     strips.bottom.appendChild(row);
   } else {
-    // The Handset: every part is placed from handsetLayout on each relayout.
+    // The Handset: every part is placed from handsetFrame on each relayout.
     const lcd = decor(doc, 'br-part br-lcd');
     bars = receptionBars(doc);
     lcd.appendChild(bars.svg);
@@ -731,7 +819,11 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
     const keyLayer = decor(doc, 'br-keys');
     const keys = HANDSET_KEY_CAPS.map((cap) => {
       const key = createEl(doc, 'div', { className: 'br-part br-key' });
-      key.appendChild(bitmapCanvas(doc, cap, 1, PHONE.keyInk, CAP_ROWS));
+      const small = bitmapCanvas(doc, cap, 1, PHONE.keyInk, CAP_ROWS);
+      small.classList.add('br-cap', 'br-cap--small');
+      const big = bitmapCanvas(doc, cap, 2, PHONE.keyInk, CAP_ROWS);
+      big.classList.add('br-cap', 'br-cap--big');
+      key.append(small, big);
       keyLayer.appendChild(key);
       return key;
     });
@@ -751,8 +843,13 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
     };
   }
 
+  // The Handset's Backdrop: under the body, over the page, in the frame host (task 30).
+  const backdrops =
+    kind === 'phone' ? [0, 1, 2, 3].map(() => decor(doc, 'br-backdrop')) : [];
+  for (const piece of backdrops) piece.hidden = true;
+
   if (options.windowFrame) {
-    frame.append(strips.top, strips.right, strips.bottom, strips.left, ...corners);
+    frame.append(...backdrops, strips.top, strips.right, strips.bottom, strips.left, ...corners);
   }
 
   // The off-air line plate and the live region.
@@ -766,18 +863,26 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   });
   frameHost.root.appendChild(live);
 
-  // Layout.
-  let layout: FrameLayout = options.windowFrame
-    ? frameLayout(kind, viewportOf(win))
-    : bareLayout(viewportOf(win));
+  // Layout. The Handset is laid out from the column the Column_Settle has placed.
+  const limits: ScreenLimits = options.handset?.limits ?? HANDSET_SCREEN_LIMITS.instagram;
+  const badgeSize: Size = handset?.badgeSize ?? { width: 0, height: 0 };
+  const settle: ColumnSettle = startColumnSettle();
+  const layoutFor = (viewport: Box): FrameLayout => {
+    if (!options.windowFrame) return bareLayout(viewport);
+    if (kind === 'tv') return frameLayout('tv', viewport);
+    return handsetFrame(viewport, settle.placed, limits, badgeSize);
+  };
+  let layout: FrameLayout = layoutFor(viewportOf(win));
   const relayout = (): void => {
-    const viewport = viewportOf(win);
-    layout = options.windowFrame ? frameLayout(kind, viewport) : bareLayout(viewport);
+    layout = layoutFor(viewportOf(win));
     placeEl(strips.top, layout.top);
     placeEl(strips.right, layout.right);
     placeEl(strips.bottom, layout.bottom);
     placeEl(strips.left, layout.left);
-    if (handset !== null) placeHandset(handset, control, layout);
+    if (handset !== null && isHandsetFrame(layout)) {
+      placeHandset(handset, control, backdrops, layout);
+      frame.classList.toggle('br-deck-keypad', layout.deck === 'keypad');
+    }
     const s = layout.screen;
     const r = Math.min(radius, Math.floor(s.width / 2), Math.floor(s.height / 2));
     const spots: readonly Box[] = [
@@ -900,6 +1005,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   };
 
   let destroyed = false;
+  let measureTimer: number | null = null;
   function teardown(): void {
     if (destroyed) return;
     destroyed = true;
@@ -910,20 +1016,109 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
         // Tearing down must finish.
       }
     }
+    if (measureTimer !== null) {
+      win.clearTimeout(measureTimer);
+      measureTimer = null;
+    }
     while (removers.length > 0) removers.pop()?.();
     frameHost.detach();
     coverHost.detach();
   }
 
-  removers.push(listen(win, 'resize', () => relayout(), guard));
+  // Following the Main_Column (task 30): measure, settle, and relayout only on a move.
+  const handsetOptions = kind === 'phone' && options.windowFrame ? options.handset : undefined;
+  let measuredAtMs = Number.NEGATIVE_INFINITY;
+  let lastHref = hrefOf(win);
+
+  const measureColumn = (): void => {
+    if (destroyed || handsetOptions === undefined) return;
+    if (measureTimer !== null) {
+      win.clearTimeout(measureTimer);
+      measureTimer = null;
+    }
+    const nowMs = win.performance.now();
+    measuredAtMs = nowMs;
+    lastHref = hrefOf(win);
+    const before = settle.placed;
+    settle = settleColumn(settle, handsetOptions.column(), nowMs);
+    if (settle.placed !== before) relayout();
+    const due = settleDueMs(settle);
+    if (due !== null) scheduleMeasure(due - nowMs);
+  };
+
+  /** Measures once after `delayMs`, unless a measurement is already waiting. */
+  const scheduleMeasure = (delayMs: number): void => {
+    if (destroyed || measureTimer !== null) return;
+    measureTimer = win.setTimeout(
+      () => {
+        measureTimer = null;
+        guard.run(measureColumn);
+      },
+      Math.max(0, Math.ceil(delayMs)),
+    );
+  };
+
+  /** A page change: measure now after in-page navigation, else at most every 250 ms. */
+  const requestMeasure = (): void => {
+    if (destroyed || handsetOptions === undefined || doc.hidden) return;
+    if (hrefOf(win) !== lastHref) {
+      measureColumn();
+      return;
+    }
+    scheduleMeasure(measuredAtMs + COLUMN_MEASURE_MS - win.performance.now());
+  };
+
+  if (handsetOptions !== undefined) {
+    const Observer = doc.defaultView?.MutationObserver;
+    if (typeof Observer === 'function') {
+      const observer = new Observer(guard.wrap(() => requestMeasure()));
+      observer.observe(doc.documentElement, { childList: true, subtree: true });
+      removers.push(() => observer.disconnect());
+    }
+    removers.push(
+      listen(win, 'popstate', () => measureColumn(), guard),
+      listen(
+        doc,
+        'visibilitychange',
+        () => {
+          if (!doc.hidden) measureColumn();
+        },
+        guard,
+      ),
+    );
+  }
+
+  // A wheel or touch scroll that starts on the Handset's body or Backdrop scrolls nothing:
+  // the site is used through the phone's screen only (Requirement 4.3).
+  if (kind === 'phone' && options.windowFrame) {
+    const noScroll = (event: Event): void => {
+      if (event.cancelable) event.preventDefault();
+    };
+    removers.push(
+      listen(frame, 'wheel', noScroll, guard, { passive: false }),
+      listen(frame, 'touchmove', noScroll, guard, { passive: false }),
+    );
+  }
+
+  removers.push(
+    listen(
+      win,
+      'resize',
+      () => {
+        relayout();
+        requestMeasure();
+      },
+      guard,
+    ),
+  );
+  if (handsetOptions !== undefined) measureColumn();
   relayout();
   frameHost.attach();
 
   return {
     screen: () => {
       if (destroyed) return bareLayout(viewportOf(win)).screen;
-      return (options.windowFrame ? frameLayout(kind, viewportOf(win)) : bareLayout(viewportOf(win)))
-        .screen;
+      return layoutFor(viewportOf(win)).screen;
     },
     update(input) {
       guard.run(() => {
@@ -933,6 +1128,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
         control.setAttribute('aria-disabled', usable ? 'false' : 'true');
         if (lamp !== null) setStyle(lamp, 'opacity', view.lamp.toFixed(3));
         bars?.set(view.bars);
+        if (handsetOptions !== undefined && hrefOf(win) !== lastHref) measureColumn();
         relayout();
         if (view.blocked && !blocked) enterBlock();
         else if (!view.blocked && blocked) leaveBlock();

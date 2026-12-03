@@ -2521,3 +2521,21 @@
   - The finder returns a box, not an element, because the Device only needs the box and must not import the Selector_Module.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. The selectors are as measured by the operator and still need the real sites to confirm.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 33 (Draw the phone-sized Handset with its Backdrop).
+- Built, all in `src/content/shared/device.ts`; the TV_Cabinet's code path is unchanged:
+  - `DeviceOptions.handset` (`HandsetOptions`: the site's `limits` and a read-only `column()` lookup).
+  - One `layoutFor(viewport)`: `bareLayout` with the frame off, `frameLayout('tv', …)` on the TV, and `handsetFrame(viewport, settle.placed, limits, badge)` on the phone. `relayout` and `screen()` both use it, so the Phone_Renderer, the Off_Air_Cover and the off-air line all stay inside the phone's screen.
+  - Four `aria-hidden` Backdrop pieces (`#07080a`, `pointer-events: auto`, `touch-action: none`), first in the frame so they sit under the body, placed from `HandsetFrame.backdrop` and hidden when there is no piece. A non-passive `wheel` and `touchmove` listener on the frame prevents the default of any scroll that starts on the body or the Backdrop.
+  - The rounded shell: the top part and the deck paint the Backdrop colour and draw the slate shell and the graphite deck in a `::before` layer, with 20 px top corners and a 24 px chin, so the page never shows through a corner. The lit edges and seams are kept, and the deck's seam gains lit and dark side edges.
+  - One set of part elements serves both decks, placed from `HandsetFrame.parts` in their strip's coordinates (`placeHandset`). Each key holds its digit at 1× (Deck_Strip) and 2× (full keypad), and the frame's `br-deck-keypad` class picks one. The D-pad's OK button is an inset of 32 %, so it scales from 28 px to 36 px.
+  - Following the Main_Column. The column is measured at mount, on `resize` (after an immediate relayout, through the 250 ms throttle), on `popstate`, when the document becomes visible, and when `location.href` has changed by the next update or mutation. A MutationObserver on `documentElement` (child list, subtree) asks for a measurement at most every 250 ms through one `setTimeout`. Nothing is measured while the document is hidden. Each measurement goes through `settleColumn`; a pending run sets the timer for `settleDueMs`, and a relayout happens only when `placed` changes. Teardown clears the timer, disconnects the observer and removes the listeners.
+- Decisions:
+  - The Backdrop lives in the frame host, not in a third host, so it shares the frame's stacking (above the page and the treatment, under the body) and adds no node to the page.
+  - The Backdrop pieces are plain `div`s with no listeners of their own; the frame's capture-free `wheel`/`touchmove` listener covers them and the body. Clicks on them land on our host and never reach the page.
+  - A resize relayouts at once (the window changed) but the column follows through the settle rule like any other change, so dragging the window edge does not make the Handset chase the column.
+  - The fixture's controls panel is covered by the Backdrop in `view=window` phone mode; the signal is changed through the URL, as the fixture already says for the blocked state.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. The look and the settling need a browser.
+- Kiro features used: specs, steering files, hooks.
