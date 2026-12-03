@@ -26,6 +26,7 @@ const VALID: StoredState = {
     demoMode: true,
     calmEffects: false,
     muteEffectsSound: true,
+    phoneWindow: true,
     rateOverrides: { passiveDrainPerMinute: 5 },
   },
 };
@@ -51,6 +52,7 @@ describe('freshState', () => {
         demoMode: false,
         calmEffects: false,
         muteEffectsSound: false,
+        phoneWindow: true,
         rateOverrides: {},
       },
     });
@@ -125,6 +127,18 @@ describe('repairState', () => {
     expect(fromString.demoMode).toBe(false);
     expect(fromNumber.muteEffectsSound).toBe(false);
     expect(fromNumber.demoMode).toBe(true);
+  });
+
+  it('uses true for a missing or non-boolean phoneWindow and keeps a stored false', () => {
+    const older = Object.fromEntries(
+      Object.entries(VALID.settings).filter(([key]) => key !== 'phoneWindow'),
+    );
+    expect(Object.hasOwn(older, 'phoneWindow')).toBe(false);
+    const missing = repairState({ ...VALID, settings: older }, NOW);
+    expect(missing).toEqual(VALID);
+    expect(repairState(withSettings('phoneWindow', 'no'), NOW).settings.phoneWindow).toBe(true);
+    expect(repairState(withSettings('phoneWindow', 0), NOW).settings.phoneWindow).toBe(true);
+    expect(repairState(withSettings('phoneWindow', false), NOW).settings.phoneWindow).toBe(false);
   });
 
   it('empties overrides with an unknown field or passive equal to intentional', () => {

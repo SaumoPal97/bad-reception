@@ -145,7 +145,36 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - `npm test`: Property 7, seed -545710340, a window 10.509 px wide at x = 6 with no usable column. The body takes the whole window, but the right Backdrop piece's width was computed as `(x + w) − (x + w)` in absolute coordinates and came out as about 4e-15, a sliver the filter kept. The layout is wrong and the property is right (Requirement 11.5: no Backdrop when the body does not fit). Compute the gaps either side of the body relative to the window, so a body that takes the whole window leaves gaps of exactly 0.
   - _Requirements: 11.5, 11.6, 12.2_
 
+- [x] 37. Follow-up: add the Phone_Window_Setting
+  - Product owner change: Instagram and X get their real mobile layout in a phone-sized window, and a setting turns that off. `product.md` feature 4 and `effects-style.md` "The device" are already updated; this spec (glossary, Decisions, 3.1, Requirements 13 to 15, the design's "Phone window" and "Slim_Handset" sections, Properties 9 to 12) and `extension-shell` (Decisions, 1.3, 2.1, 2.8, 9.3, 9.4, 15.1 and the design's `Settings` and adapters) are amended in place.
+  - `phoneWindow` in `Settings`, `freshState` (true), `repairState` (true unless a boolean), `PartialSettingsMessage`, the reducer and the validator's flags. The popup's switch after Demo mode: `SettingKey`, `SWITCHES`, `pageUpdate` and the View_Model's `settings`.
+  - Change only the tests whose rule changed: the settings shape (`settingsArb`, the popup's `configArb`, `tests/engine/state.test.ts`, the popup's view-model and page tests).
+  - Property 12 in `tests/engine/phone-window-setting.property.test.ts`, with example tests.
+  - _Requirements: 14.1 to 14.3_
+
+- [ ] 38. Follow-up: the windows adapter and the Phone_Window_Request in the worker
+  - `src/platform/windows.ts` (`Windows`, `chromeWindows`, `FakeWindows`), `Platform.windows`; `src/background/phone-window.ts` (pure plan); `validatePhoneWindowRequest` in `src/background/messages.ts`; the worker path. The manifest's permissions are unchanged.
+  - Example tests in `tests/platform/windows.test.ts` and `tests/background/phone-window.test.ts`; Property 10 in `tests/background/phone-window.property.test.ts`.
+  - _Requirements: 13.3 to 13.6_
+
+- [ ] 39. Follow-up: ask for the phone window from the page
+  - `src/content/shared/phone-window.ts` (`shouldAskForPhoneWindow`, `askForPhoneWindow`), `browserWindowFacts` in `page.ts`, and one call in the phone entry.
+  - Example tests in `tests/content/shared/phone-window.test.ts`; Property 9 in `phone-window.property.test.ts`.
+  - _Requirements: 13.1, 13.2_
+
+- [ ] 40. Follow-up: lay out the Slim_Handset (pure)
+  - `HANDSET_SLIM_MAX_WIDTH`, `HANDSET_SLIM`, `slimHandsetFrame` and `phoneFrame` in `src/content/shared/frame-layout.ts`; `DeckKind` gains `slim`. `handsetFrame` is unchanged.
+  - Example tests in `tests/content/shared/slim-handset.test.ts`; Property 11 in `slim-handset.property.test.ts`.
+  - _Requirements: 15.1 to 15.4_
+
+- [ ] 41. Follow-up: draw the Slim_Handset
+  - In `src/content/shared/device.ts`: lay the phone kind out with `phoneFrame`, the `br-deck-slim` look, and the Raise_Phone_Control placed in the frame from `parts.control`. The TV_Cabinet and the wide Handset are unchanged.
+  - _Requirements: 3.1, 15.5_
+
+- [ ] 42. Operator verification: the phone window in a browser
+  - Load `dist/` in Chrome. Open instagram.com and x.com in a normal window wider than 600 px: each tab moves into a 430 px popup window as tall as the screen allows (600 to 900 px) and shows the site's mobile layout with the Slim_Handset; the site's bottom navigation is visible and usable above the chin; the bars, badge, grille and raise-phone control sit on the top strip; every stage and the No Service block show inside the Screen. Widen the popup window past 600 px: the wide Handset appears and the tab is not moved again, also after a reload. Turn "Phone window" off in the popup and open a new Instagram tab: it stays in the normal window. YouTube and the try-it page are unchanged.
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
-- Tasks 22 to 27 and 35 are for the operator and stay unticked until the operator has run them.
+- Tasks 22 to 27, 35 and 42 are for the operator and stay unticked until the operator has run them.

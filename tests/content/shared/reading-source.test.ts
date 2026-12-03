@@ -27,7 +27,13 @@ function stateWithSignal(signal: number, calmEffects = false): StoredState {
     tabs: {},
     focus: null,
     focusAbandonedBy: null,
-    settings: { demoMode: false, calmEffects, muteEffectsSound: false, rateOverrides: {} },
+    settings: {
+      demoMode: false,
+      calmEffects,
+      muteEffectsSound: false,
+      phoneWindow: true,
+      rateOverrides: {},
+    },
   };
 }
 

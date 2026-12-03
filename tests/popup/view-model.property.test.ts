@@ -746,6 +746,7 @@ describe('View_Builder properties', () => {
           calmEffects: fc.boolean(),
           muteEffectsSound: fc.boolean(),
           demoMode: fc.boolean(),
+          phoneWindow: fc.boolean(),
           nowMs: clockArb,
         }),
         (anyState, nowMs, crafted) => {
@@ -755,14 +756,15 @@ describe('View_Builder properties', () => {
             calmEffects: projected.calmEffects,
             muteEffectsSound: projected.muteEffectsSound,
             demoMode: projected.demoMode,
+            phoneWindow: projected.phoneWindow,
           });
 
-          // A crafted valid state with each of the three flags drawn independently,
-          // so all eight combinations occur.
-          const { base, calmEffects, muteEffectsSound, demoMode } = crafted;
+          // A crafted valid state with each of the four flags drawn independently,
+          // so all sixteen combinations occur.
+          const { base, calmEffects, muteEffectsSound, demoMode, phoneWindow } = crafted;
           const state: StoredState = {
             ...base,
-            settings: { ...base.settings, calmEffects, muteEffectsSound, demoMode },
+            settings: { ...base.settings, calmEffects, muteEffectsSound, demoMode, phoneWindow },
           };
           expect(repairState(state, state.settledAtMs)).toEqual(state);
           const craftedProjection = settle(state, crafted.nowMs).settings;
@@ -771,9 +773,10 @@ describe('View_Builder properties', () => {
             calmEffects: craftedProjection.calmEffects,
             muteEffectsSound: craftedProjection.muteEffectsSound,
             demoMode: craftedProjection.demoMode,
+            phoneWindow: craftedProjection.phoneWindow,
           });
           // The projection never changes a setting, so the switches show the stored flags.
-          expect(view.settings).toEqual({ calmEffects, muteEffectsSound, demoMode });
+          expect(view.settings).toEqual({ calmEffects, muteEffectsSound, demoMode, phoneWindow });
         },
       ),
       runs,

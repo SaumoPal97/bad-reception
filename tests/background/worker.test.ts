@@ -143,6 +143,7 @@ describe('startWorker', () => {
         demoMode: false,
         calmEffects: true,
         muteEffectsSound: true,
+        phoneWindow: false,
         rateOverrides: { passiveDrainPerMinute: 5 },
       },
     };

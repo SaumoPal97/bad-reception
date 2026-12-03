@@ -40,6 +40,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Two-step settling (correction).** Requirement 3.7 is limited to finite clock readings, because a non-finite reading lets no time pass, and requires the Tolerance for `signal` only inside the Exact_Clock_Range, because elsewhere the extra split's subtractions can round by more than the Tolerance once scaled by the demo multiplier.
 - **Departing documents (correction).** Loading the built extension in Chromium 159 showed that navigating a tab from a YouTube page to an untracked site (example.org) left the tab's Tab_Entry in place, so the signal kept draining until the 25 s Stale_Limit. During a cross-site navigation Chrome has already swapped the tab's top frame, so the old document's last hidden reports arrive with a non-zero `frameId` and a Document_Lifecycle of `pending_deletion`, and the earlier top-frame-only rule rejected them. Requirement 9.1 now also accepts a report from a Departing_Document, and Requirement 9.9 makes such a report always count as not viewing, so it can only remove that tab's Tab_Entry and never add or refresh one. This is safe because removing a Tab_Entry never lowers the signal (Requirement 10.4). Reports from `prerender` documents and from active frames other than the top frame are still rejected (Requirement 9.10).
 - **Tolerance on the comparison criteria (correction).** Requirements 4.5 and 10.4 compare signals from differently split histories, so like Requirement 3.7 they hold within the Tolerance and only when the times they list lie in the Exact_Clock_Range. Requirements 3.7, 4.5 and 10.4 list the end (`startedAtMs + lengthMs`) of the focus session whenever there is one, whatever its status.
+- **Phone window (amendment, device-frame Requirements 13 and 14).** The settings gain `phoneWindow`, on by default and repaired to on when missing or not a boolean. A content script on Instagram or X may send one more message, the Phone_Window_Request `{ type: 'phone-window', availHeight }`, which the worker answers by moving that tab into its own phone-sized `popup` window through a new windows adapter over `chrome.windows` (no permission needed). It is validated beside the other messages by its own function, changes no Stored_State and writes nothing. Requirements 1.3, 2.1, 2.8, 9.3, 9.4 and 15.1 are amended where they stand.
 
 ## Glossary
 
@@ -89,7 +90,7 @@ Decisions taken where the notes were silent (reviewable):
 
 1. THE Stored_State SHALL hold exactly these fields: `version` (the number 1), `signal` (a finite number from 0 to 100), `settledAtMs` (a finite number), `tabs` (a plain object mapping a tab id written as a decimal string to a Tab_Entry), `focus` (a `FocusSession` or `null`) and `settings`.
 2. THE Tab_Entry SHALL hold exactly `context` (`passive` or `intentional`) and `lastReportMs` (a finite number no greater than the Stored_State's `settledAtMs`).
-3. THE `settings` field SHALL hold exactly `demoMode` (boolean), `calmEffects` (boolean), `muteEffectsSound` (boolean) and `rateOverrides` (a plain object holding zero or more `EngineConfig` fields, each a finite number, such that `createConfig` of it passes `validateConfig`).
+3. THE `settings` field SHALL hold exactly `demoMode` (boolean), `calmEffects` (boolean), `muteEffectsSound` (boolean), `phoneWindow` (boolean, device-frame Requirement 14) and `rateOverrides` (a plain object holding zero or more `EngineConfig` fields, each a finite number, such that `createConfig` of it passes `validateConfig`).
 4. THE Stored_State SHALL contain only plain objects, strings, finite numbers, booleans and `null`, so that it survives `structuredClone` and a `JSON.stringify` and `JSON.parse` round trip unchanged.
 5. THE Service_Worker SHALL keep the Stored_State in `chrome.storage.local` under the single key `state`.
 
@@ -99,14 +100,14 @@ Decisions taken where the notes were silent (reviewable):
 
 #### Acceptance Criteria
 
-1. WHEN the value under `state` is missing, THE State_Repairer SHALL return a fresh Stored_State with `signal` 100 (`FRESH_SIGNAL`), `settledAtMs` equal to the given clock reading, no Tab_Entries, `focus` `null`, `demoMode`, `calmEffects` and `muteEffectsSound` false, and empty `rateOverrides`.
+1. WHEN the value under `state` is missing, THE State_Repairer SHALL return a fresh Stored_State with `signal` 100 (`FRESH_SIGNAL`), `settledAtMs` equal to the given clock reading, no Tab_Entries, `focus` `null`, `demoMode`, `calmEffects` and `muteEffectsSound` false, `phoneWindow` true, and empty `rateOverrides`.
 2. IF the value under `state` is not a plain object, THEN THE State_Repairer SHALL return the fresh Stored_State of criterion 1.
 3. IF the `signal` field is not a number, THEN THE State_Repairer SHALL use 100; IF it is a number, THEN THE State_Repairer SHALL use `sanitiseSignal` of it.
 4. IF the `settledAtMs` field is not a finite number, THEN THE State_Repairer SHALL use the given clock reading.
 5. IF a Tab_Entry has a key that is not a decimal non-negative integer, a context other than `passive` or `intentional`, or a `lastReportMs` that is not finite, THEN THE State_Repairer SHALL drop that Tab_Entry and keep the others.
 6. IF a Tab_Entry's `lastReportMs` is greater than the repaired `settledAtMs`, THEN THE State_Repairer SHALL set it to the repaired `settledAtMs`.
 7. IF the `focus` field is not a valid `FocusSession` with a known `status` and finite `startedAtMs` and a finite `lengthMs` greater than 0, THEN THE State_Repairer SHALL use `null`.
-8. IF a settings flag is not a boolean, THEN THE State_Repairer SHALL use false for that flag.
+8. IF a settings flag is not a boolean, THEN THE State_Repairer SHALL use false for that flag, except `phoneWindow`, for which it SHALL use true (so a state written before the setting existed gets it on and keeps every other field).
 9. IF `rateOverrides` is not a plain object, holds a field that is not an `EngineConfig` field or not a finite number, or gives an `EngineConfig` that fails `validateConfig`, THEN THE State_Repairer SHALL use empty `rateOverrides`.
 10. WHEN the value has a missing or different `version`, or extra fields, THE State_Repairer SHALL repair each known field by criteria 3 to 9, drop unknown fields and set `version` to 1.
 11. THE State_Repairer SHALL never throw for any input value and any clock reading, and SHALL always return a Stored_State that satisfies Requirement 1.
@@ -208,8 +209,8 @@ Decisions taken where the notes were silent (reviewable):
 
 1. THE Message_Validator SHALL accept a Page_Report only when the sender has a tab whose id is a safe integer of 0 or more, the sender's `frameId` is a safe integer of 0 or more, and either the sender's `frameId` is 0 and its Document_Lifecycle is `active`, or the sender is a Departing_Document (with any `frameId`).
 2. THE Message_Validator SHALL accept a Control_Message only when the sender's `id` equals the Extension's id and the sender has no tab.
-3. THE Message_Validator SHALL accept a message only when it is a plain object whose `type` is one of `report`, `get-state`, `start-focus`, `cancel-focus`, `update-settings` or `set-signal`, and whose other fields are exactly the fields that type defines, with values of the defined types.
-4. THE Message_Validator SHALL accept `update-settings` only when `settings` is a plain object holding one or more of `demoMode`, `calmEffects` and `muteEffectsSound` as booleans and `rateOverrides` as a plain object of `EngineConfig` fields with finite numbers.
+3. THE Message_Validator SHALL accept a message only when it is a plain object whose `type` is one of `report`, `get-state`, `start-focus`, `cancel-focus`, `update-settings` or `set-signal`, and whose other fields are exactly the fields that type defines, with values of the defined types. The Phone_Window_Request (`phone-window`) is validated by its own function under the same rules of strictness (device-frame Requirement 13).
+4. THE Message_Validator SHALL accept `update-settings` only when `settings` is a plain object holding one or more of `demoMode`, `calmEffects`, `muteEffectsSound` and `phoneWindow` as booleans and `rateOverrides` as a plain object of `EngineConfig` fields with finite numbers.
 5. THE Message_Validator SHALL accept `set-signal` only when `signal` is a finite number from 0 to 100.
 6. IF a message is rejected by the Message_Validator, THEN THE Service_Worker SHALL leave the Stored_State unchanged and respond `{ ok: false }`.
 7. THE Message_Validator SHALL never throw for any message value and any sender value.
@@ -296,7 +297,7 @@ Decisions taken where the notes were silent (reviewable):
 
 #### Acceptance Criteria
 
-1. THE Platform_Adapters SHALL wrap exactly the Chrome APIs the Extension uses: `chrome.storage.local` get, set and `onChanged`; `chrome.alarms` create, get, clear and `onAlarm`; and `chrome.runtime` `id`, `sendMessage`, `onMessage`, `onInstalled` and `onStartup`.
+1. THE Platform_Adapters SHALL wrap exactly the Chrome APIs the Extension uses: `chrome.storage.local` get, set and `onChanged`; `chrome.alarms` create, get, clear and `onAlarm`; and `chrome.runtime` `id`, `sendMessage`, `onMessage`, `onInstalled` and `onStartup`; and, since device-frame Requirement 13, `chrome.windows` `get` and `create`.
 2. THE Extension SHALL provide a Fake for each Platform_Adapter interface, holding its data in memory.
 3. WHEN a value is set in the storage Fake, THE storage Fake SHALL notify `onChanged` listeners with the old and new values, as `chrome.storage.onChanged` does.
 4. THE alarms Fake SHALL let a test fire an alarm by name.

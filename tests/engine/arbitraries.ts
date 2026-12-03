@@ -208,6 +208,7 @@ export const settingsArb: fc.Arbitrary<Settings> = fc
     demoMode: fc.boolean(),
     calmEffects: fc.boolean(),
     muteEffectsSound: fc.boolean(),
+    phoneWindow: fc.boolean(),
     rateOverrides: fc.oneof(fc.constant<RateOverrides>({}), validRateOverridesArb),
   })
   .map((settings) => ({ ...settings, rateOverrides: { ...settings.rateOverrides } }));

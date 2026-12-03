@@ -31,7 +31,7 @@ const CONFIG_FIELDS: { readonly [K in keyof EngineConfig]: true } = {
   demoMultiplier: true,
 };
 
-const SETTINGS_FLAGS = ['demoMode', 'calmEffects', 'muteEffectsSound'] as const;
+const SETTINGS_FLAGS = ['demoMode', 'calmEffects', 'muteEffectsSound', 'phoneWindow'] as const;
 
 /** The Document_Lifecycle values Chrome puts on a sender. */
 const DOCUMENT_LIFECYCLES = ['prerender', 'active', 'cached', 'pending_deletion'] as const;
@@ -314,7 +314,7 @@ function validate(message: unknown, sender: unknown, extensionId: unknown): Even
  * - a Control_Message is accepted only when `sender.id` equals a non-empty
  *   `extensionId` and `sender.tab` is absent or undefined;
  * - `update-settings` needs `settings` to be a plain object with one or more of
- *   `demoMode`, `calmEffects`, `muteEffectsSound` (booleans) and `rateOverrides`
+ *   `demoMode`, `calmEffects`, `muteEffectsSound`, `phoneWindow` (booleans) and `rateOverrides`
  *   (a plain object, possibly empty, of EngineConfig fields with finite numbers)
  *   and nothing else; whether the overrides pass validateConfig is left to the
  *   Event_Reducer;

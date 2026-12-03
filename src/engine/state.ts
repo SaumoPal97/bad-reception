@@ -18,6 +18,8 @@ export interface Settings {
   readonly demoMode: boolean;
   readonly calmEffects: boolean;
   readonly muteEffectsSound: boolean;
+  /** Move Instagram and X tabs into a phone-sized window (device-frame Requirement 14). */
+  readonly phoneWindow: boolean;
   readonly rateOverrides: RateOverrides;
 }
 
@@ -122,7 +124,13 @@ function isConfigKey(key: string): key is keyof EngineConfig {
 }
 
 function freshSettings(): Settings {
-  return { demoMode: false, calmEffects: false, muteEffectsSound: false, rateOverrides: {} };
+  return {
+    demoMode: false,
+    calmEffects: false,
+    muteEffectsSound: false,
+    phoneWindow: true,
+    rateOverrides: {},
+  };
 }
 
 function toPartialConfig(overrides: RateOverrides): Partial<EngineConfig> {
@@ -207,6 +215,11 @@ function repairFlag(value: unknown): boolean {
   return typeof value === 'boolean' ? value : false;
 }
 
+/** A flag that is on unless it is stored as false: missing or junk values become true. */
+function repairOnFlag(value: unknown): boolean {
+  return typeof value === 'boolean' ? value : true;
+}
+
 /** Keeps cancel or tracked-site only beside an abandoned session; anything else is null. */
 function repairAbandonedBy(value: unknown, focus: FocusSession | null): FocusAbandonedBy {
   if (focus === null || focus.status !== 'abandoned') {
@@ -224,6 +237,7 @@ function repairSettings(value: unknown): Settings {
     demoMode: repairFlag(readField(record, 'demoMode')),
     calmEffects: repairFlag(readField(record, 'calmEffects')),
     muteEffectsSound: repairFlag(readField(record, 'muteEffectsSound')),
+    phoneWindow: repairOnFlag(readField(record, 'phoneWindow')),
     rateOverrides: repairOverrides(readField(record, 'rateOverrides')),
   };
 }
@@ -256,7 +270,7 @@ function repairRecord(value: unknown, nowMs: number): StoredState {
  *
  * Invariants: pure and never throws; returns a new object each call with
  * version 1, signal 100 (FRESH_SIGNAL), no Tab_Entries, focus null,
- * focusAbandonedBy null, all three flags false and empty rateOverrides;
+ * focusAbandonedBy null, all three flags false, phoneWindow true and empty rateOverrides;
  * settledAtMs is the clock reading when it is finite, and 0 (the epoch) when
  * it is NaN or infinite, the same choice startFocusSession makes for a
  * non-finite start time; -0 is stored as 0.
@@ -297,7 +311,10 @@ export function freshState(nowMs: number): StoredState {
  *   repaired focus is an abandoned session; it is null when it is missing,
  *   has any other value, or focus is null, running or completed (so a state
  *   written before the field existed needs no migration and version stays 1);
- * - a flag that is not a boolean becomes false;
+ * - a demoMode, calmEffects or muteEffectsSound flag that is not a boolean
+ *   becomes false; a phoneWindow that is missing or not a boolean becomes
+ *   true (so a state written before the setting existed turns it on and
+ *   keeps every other field);
  * - rateOverrides become empty unless they are a plain object of
  *   EngineConfig fields with finite numbers whose createConfig passes
  *   validateConfig.

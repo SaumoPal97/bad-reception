@@ -85,6 +85,40 @@ Algorithm, with the viewport sanitised as in `frameLayout` (`x`, `y`, `W`, `H`):
 
 At 1512 × 758 with the Instagram home column (470 px at x = 330) the body is `{ 318, 12, 494, 734 }`, the Screen `{ 330, 56, 470, 528 }` and the deck the full Keypad_Deck; with Reels' 406 px video centred the Screen is 406 px wide at x = 553.
 
+The gaps left and right of the body are computed relative to the window (`gapLeft = clamp(round(centre − bodyWidth / 2) − x, 0, W − bodyWidth)`, `gapRight = W − bodyWidth − gapLeft`, both 0 when the body does not fit), so a body that takes the whole window leaves no floating-point sliver of Backdrop (task 36).
+
+## Slim_Handset and the choice of Handset (`src/content/shared/frame-layout.ts`, pure, tasks 37 to 41)
+
+```ts
+export const HANDSET_SLIM_MAX_WIDTH = 600;
+export const HANDSET_SLIM; // top 44, side 6, chin 10, earpieceTop 7, lcdTop 24
+export type DeckKind = 'keypad' | 'strip' | 'slim';
+export function slimHandsetFrame(viewport: Box, badge: Size): HandsetFrame;
+export function phoneFrame(viewport: Box, column: Box | null, limits: ScreenLimits, badge: Size): HandsetFrame;
+```
+
+`phoneFrame` is `slimHandsetFrame(viewport, badge)` when the sanitised width is at most 600 and `handsetFrame(…)` otherwise; the Device lays the phone kind out with it. `slimHandsetFrame`: the body is the whole viewport and the Backdrop is empty; `scale = min(1, 0.5 W / 12, 0.5 H / 54)`, top `floor(44 × scale)`, sides `floor(6 × scale)`, chin `floor(10 × scale)`; the strips are placed as in `frameLayout`, so the Screen ends exactly the chin's height above the window's bottom. Parts, in viewport coordinates, all in the top strip: the control 44 × 40 at the 10 px right inset, centred down the strip; the LCD window 35 × 16 at the 10 px left inset, 24 px down at full height (centred otherwise); the earpiece grille 64 × 10 centred across, 7 px down, and the badge centred across on the LCD row, each kept only at full height when it lies 8 px clear of the LCD window and of the control; no soft keys, D-pad or keys. `deck` is `slim`.
+
+## Phone window (tasks 37 to 41)
+
+```
+content (phone entry)                         service worker
+ askForPhoneWindow(platform, 'phone', facts)    validatePhoneWindowRequest(message, sender)
+  ├─ storage.get('state') → repairState           └─ { tabId, windowId, availHeight } | null
+  ├─ shouldAskForPhoneWindow(…)                 windows.get(windowId) → { id, type } | null
+  └─ sendMessage({ type: 'phone-window',        planPhoneWindow(request, window)
+                   availHeight })                └─ { tabId, type: 'popup', width: 430,
+                                                     height: clamp(round(h), 600, 900), focused: true } | null
+                                                windows.create(plan)  (errors swallowed)
+```
+
+- `src/content/shared/phone-window.ts` (pure decision plus a sender over the `Platform`): `PHONE_WINDOW_ASK_ABOVE` (= `HANDSET_SLIM_MAX_WIDTH`), `shouldAskForPhoneWindow`, `PhoneWindowMessage` and `askForPhoneWindow`, which reads the stored state once, repairs it, decides, sends at most once and never rejects. The window facts come from `browserWindowFacts()` in `page.ts` (`innerWidth`, `window.top === window`, `screen.availHeight`). The phone entry calls it once after `startContentScript`.
+- `src/background/phone-window.ts` (pure): `PHONE_WINDOW_WIDTH` (430), `PHONE_WINDOW_MIN_HEIGHT` (600), `PHONE_WINDOW_MAX_HEIGHT` (900), `PhoneWindowRequest`, `phoneWindowHeight`, `planPhoneWindow`. A plan exists exactly when the window's type is `normal`.
+- `src/background/messages.ts`: `validatePhoneWindowRequest(message, sender)`, with the same plain-object and own-data-field rules as `validateMessage`; the sender needs `frameId` 0, an `active` (or missing) Document_Lifecycle, safe-integer `tab.id` and `tab.windowId` of 0 or more, no `id`-only extension-page shape, and a `url` whose host `siteForHost` maps to `instagram` or `x`. The `Sender` types gain `url` and `tab.windowId`.
+- `src/platform/windows.ts`: `Windows` (`get(windowId)`, `create(info)`), `chromeWindows()` and `FakeWindows` (windows by id with their type, tabs by id with their window; `create` moves the tab into a new `popup` window and records the call; failures on demand). `Platform.windows` is optional so existing hand-built platforms stay valid; `chromePlatform` and `fakePlatform` fill it.
+- `src/background/worker.ts`: a message that passes `validatePhoneWindowRequest` is queued like any other job but reads and writes no storage; it responds `{ ok: true, moved }`. A message that fails it goes on to `validateMessage` as before, so a malformed `phone-window` message still gets `{ ok: false }` with no write.
+- Settings: `phoneWindow` in `Settings`, `freshState` (true), `repairState` (true unless a boolean), `PartialSettingsMessage`, the validator's flags and the reducer. The popup's `SettingKey`, `SWITCHES`, `pageUpdate` and the View_Model's `settings` gain it; the controller already sends any `SettingKey`.
+
 ## Column_Settle (`src/content/shared/column-settle.ts`, pure, task 30)
 
 ```ts
@@ -161,6 +195,7 @@ export function mountDevice(win: Window, options: DeviceOptions): DeviceHandle;
 - **TV_Cabinet look.** Dark walnut bezel with a 1 px top highlight and an inner bevel; a wood-grain control strip (repeating gradients, no image); two brass knobs (SVG circles with a pointer line and a highlight), a speaker grille of horizontal slots, a round power lamp whose `opacity` is the Lamp_Level, four slotted screws at the strip's corners, the "BAD RECEPTION" badge painted from `textBitmap` on a canvas at 2× on a brass plate, and the Antenna_Control at the strip's right end: a 44 × 40 native button with an SVG of a dome base and two telescopic rods.
 - **Handset look.** Slate body with side seams and a top highlight; the top strip holds an earpiece slot (a dark rounded slot with dots) and a small LCD window with the five reception bars as SVG `rect`s with `shape-rendering: crispEdges`; the bottom strip holds two soft keys (rounded pills), the badge, and the Raise_Phone_Control (a native button showing an up-arrow and a small handset glyph).
 - **Phone-sized Handset (task 30).** With `windowFrame` on, the phone kind is laid out by `handsetFrame(viewport, settle.placed, limits, badge)` instead of `frameLayout`. The frame holds, first, four Backdrop pieces (`#07080a`, `pointer-events: auto`, `aria-hidden`, `touch-action: none`), then the strips. Each strip paints the Backdrop colour and draws the shell in a `::before` layer, so the body's rounded corners (22 px at the top, 30 px at the chin) never let the page show through. Every part (LCD window, badge, earpiece, soft keys, D-pad, the twelve keys, the control) is placed from `HandsetFrame.parts`, relative to its strip, and hidden when the plan leaves it out; the D-pad's OK button and nubs scale with its size. A non-passive `wheel` and `touchmove` listener on the frame prevents the default of a scroll that starts on the Backdrop or the body. `screen()` returns the Screen of the current layout, so the Phone_Renderer and the Off_Air_Cover stay inside the phone's screen.
+- **Slim_Handset (tasks 37 to 41).** The phone kind is laid out by `phoneFrame`, so a window 600 px wide or less gets the Slim_Handset. The frame carries `br-deck-slim` then: the top strip's shell has 12 px upper corners, the chin is a body-coloured strip with 10 px lower corners, and the deck parts are hidden. The Raise_Phone_Control is a child of the frame (not of a strip) and is placed in viewport coordinates from `parts.control`, so the same button sits on the deck or on the top strip.
 - **Following the column (task 30).** With `handset.column` given, the Device keeps a Column_Settle state. It measures when mounted, on `resize`, on `popstate`, when the document becomes visible, on a changed `location.href` (checked on every update and mutation), and, while a MutationObserver on `documentElement` (child list, subtree) reports changes, at most every COLUMN_MEASURE_MS through one `setTimeout`. After a measurement that leaves a run pending it sets the timer for `settleDueMs`. It relayouts only when `placed` changes. Nothing is measured while the document is hidden; teardown clears the timer and disconnects the observer.
 - **Controls.** The Antenna_Control counts one use per pointer drag whose path reaches 12 CSS px (pointer captured) and one per `click` with `detail === 0` (Enter or Space). The Raise_Phone_Control counts every `click`. A use is passed on only while the last `update` had `controlUsable`; otherwise `aria-disabled="true"` is set and the use is dropped. Their handlers stop propagation at the button only.
 - **Off_Air_Cover.** A second host (`createShadowHost`, fixed, z 2147483645) placed at the Screen box, opaque, `pointer-events: auto`, attached only while Blocked.
@@ -257,10 +292,34 @@ For any first column and any sequence of later columns each within 8 px of it, a
 
 **Validates: Requirements 12.3, 12.4**
 
+### Property 9: The page asks for a phone window exactly when it should (tasks 37 to 41)
+
+For any mode, inner width (including NaN, infinities, 600 and values either side), top-frame flag and setting, `shouldAskForPhoneWindow` is true exactly when the mode is `phone`, the frame is the top frame, the width is above 600 and the setting is on.
+
+**Validates: Requirement 13.1**
+
+### Property 10: The worker moves only out of a normal window, once per request (tasks 37 to 41)
+
+For any sequence of steps, each a Phone_Window_Request from one of a few tabs (or a malformed one), with that tab's window set to any type (`normal`, `popup`, `app`, `panel`, `devtools`), missing, or failing to read, run through `startWorker` with the Fakes: every `create` call is for a tab whose window was `normal` when its request was handled, with `type` `popup`, `width` 430, `focused` true and a height in 600..900; each accepted request makes at most one call; a tab is never moved twice without a new request from a `normal` window between; storage is never written.
+
+**Validates: Requirements 13.3, 13.4, 13.5**
+
+### Property 11: The Slim_Handset leaves the bottom of the page to the site (tasks 37 to 41)
+
+For any window from 320 to 600 px wide (whole and fractional) and any height (1 px to 10^4 px, plus broken values), `phoneFrame` gives the Slim_Handset: the body is the window, there is no Backdrop, the Screen has positive area, its bottom is exactly the chin's height (at most 10 px) above the window's bottom, no strip overlaps the Screen and the strips and the Screen tile the window; no two parts overlap and there are no keys, soft keys or D-pad; at full strip size every part lies in the top strip. For any window wider than 600 px, `phoneFrame` equals `handsetFrame`.
+
+**Validates: Requirements 15.1 to 15.4**
+
+### Property 12: A state without the Phone_Window_Setting is repaired to on (tasks 37 to 41)
+
+For any valid Stored_State with `phoneWindow` removed from its settings, or set to a non-boolean, `repairState` gives `phoneWindow` true and every other field equal to the input's; a valid state with either value is returned unchanged.
+
+**Validates: Requirement 14.1**
+
 ## Testing Strategy
 
 - Example tests: `tests/content/shared/frame-layout.test.ts`, `tests/content/shared/off-air.test.ts` (fixed values from this design).
-- Property tests: `tests/content/shared/frame-layout.property.test.ts` (Property 1) and `tests/content/shared/off-air.property.test.ts` (Properties 2 to 5); task 30 adds `handset-frame.property.test.ts` (Properties 6 and 7) and `column-settle.property.test.ts` (Property 8), with example tests in `handset-frame.test.ts`, `column-settle.test.ts` and `main-column.test.ts`.
+- Property tests: `tests/content/shared/frame-layout.property.test.ts` (Property 1) and `tests/content/shared/off-air.property.test.ts` (Properties 2 to 5); task 30 adds `handset-frame.property.test.ts` (Properties 6 and 7) and `column-settle.property.test.ts` (Property 8), with example tests in `handset-frame.test.ts`, `column-settle.test.ts` and `main-column.test.ts`. Tasks 37 to 41 add `tests/engine/phone-window-setting.property.test.ts` (Property 12), `tests/background/phone-window.property.test.ts` (Property 10), `tests/content/shared/phone-window.property.test.ts` (Property 9) and `tests/content/shared/slim-handset.property.test.ts` (Property 11), with example tests beside each and `tests/platform/windows.test.ts`.
 - Source scans: `tests/content/effects-scan.test.ts` lists the new files; `device.ts` is the one file allowed `.pause(`, `.play(` and `preventDefault`/`stopImmediatePropagation`, besides the two renderer controls.
 - `tests/browser/params.test.ts` gains `view=window` cases.
 - `tests/popup/popup-css.test.ts` checks that no `height` is fixed on `html` or `body`.

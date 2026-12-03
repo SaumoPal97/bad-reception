@@ -8,6 +8,7 @@ const SETTINGS: Settings = {
   demoMode: false,
   calmEffects: false,
   muteEffectsSound: false,
+  phoneWindow: true,
   rateOverrides: {},
 };
 

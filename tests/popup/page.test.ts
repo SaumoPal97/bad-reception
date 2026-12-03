@@ -21,6 +21,7 @@ function settings(overrides: Partial<Settings>): Settings {
     demoMode: false,
     calmEffects: false,
     muteEffectsSound: false,
+    phoneWindow: true,
     rateOverrides: {},
     ...overrides,
   };
@@ -47,11 +48,12 @@ describe('PAGE_ORDER', () => {
 });
 
 describe('SWITCHES', () => {
-  it('labels and describes the three settings as Requirement 11 says', () => {
+  it('labels and describes the four settings as Requirement 11 and device-frame 14.3 say', () => {
     expect(SWITCHES.map((s) => [s.key, s.label, s.description])).toEqual([
       ['calmEffects', 'Calm effects', 'Still effects with no motion or flicker.'],
       ['muteEffectsSound', 'Mute effects sound', 'No hiss from the TV.'],
       ['demoMode', 'Demo mode', 'Time runs faster, for demonstrations.'],
+      ['phoneWindow', 'Phone window', 'Open Instagram and X in a phone-sized window.'],
     ]);
   });
 });
@@ -66,6 +68,7 @@ describe('pageUpdate', () => {
     expect(update.switches.calmEffects.disabled).toBe(true);
     expect(update.switches.muteEffectsSound.disabled).toBe(true);
     expect(update.switches.demoMode.disabled).toBe(true);
+    expect(update.switches.phoneWindow.disabled).toBe(true);
   });
 
   it('hides the Demo_Label, Demo_Slider and Countdown when they are null', () => {
@@ -117,6 +120,9 @@ describe('pageUpdate', () => {
     expect(switches.calmEffects.checked).toBe(false);
     expect(switches.muteEffectsSound.checked).toBe(true);
     expect(switches.demoMode.checked).toBe(false);
+    expect(switches.phoneWindow.checked).toBe(true);
+    const off = stateWith({ settings: settings({ phoneWindow: false }) });
+    expect(pageUpdate(buildView(off, T)).switches.phoneWindow.checked).toBe(false);
   });
 });
 

@@ -52,6 +52,7 @@ export interface ViewModel {
     readonly calmEffects: boolean;
     readonly muteEffectsSound: boolean;
     readonly demoMode: boolean;
+    readonly phoneWindow: boolean;
   };
   /** True exactly when not loaded (Requirement 15.7). */
   readonly controlsDisabled: boolean;
@@ -117,7 +118,12 @@ function notLoadedView(): ViewModel {
     outcome: null,
     demoLabel: null,
     demoSliderValue: null,
-    settings: { calmEffects: false, muteEffectsSound: false, demoMode: false },
+    settings: {
+      calmEffects: false,
+      muteEffectsSound: false,
+      demoMode: false,
+      phoneWindow: false,
+    },
     controlsDisabled: true,
   };
 }
@@ -153,7 +159,8 @@ function notLoadedView(): ViewModel {
  *   from projected.focusAbandonedBy and the Active_Config focusBonus;
  * - holds a demoLabel exactly when the projected demoMode setting is true, and
  *   a demoSliderValue (the Displayed_Signal) under the same condition;
- * - settings mirrors the projected calmEffects, muteEffectsSound and demoMode;
+ * - settings mirrors the projected calmEffects, muteEffectsSound, demoMode and
+ *   phoneWindow;
  * - every field is a plain string, finite number, boolean, null or a plain
  *   object of such values.
  */
@@ -163,7 +170,7 @@ export function buildView(state: StoredState | undefined, nowMs: number): ViewMo
   }
   const projected = settle(state, nowMs);
   const config = activeConfig(projected.settings);
-  const { demoMode, calmEffects, muteEffectsSound } = projected.settings;
+  const { demoMode, calmEffects, muteEffectsSound, phoneWindow } = projected.settings;
 
   const displayed = displayedSignal(projected.signal);
   const stage = stageForSignal(displayed);
@@ -201,7 +208,7 @@ export function buildView(state: StoredState | undefined, nowMs: number): ViewMo
     outcome,
     demoLabel: demoLabel(demoMode, config.demoMultiplier),
     demoSliderValue: demoMode ? displayed : null,
-    settings: { calmEffects, muteEffectsSound, demoMode },
+    settings: { calmEffects, muteEffectsSound, demoMode, phoneWindow },
     controlsDisabled: false,
   };
 }

@@ -4,7 +4,7 @@
 
 The product owner tried the extension on real YouTube and Instagram and changed the direction (see `product.md`, `effects-style.md` and `accessibility.md`). Two things change:
 
-1. A device is drawn on every page of a tracked site, at every stage including full signal: an old television cabinet around the whole browser window on YouTube, and on Instagram and X a phone-sized handset over the site's main column, with the rest of the window covered by a dark backdrop. The effects now cover the whole screen of the device, not parts of the page.
+1. A device is drawn on every page of a tracked site, at every stage including full signal: an old television cabinet around the whole browser window on YouTube, and on Instagram and X a phone-sized handset over the site's main column, with the rest of the window covered by a dark backdrop. Since tasks 37 to 41 the Instagram and X tab is moved into its own phone-sized window, where a slim handset frames it. The effects now cover the whole screen of the device, not parts of the page.
 2. At signal 0 the site is off the air and blocked: the screen is opaque, the site gets no input, its media is paused, until signal returns or an antenna or raise-phone burst runs.
 
 This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the Device module beside it. The renderers from the `reception-effects` spec are reused as they are, with one new option on the Phone_Renderer. The try-it page mounts the renderers directly and is not affected. The rules in `reception-effects` that said nothing is ever blocked, that overlays never take pointer events, that the page's navigation and controls are never covered and that audio is never stopped are amended where they stand, pointing here.
@@ -32,6 +32,10 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 - **Pause_Ledger**: the set of media elements the Device paused during the current block.
 - **Lamp_Level**: the brightness of the TV_Cabinet's power lamp, 0..1.
 - **Device_Options**: `{ windowFrame, offAirBlock }`, given to `createEffectsHook`.
+- **Phone_Window**: a `popup`-type Chrome window about 430 px wide holding one Instagram or X tab, so the site lays itself out for a phone (tasks 37 to 41).
+- **Phone_Window_Request**: the message `{ type: 'phone-window', availHeight }` a phone-mode content script sends to ask for its tab to be moved into a Phone_Window.
+- **Phone_Window_Setting**: the stored setting `phoneWindow`, on by default: "Phone window", "Open Instagram and X in a phone-sized window."
+- **Slim_Handset**: the Handset drawn when the window is 600 px wide or less: a 44 px top strip, 6 px sides and a 10 px chin, with no keypad (Requirement 15).
 
 ## Decisions
 
@@ -46,6 +50,9 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 - **Frame and screen strip sizes.** TV: 16 px top and sides, 56 px bottom. On a window smaller than the strips allow, the strips shrink so the Screen keeps at least half of each dimension. The Handset's sizes are in Requirement 11 (task 30); its old window-wide strips (10 px sides, 28 px top, 56 px bottom) survive only as the 56 px Deck_Strip.
 - **The Handset goes to the content (task 30).** The page is never rescaled or restyled, so the Handset is placed over the Main_Column, which the operator measured on the real sites at 1512 × 758: Instagram home posts (`main article`) 470 px wide at x = 330, Instagram Reels' visible `main video` 406 × 726 centred, and X's `[data-testid="primaryColumn"]` 600 px wide at x = 399. Only the column's horizontal extent is used: the Screen is as tall as the window allows.
 - **Settling (task 30).** The Main_Column is measured again on resize, on in-page navigation (a changed `location.href` or `popstate`) and at most every 250 ms while the page's DOM changes. The Handset moves only after the column has moved more than 8 px and then stayed within 8 px of its new place for 300 ms, so it never jitters. A move is a jump, never an animation.
+- **The phone window (tasks 37 to 41).** An extension cannot change the width a page sees inside a wide tab, and instagram.com refuses to be framed (X-Frame-Options: DENY), so the only way to the sites' real mobile layout is a phone-sized window. The content script asks once per page load; the worker moves the tab only out of a `normal` window, so a tab already in a `popup` window (ours, or one the user has made wide again) is never moved, which also rules out a loop. Moving a tab keeps its document, so nothing reloads; the Device relayouts on `resize`. The request carries the screen's available height and the worker limits it to 600..900 px. Any failure leaves the tab where it is.
+- **Which Handset (tasks 37 to 41).** The pure `phoneFrame` chooses: 600 px wide or less gives the Slim_Handset, wider gives the phone-sized Handset of Requirement 11 unchanged. 600 px is also the width above which the page asks for a Phone_Window, so a page asks exactly when it would get the wide fallback.
+- **The chin (tasks 37 to 41).** The Slim_Handset's 10 px chin is the only part along the bottom. These sites put their own navigation bar there on a phone (about 50 px tall), so the chin covers at most its lowest 10 px and never its icons; nothing else is drawn below the Screen.
 
 ## Requirements
 
@@ -82,7 +89,7 @@ Since task 30 this requirement lays out the TV_Cabinet only; `frameLayout('phone
 
 #### Acceptance Criteria
 
-1. ON every Instagram and X page the content script runs on, THE Device SHALL draw the Handset over the Main_Column as Requirements 11 and 12 say: an upright, phone-sized candy-bar body with, above the Screen, the reception bars, the maker's badge and an earpiece grille, and below it the Keypad_Deck with two soft keys, a D-pad, a 4 × 3 keypad with Bitmap_Font digits and the Raise_Phone_Control, drawn in the style of the try-it page's handset (amended by task 30).
+1. ON every Instagram and X page the content script runs on, THE Device SHALL draw the Handset: in a window 600 px wide or less, the Slim_Handset of Requirement 15 (tasks 37 to 41); in a wider window, over the Main_Column as Requirements 11 and 12 say: an upright, phone-sized candy-bar body with, above the Screen, the reception bars, the maker's badge and an earpiece grille, and below it the Keypad_Deck with two soft keys, a D-pad, a 4 × 3 keypad with Bitmap_Font digits and the Raise_Phone_Control, drawn in the style of the try-it page's handset (amended by task 30).
 2. THE reception bars SHALL show `5 − stage` of the Displayed_Reading, hard-edged, with no gradient.
 3. THE Raise_Phone_Control SHALL be a native button named "Raise phone"; each activation (click, tap, Enter or Space) SHALL count one use.
 4. THE Handset SHALL be drawn with CSS and SVG built through `createElement` and `createElementNS` only, with seams and a highlight, using no real maker's marks.
@@ -199,3 +206,38 @@ Since task 30 this requirement lays out the TV_Cabinet only; `frameLayout('phone
 ## Notes for task 30
 
 - The Screen is taller than it is wide where the window allows: at the operator's 1512 × 758 window the Instagram Screen is 470 × 528. X's 600 px column gives a 600 × 528 Screen; the owner's width rule (take the column's width, up to 600 px) comes first.
+
+### Requirement 13: The phone window (tasks 37 to 41)
+
+**User Story:** As an Instagram or X user, I want the site in a phone-sized window, so that it shows its real mobile layout inside the handset.
+
+#### Acceptance Criteria
+
+1. THE pure `shouldAskForPhoneWindow({ mode, innerWidth, topFrame, phoneWindow })` SHALL be true exactly when the mode is `phone`, the frame is the top frame, `innerWidth` is a number above 600 and the Phone_Window_Setting is on.
+2. WHEN a phone-mode page loads and that function is true for the stored setting (repaired with the State_Repairer), THE content script SHALL send one Phone_Window_Request with the screen's available height; it SHALL catch every failure, send nothing else, and never navigate or reload the page.
+3. THE Phone_Window_Request SHALL be accepted only as a plain object with exactly `type` `phone-window` and a finite number `availHeight`, from a sender that is a tab's active top document (`frameId` 0, Document_Lifecycle `active`), with a safe-integer tab id and window id of 0 or more and a `url` whose host is an Instagram or X host in `TRACKED_HOSTS`; never from an extension page, a sub-frame or a departing, cached or prerendered document. Validation SHALL never throw.
+4. WHEN it accepts a Phone_Window_Request, THE Service_Worker SHALL look up the sender's window and, only when its type is `normal`, call `chrome.windows.create({ tabId, type: 'popup', width: 430, height, focused: true })` with `height` the request's `availHeight` rounded and limited to 600..900 px; a tab in any other window, or a window that cannot be read, SHALL be left alone.
+5. THE Service_Worker SHALL make at most one move per accepted request, read and write no Stored_State for it, and swallow every error; the response is `{ ok: true, moved }`, or `{ ok: false }` when the request is rejected.
+6. THE windows access SHALL go through a thin adapter in `src/platform/` with an in-memory Fake; the manifest's permissions SHALL stay `storage` and `alarms`.
+
+### Requirement 14: The Phone_Window_Setting (tasks 37 to 41)
+
+**User Story:** As a user, I want to turn the phone window off, so that the sites stay in my normal window if I prefer.
+
+#### Acceptance Criteria
+
+1. THE stored settings SHALL hold `phoneWindow`, true in the fresh state and repaired to true when missing or not a boolean, with every other field of the state unchanged by that repair.
+2. THE `update-settings` message SHALL accept `phoneWindow` as a boolean, like the other flags.
+3. THE popup SHALL show a fourth Settings_Switch after Demo mode, labelled "Phone window" with the description "Open Instagram and X in a phone-sized window.", sending only `{ phoneWindow: value }` through `update-settings`.
+
+### Requirement 15: The Slim_Handset (tasks 37 to 41)
+
+**User Story:** As an Instagram or X user in a phone window, I want the handset to frame the window without hiding the site's own phone navigation.
+
+#### Acceptance Criteria
+
+1. THE pure `phoneFrame(viewport, column, limits, badge)` SHALL give the Slim_Handset when the sanitised viewport is 600 px wide or less and exactly `handsetFrame(viewport, column, limits, badge)` otherwise.
+2. THE Slim_Handset SHALL take the whole window with no Backdrop: a top strip of 44 px, sides of 6 px and a chin of 10 px, shrunk only so the Screen keeps at least half of each side; the Screen is everything inside them.
+3. FOR every window from 320 to 600 px wide and of any height from 120 px, the Screen SHALL have positive area, its bottom SHALL be exactly the chin's height (at most 10 px) above the window's bottom, and no strip SHALL overlap it.
+4. THE top strip SHALL hold the LCD window with the reception bars at the left, the maker's badge, the earpiece grille and the Raise_Phone_Control at the right; the badge and the grille are each left out unless they keep 8 px across the strip from the LCD window and the control; no two parts overlap. There SHALL be no soft keys, D-pad or keypad.
+5. THE Slim_Handset SHALL be drawn with the Handset's materials, with rounded upper corners and a chin with rounded lower corners; the Raise_Phone_Control keeps its name, its keyboard use and its use rules.

@@ -9,7 +9,13 @@ function stateWith(overrides: Partial<StoredState>): StoredState {
 }
 
 function demoSettings(rateOverrides: Settings['rateOverrides'] = {}): Settings {
-  return { demoMode: true, calmEffects: false, muteEffectsSound: false, rateOverrides };
+  return {
+    demoMode: true,
+    calmEffects: false,
+    muteEffectsSound: false,
+    phoneWindow: true,
+    rateOverrides,
+  };
 }
 
 describe('buildView before the first read', () => {
@@ -147,7 +153,12 @@ describe('buildView demo mode and switches', () => {
     expect(model.demoLabel).toBe('Demo mode is on: time runs 60 times faster.');
     expect(model.demoSliderValue).toBe(42);
     expect(model.demoSliderValue).toBe(model.displayedSignal);
-    expect(model.settings).toEqual({ calmEffects: false, muteEffectsSound: false, demoMode: true });
+    expect(model.settings).toEqual({
+      calmEffects: false,
+      muteEffectsSound: false,
+      demoMode: true,
+      phoneWindow: true,
+    });
   });
 
   it('shows no Demo_Label or slider while demo mode is off', () => {
@@ -155,12 +166,18 @@ describe('buildView demo mode and switches', () => {
       demoMode: false,
       calmEffects: true,
       muteEffectsSound: true,
+      phoneWindow: false,
       rateOverrides: {},
     };
     const model = buildView(stateWith({ settings }), T);
     expect(model.demoLabel).toBeNull();
     expect(model.demoSliderValue).toBeNull();
-    expect(model.settings).toEqual({ calmEffects: true, muteEffectsSound: true, demoMode: false });
+    expect(model.settings).toEqual({
+      calmEffects: true,
+      muteEffectsSound: true,
+      demoMode: false,
+      phoneWindow: false,
+    });
   });
 
   it('returns finite numbers for a NaN or infinite clock', () => {

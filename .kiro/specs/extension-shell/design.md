@@ -108,6 +108,7 @@ export interface Settings {
   readonly demoMode: boolean;
   readonly calmEffects: boolean;
   readonly muteEffectsSound: boolean;
+  readonly phoneWindow: boolean; // device-frame Requirement 14: true when fresh or missing
   readonly rateOverrides: RateOverrides;
 }
 
@@ -285,7 +286,7 @@ export interface Platform {
 }
 ```
 
-The real adapters wrap `chrome.storage.local`, `chrome.alarms` and `chrome.runtime`; `Clock` wraps `Date.now`. The Fakes hold their data in memory: `FakeStorage` notifies `onChanged` with old and new values on every `set` (Requirement 15.3) and can be told to fail the next read or write (Requirement 15.6); `FakeAlarms` lets a test fire an alarm by name (Requirement 15.4); `FakeRuntime` lets a test deliver a message with a given sender and collect the response (Requirement 15.5), and carries a fixed `id`. A `FakeClock` returns a settable time. Because `startWorker` and the content-script start functions take a `Platform`, tests run the same code in Node with the Fakes (Requirement 15.7). The `chrome` global is used only in this directory (Requirement 15.8); a lint block for `src/platform/**` is the single place `chrome` is allowed.
+The real adapters wrap `chrome.storage.local`, `chrome.alarms` and `chrome.runtime`; `Clock` wraps `Date.now`. Since device-frame task 38, `windows.ts` adds a `Windows` adapter over `chrome.windows.get` and `chrome.windows.create` with a `FakeWindows`, and `Platform` gains an optional `windows` member (real in `chromePlatform`, a Fake in `fakePlatform`); the worker answers a Phone_Window_Request through it without reading or writing storage (device-frame design, "Phone window"). The Fakes hold their data in memory: `FakeStorage` notifies `onChanged` with old and new values on every `set` (Requirement 15.3) and can be told to fail the next read or write (Requirement 15.6); `FakeAlarms` lets a test fire an alarm by name (Requirement 15.4); `FakeRuntime` lets a test deliver a message with a given sender and collect the response (Requirement 15.5), and carries a fixed `id`. A `FakeClock` returns a settable time. Because `startWorker` and the content-script start functions take a `Platform`, tests run the same code in Node with the Fakes (Requirement 15.7). The `chrome` global is used only in this directory (Requirement 15.8); a lint block for `src/platform/**` is the single place `chrome` is allowed.
 
 ### content/shared/reading.ts
 

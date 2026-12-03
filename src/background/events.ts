@@ -24,6 +24,7 @@ export interface PartialSettingsMessage {
   readonly demoMode?: boolean;
   readonly calmEffects?: boolean;
   readonly muteEffectsSound?: boolean;
+  readonly phoneWindow?: boolean;
   readonly rateOverrides?: RateOverrides;
 }
 
@@ -184,6 +185,7 @@ function reduceUpdateSettings(state: StoredState, change: PartialSettingsMessage
     demoMode: change.demoMode ?? state.settings.demoMode,
     calmEffects: change.calmEffects ?? state.settings.calmEffects,
     muteEffectsSound: change.muteEffectsSound ?? state.settings.muteEffectsSound,
+    phoneWindow: change.phoneWindow ?? state.settings.phoneWindow,
     rateOverrides,
   };
   return { ...state, settings };

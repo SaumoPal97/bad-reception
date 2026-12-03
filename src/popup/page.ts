@@ -39,8 +39,8 @@
  * │  │  └─ input[type=range]  #br-demo-slider  .br-tuner__input
  * │  ├─ section  #br-switches  .br-panel .br-switches  the switch panel
  * │  │  ├─ h2  .br-panel__legend              engraved legend "Settings"
- * │  │  └─ div  .br-switch  (×3, also .br-switch--calm-effects, --mute-effects-sound,
- * │  │     │                 --demo-mode)
+ * │  │  └─ div  .br-switch  (×4, also .br-switch--calm-effects, --mute-effects-sound,
+ * │  │     │                 --demo-mode, --phone-window)
  * │  │     ├─ input[type=checkbox][role=switch]  #br-switch-<key>  .br-switch__input
  * │  │     ├─ label  .br-switch__label  (for the input)
  * │  │     │  ├─ span  .br-switch__track  aria-hidden; holds span .br-switch__thumb
@@ -52,8 +52,8 @@
  * └─ div  #br-live  .visually-hidden          the Live_Region (aria-live polite, atomic)
  * ```
  *
- * `<key>` is the kebab-case setting name: `calm-effects`, `mute-effects-sound` or
- * `demo-mode`. Notes for the stylesheet:
+ * `<key>` is the kebab-case setting name: `calm-effects`, `mute-effects-sound`, `demo-mode`
+ * or `phone-window`. Notes for the stylesheet:
  * - Hidden nodes carry the `hidden` attribute; popup.css should keep `[hidden]` as
  *   `display: none`.
  * - The switch input comes right before its label, so `.br-switch__input:checked +
@@ -76,8 +76,8 @@ import { signalText } from './text';
 // Public types
 // ---------------------------------------------------------------------------------------
 
-/** The three Settings_Switches, by their stored setting name. */
-export type SettingKey = 'calmEffects' | 'muteEffectsSound' | 'demoMode';
+/** The four Settings_Switches, by their stored setting name. */
+export type SettingKey = 'calmEffects' | 'muteEffectsSound' | 'demoMode' | 'phoneWindow';
 
 /** How the Popup_Controller hears control activations. */
 export interface PageHandlers {
@@ -231,7 +231,8 @@ export const SLIDER_LABEL = 'Set signal (demo)';
 /** The Try_It_Link's text (Requirement 13.1). */
 export const TRY_IT_TEXT = 'Open the try-it page';
 
-/** Each Settings_Switch's label and one-line description (Requirement 11.1, 11.4). */
+/** Each Settings_Switch's label and one-line description (Requirement 11.1, 11.4; the
+ * Phone window switch is device-frame Requirement 14.3). */
 export const SWITCHES: readonly {
   readonly key: SettingKey;
   readonly slug: string;
@@ -255,6 +256,12 @@ export const SWITCHES: readonly {
     slug: 'demo-mode',
     label: 'Demo mode',
     description: 'Time runs faster, for demonstrations.',
+  },
+  {
+    key: 'phoneWindow',
+    slug: 'phone-window',
+    label: 'Phone window',
+    description: 'Open Instagram and X in a phone-sized window.',
   },
 ]);
 
@@ -303,7 +310,7 @@ export function sliderValueText(value: number): string {
  *   `sliderValueText` of it; when hidden both are `null` (left as they are);
  * - each switch is checked exactly when the model's setting is true;
  * - while `controlsDisabled` is true every control (the Focus_Control, the Demo_Slider and
- *   the three switches) is disabled (Requirement 15.7); a hidden Demo_Slider is also
+ *   the four switches) is disabled (Requirement 15.7); a hidden Demo_Slider is also
  *   disabled, so it is never in the Tab order.
  */
 export function pageUpdate(model: ViewModel): PageUpdate {
@@ -338,6 +345,7 @@ export function pageUpdate(model: ViewModel): PageUpdate {
       calmEffects: switchState('calmEffects'),
       muteEffectsSound: switchState('muteEffectsSound'),
       demoMode: switchState('demoMode'),
+      phoneWindow: switchState('phoneWindow'),
     },
   };
 }
@@ -426,7 +434,7 @@ function quietly(fn: () => void): void {
  *   `drawTitle`, and the visually hidden text "Bad Reception"; the meter canvas is
  *   `aria-hidden` (Requirement 5.7, 15.6);
  * - the controls are native: one `button` (Focus_Control), one `input type="range"`
- *   0..100 step 1 labelled "Set signal (demo)", three `input type="checkbox"
+ *   0..100 step 1 labelled "Set signal (demo)", four `input type="checkbox"
  *   role="switch"` each with a `label` and a description linked by `aria-describedby`;
  *   every control starts disabled until the first `apply` (Requirement 15.1, 15.2, 15.7);
  * - exactly two live regions: the Status_Line (`role="status"`, `aria-live="polite"`)

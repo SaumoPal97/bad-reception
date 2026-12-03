@@ -57,7 +57,13 @@ const STATE_KEYS = [
   'tabs',
   'version',
 ];
-const SETTINGS_KEYS = ['calmEffects', 'demoMode', 'muteEffectsSound', 'rateOverrides'];
+const SETTINGS_KEYS = [
+  'calmEffects',
+  'demoMode',
+  'muteEffectsSound',
+  'phoneWindow',
+  'rateOverrides',
+];
 const TAB_KEYS = ['context', 'lastReportMs'];
 const FOCUS_KEYS = ['lengthMs', 'startedAtMs', 'status'];
 const TAB_ID = /^(0|[1-9][0-9]*)$/;
@@ -143,6 +149,7 @@ function expectValidStoredState(state: StoredState): void {
   expect(typeof settings.demoMode).toBe('boolean');
   expect(typeof settings.calmEffects).toBe('boolean');
   expect(typeof settings.muteEffectsSound).toBe('boolean');
+  expect(typeof settings.phoneWindow).toBe('boolean');
   expect(isPlainObject(settings.rateOverrides)).toBe(true);
   for (const [field, value] of Object.entries(settings.rateOverrides)) {
     expect((CONFIG_KEYS as readonly string[]).includes(field)).toBe(true);
@@ -694,6 +701,7 @@ function expectedSettings(settled: Settings, change: PartialSettingsMessage): Se
     demoMode: change.demoMode ?? settled.demoMode,
     calmEffects: change.calmEffects ?? settled.calmEffects,
     muteEffectsSound: change.muteEffectsSound ?? settled.muteEffectsSound,
+    phoneWindow: change.phoneWindow ?? settled.phoneWindow,
     rateOverrides: change.rateOverrides ?? settled.rateOverrides,
   };
 }

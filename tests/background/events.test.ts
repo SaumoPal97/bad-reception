@@ -118,9 +118,19 @@ describe('reduceEvent', () => {
       demoMode: true,
       calmEffects: false,
       muteEffectsSound: false,
+      phoneWindow: true,
       rateOverrides: { focusSessionMinutes: 5 },
     });
     expect(result.state.focus).toEqual(running);
+  });
+
+  it('update-settings sets phoneWindow and keeps the other settings', () => {
+    const result = reduceEvent(
+      freshState(T0),
+      { kind: 'update-settings', settings: { phoneWindow: false } },
+      T0,
+    );
+    expect(result.state.settings).toEqual({ ...freshState(T0).settings, phoneWindow: false });
   });
 
   it('set-signal is ignored with demo off and applied with demo on', () => {

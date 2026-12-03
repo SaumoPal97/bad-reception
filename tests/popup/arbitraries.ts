@@ -120,7 +120,7 @@ function numberIn(min: number, max: number, edges: readonly number[]): fc.Arbitr
 
 /**
  * Valid Settings for the popup's config-dependent texts: demo mode on and off,
- * either calm and mute flag, and rateOverrides holding only focusSessionMinutes
+ * either calm, mute and phone-window flag, and rateOverrides holding only focusSessionMinutes
  * (0.01..240), demoMultiplier (1..10000) and focusBonus (0..100). The drain and
  * refill rates are never overridden, so the defaults keep passive above
  * intentional and activeConfig uses every drawn value as given.
@@ -130,15 +130,17 @@ export const configArb: fc.Arbitrary<Settings> = fc
     demoMode: fc.boolean(),
     calmEffects: fc.boolean(),
     muteEffectsSound: fc.boolean(),
+    phoneWindow: fc.boolean(),
     focusSessionMinutes: numberIn(0.01, 240, [0.01, 0.5, 1, 25, 240]),
     demoMultiplier: numberIn(1, 10_000, [1, 2.5, 60, 10_000]),
     focusBonus: numberIn(0, 100, [0, 40, 100]),
   })
   .map(
-    ({ demoMode, calmEffects, muteEffectsSound, ...overrides }): Settings => ({
+    ({ demoMode, calmEffects, muteEffectsSound, phoneWindow, ...overrides }): Settings => ({
       demoMode,
       calmEffects,
       muteEffectsSound,
+      phoneWindow,
       rateOverrides: { ...overrides },
     }),
   );
