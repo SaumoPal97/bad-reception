@@ -69,12 +69,28 @@ const useGapArb: fc.Arbitrary<number> = fc.oneof(
   fc.constantFrom(0, 1, EASE_MS - 1, EASE_MS),
 );
 
+/**
+ * Which boundaries get a frame at exactly that time. Each is a coin toss, so the cases where
+ * the boundary falls between two frames (as before) are kept alongside the exact hits.
+ */
+interface ExactFrames {
+  /** A frame at the use time u, the Burst start. */
+  readonly start: boolean;
+  /** A frame at u + 250 ms, where the picture must be fully clear. */
+  readonly onset: boolean;
+  /** A frame at the Burst end, the first Ease_Back time. */
+  readonly end: boolean;
+  /** A frame at the end of the Ease_Back, the first idle time. */
+  readonly easeEnd: boolean;
+}
+
 interface BurstCase {
   readonly startMs: number;
   readonly priorUses: number;
   readonly useGapsMs: readonly number[];
   readonly preRollMs: number;
   readonly frameGapsMs: readonly number[];
+  readonly exactFrames: ExactFrames;
   readonly lives: readonly SignalReading[];
   readonly finalLive: SignalReading;
 }
@@ -89,6 +105,12 @@ const burstCaseArb: fc.Arbitrary<BurstCase> = fc.record({
     fc.double({ min: 0, max: 1000, noNaN: true }),
   ),
   frameGapsMs: fc.array(frameGapArb, { minLength: 1, maxLength: 40 }),
+  exactFrames: fc.record({
+    start: fc.boolean(),
+    onset: fc.boolean(),
+    end: fc.boolean(),
+    easeEnd: fc.boolean(),
+  }),
   lives: fc.array(readingArb, { minLength: 1, maxLength: 10 }),
   finalLive: consistentReadingArb,
 });
@@ -120,6 +142,22 @@ describe('Property 14: an antenna Burst gives a clear picture, then eases back',
         const burstMs = FIRST_BURST_MS / 2 ** c.priorUses;
         const endMs = u + burstMs;
         const stopAt = endMs + 2 * EASE_MS + 3 * MAX_FRAME_GAP_MS;
+
+        // Frame times placed exactly on the boundaries the property names, when chosen.
+        const exactTimes: readonly number[] = [
+          c.exactFrames.start ? u : NaN,
+          c.exactFrames.onset ? u + ONSET_MS : NaN,
+          c.exactFrames.end ? endMs : NaN,
+          c.exactFrames.easeEnd ? endMs + EASE_MS : NaN,
+        ].filter((b) => !Number.isNaN(b));
+
+        // Inside the clear plateau, well clear of the 250 ms onset and the Burst end, every
+        // frame is forced to exactly 100 whatever the gap, so frames there step by the largest
+        // allowed gap. The generated gaps still run from the pre-roll to one largest gap past
+        // the onset, and from two largest gaps before the Burst end to past the point where
+        // the displayed signal must equal the live one.
+        const plateauFrom = u + ONSET_MS + MAX_FRAME_GAP_MS;
+        const plateauTo = endMs - 2 * MAX_FRAME_GAP_MS;
 
         let used = false;
         let previous: { readonly signal: number; readonly atMs: number } | null = null;
@@ -210,7 +248,26 @@ describe('Property 14: an antenna Burst gives a clear picture, then eases back',
 
           previous = { signal: n, atMs: t };
           model = frame.model;
-          t += c.frameGapsMs[frameIndex % c.frameGapsMs.length] ?? MAX_FRAME_GAP_MS;
+
+          let nextT = t + (c.frameGapsMs[frameIndex % c.frameGapsMs.length] ?? MAX_FRAME_GAP_MS);
+          if (used && t >= plateauFrom && t < plateauTo) {
+            nextT = t + MAX_FRAME_GAP_MS;
+          } else if (used && t >= endMs) {
+            // From reachedBy on the displayed signal must equal the live one, and it stays
+            // there whatever the gap; one largest gap after reachedBy, step by the largest gap.
+            const settledFrom =
+              (lastBurstSignal === 100 ? endMs + EASE_MS : endMs + 2 * EASE_MS) +
+              2 * MAX_FRAME_GAP_MS;
+            if (t >= settledFrom) {
+              nextT = t + MAX_FRAME_GAP_MS;
+            }
+          }
+          for (const b of exactTimes) {
+            if (t < b && b < nextT) {
+              nextT = b;
+            }
+          }
+          t = nextT;
           frameIndex += 1;
         }
 
@@ -221,7 +278,8 @@ describe('Property 14: an antenna Burst gives a clear picture, then eases back',
       }),
       { numRuns: PROPERTY_RUNS },
     );
-  });
+    // Safety margin only: the frame count above is what keeps this well under the default.
+  }, 15_000);
 });
 
 /** Clear live readings (stage 0, signal 80..100), so the idle case comes up often. */
