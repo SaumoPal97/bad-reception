@@ -22,6 +22,11 @@
  */
 
 import { calmFlag } from '../../../src/content/shared/calm';
+import {
+  TREATMENT_Z_INDEX,
+  mountDevice,
+  type DeviceHandle,
+} from '../../../src/content/shared/device';
 import { browserRenderEnv } from '../../../src/content/shared/dom';
 import { modelFrame, modelUse, startModel } from '../../../src/content/shared/effects-model';
 import type { Box } from '../../../src/content/shared/layout';
@@ -113,6 +118,8 @@ let signOffFirstFrame = current.signOff && current.signal === 0;
 let model = startModel();
 let latest: SignalReading | null = null;
 let handle: RendererHandle | null = null;
+/** The Device, in the `window` view only. */
+let device: DeviceHandle | null = null;
 let rendererFailed = false;
 const reducedMotion = win.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -135,11 +142,18 @@ function frame(nowMs: number): FrameInput {
   const out = modelFrame(model, readingForSignal(liveSignal), nowMs);
   model = out.model;
   latest = out.reading;
+  device?.update({
+    reading: out.reading,
+    phase: out.phase,
+    showControl: out.showControl,
+    blockEnabled: true,
+  });
   return {
     reading: out.reading,
     calm: calmFlag(reducedMotion.matches, current.calm),
     muteSound: current.mute,
-    showControl: out.showControl,
+    // With the Device on, its own controls replace the renderer's, as in the Effects_Hook.
+    showControl: device === null ? out.showControl : false,
     idle: out.idle,
   };
 }
@@ -147,6 +161,8 @@ function frame(nowMs: number): FrameInput {
 /** A use of the Antenna_Control or the Raise_Phone_Control. */
 function onUse(nowMs: number): void {
   model = modelUse(model, nowMs);
+  // A use of the Device's own control must restart a renderer that stopped at idle.
+  handle?.wake();
 }
 
 function onError(): void {
@@ -235,6 +251,7 @@ const VIEW_LABELS: { readonly [K in TvView]: string } = {
   canvas: 'Canvas source',
   fallback: 'Frame_Fallback (frames blocked)',
   viewport: 'Viewport_Screen',
+  window: 'Device around the window',
 };
 
 /** The player-style box for the `player`, `canvas` and `fallback` views. */
@@ -282,6 +299,23 @@ async function mountPlayer(stage: HTMLElement, view: TvView): Promise<void> {
 
 /** A video site's home grid, for the Viewport_Screen view. */
 function mountViewport(stage: HTMLElement): void {
+  const screen = buildViewportPage(stage);
+  handle = mountTvRenderer({
+    mount: doc.documentElement,
+    picture: null,
+    screen: () => clipToViewport(boxOf(screen)),
+    avoid: () => [],
+    frame,
+    onUse,
+    seed: current.seed,
+    env: browserRenderEnv(win),
+    zIndex: FIXED_Z_INDEX,
+    onError,
+  });
+}
+
+/** Builds the home-grid page and returns its tile grid. */
+function buildViewportPage(stage: HTMLElement): HTMLElement {
   stage.className = 'stage-viewport';
   const masthead = el('header', 'masthead');
   const brand = el('div', 'brand');
@@ -311,19 +345,7 @@ function mountViewport(stage: HTMLElement): void {
     screen.append(card);
   });
   stage.append(masthead, guide, screen);
-
-  handle = mountTvRenderer({
-    mount: doc.documentElement,
-    picture: null,
-    screen: () => clipToViewport(boxOf(screen)),
-    avoid: () => [],
-    frame,
-    onUse,
-    seed: current.seed,
-    env: browserRenderEnv(win),
-    zIndex: FIXED_Z_INDEX,
-    onError,
-  });
+  return screen;
 }
 
 function postElement(post: SamplePost, index: number): HTMLElement {
@@ -363,6 +385,32 @@ function postElement(post: SamplePost, index: number): HTMLElement {
 
 /** A social feed column with a top bar and a bottom tab bar, for phone mode. */
 function mountPhone(stage: HTMLElement): void {
+  const page = buildPhonePage(stage);
+  handle = mountPhoneRenderer({
+    mount: doc.documentElement,
+    feed: page.feed,
+    images: feedImages,
+    avoid: () => [boxOf(page.top), boxOf(page.tabs)],
+    frame,
+    onUse,
+    seed: current.seed,
+    env: browserRenderEnv(win),
+    pixelFilter: current.pixelFilter,
+    zIndex: FIXED_Z_INDEX,
+    onError,
+  });
+}
+
+function feedImages(region: HTMLElement): readonly HTMLImageElement[] {
+  return Array.from(region.querySelectorAll<HTMLImageElement>('img.post-image'));
+}
+
+/** Builds the social feed page and returns its top bar, feed and tab bar. */
+function buildPhonePage(stage: HTMLElement): {
+  readonly top: HTMLElement;
+  readonly feed: HTMLElement;
+  readonly tabs: HTMLElement;
+} {
   stage.className = 'stage-phone';
   const screen = el('div', 'phone-app');
   screen.id = 'phone-screen';
@@ -386,20 +434,49 @@ function mountPhone(stage: HTMLElement): void {
 
   screen.append(top, feed, tabs);
   stage.append(screen);
+  return { top, feed, tabs };
+}
 
-  handle = mountPhoneRenderer({
-    mount: doc.documentElement,
-    feed,
-    images: (region) => Array.from(region.querySelectorAll<HTMLImageElement>('img.post-image')),
-    avoid: () => [boxOf(top), boxOf(tabs)],
+/**
+ * The `window` view (device-frame Requirement 10.3): the Device around the whole window,
+ * with the window frame and the off-air block on, over the home-grid page (TV) or the feed
+ * page (phone), and the Whole_Screen_Treatment fitted to the Device's Screen, as the
+ * Effects_Hook mounts them on the real sites. While Blocked the page, this fixture's
+ * controls included, takes no input: change the signal through the URL.
+ */
+function mountWindow(stage: HTMLElement): void {
+  const kind = current.mode;
+  device = mountDevice(win, { kind, windowFrame: true, offAirBlock: true, onUse, onError });
+  const screen = (): Box | null => device?.screen() ?? null;
+  const common = {
     frame,
     onUse,
     seed: current.seed,
     env: browserRenderEnv(win),
-    pixelFilter: current.pixelFilter,
-    zIndex: FIXED_Z_INDEX,
+    zIndex: TREATMENT_Z_INDEX,
     onError,
-  });
+  };
+  if (kind === 'tv') {
+    buildViewportPage(stage);
+    handle = mountTvRenderer({
+      ...common,
+      mount: doc.documentElement,
+      picture: null,
+      screen,
+      avoid: () => [],
+    });
+  } else {
+    const page = buildPhonePage(stage);
+    handle = mountPhoneRenderer({
+      ...common,
+      mount: doc.documentElement,
+      feed: page.feed,
+      images: feedImages,
+      screen,
+      avoid: () => [],
+      pixelFilter: current.pixelFilter,
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -408,7 +485,8 @@ function mountPhone(stage: HTMLElement): void {
 
 /** The value of the combined mode-and-view select. */
 function screenChoice(p: FixtureParams): string {
-  return p.mode === 'phone' ? 'phone' : `tv:${p.view}`;
+  if (p.mode === 'phone') return p.view === 'window' ? 'phone:window' : 'phone';
+  return `tv:${p.view}`;
 }
 
 function option(value: string, label: string, selected: boolean): HTMLOptionElement {
@@ -461,12 +539,14 @@ function buildControls(panel: HTMLElement): void {
     option('tv:canvas', 'TV: player, canvas source', choice === 'tv:canvas'),
     option('tv:fallback', 'TV: Frame_Fallback (frames blocked)', choice === 'tv:fallback'),
     option('tv:viewport', 'TV: Viewport_Screen', choice === 'tv:viewport'),
+    option('tv:window', 'TV: cabinet around the window', choice === 'tv:window'),
     option('phone', 'Phone: social feed', choice === 'phone'),
+    option('phone:window', 'Phone: handset around the window', choice === 'phone:window'),
   );
   screenSelect.addEventListener('change', () => {
     const value = screenSelect.value;
-    if (value === 'phone') {
-      reloadWith({ ...current, mode: 'phone', view: 'player' });
+    if (value === 'phone' || value === 'phone:window') {
+      reloadWith({ ...current, mode: 'phone', view: value === 'phone' ? 'player' : 'window' });
       return;
     }
     const view = value.slice(3);
@@ -617,7 +697,9 @@ function start(): void {
   writeUrl();
   buildControls(panel);
   reducedMotion.addEventListener('change', wake);
-  if (current.mode === 'phone') {
+  if (current.view === 'window') {
+    mountWindow(stage);
+  } else if (current.mode === 'phone') {
     mountPhone(stage);
   } else if (current.view === 'viewport') {
     mountViewport(stage);

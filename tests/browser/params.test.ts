@@ -53,4 +53,21 @@ describe('fixture URL parameters', () => {
     }
     expect(formatParams(DEFAULT_PARAMS)).toBe('?mode=tv&view=player&signal=50&seed=1');
   });
+
+  it('accepts view=window in both modes (device-frame 10.3)', () => {
+    expect(parseParams('?mode=tv&view=window').view).toBe('window');
+    expect(parseParams('?mode=phone&view=window')).toEqual({
+      ...DEFAULT_PARAMS,
+      mode: 'phone',
+      view: 'window',
+    });
+    expect(parseParams('?mode=phone&view=viewport').view).toBe(DEFAULT_PARAMS.view);
+    for (const mode of ['tv', 'phone'] as const) {
+      const state: FixtureParams = { ...DEFAULT_PARAMS, mode, view: 'window', signal: 0 };
+      expect(parseParams(formatParams(state))).toEqual(state);
+    }
+    expect(formatParams({ ...DEFAULT_PARAMS, mode: 'phone', view: 'window' })).toBe(
+      '?mode=phone&view=window&signal=50&seed=1',
+    );
+  });
 });

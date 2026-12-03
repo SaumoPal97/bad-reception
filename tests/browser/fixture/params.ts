@@ -5,7 +5,7 @@
  * | Parameter | Values | Default |
  * |---|---|---|
  * | `mode` | `tv`, `phone`, or the shorthands `tv-player`, `tv-canvas`, `tv-fallback`, `tv-viewport` | `tv` |
- * | `view` | `player`, `canvas`, `fallback`, `viewport` (TV only; wins over a shorthand) | `player` |
+ * | `view` | `player`, `canvas`, `fallback`, `viewport` (TV only; wins over a shorthand), or `window` (both modes: the Device around the window) | `player` |
  * | `signal` | 0 to 100, decimals allowed, clamped | 50 |
  * | `calm` | `1` or `0` | `0` |
  * | `mute` | `1` or `0` (the "Mute effects sound" setting) | `0` |
@@ -18,13 +18,15 @@
 export type FixtureMode = 'tv' | 'phone';
 
 /**
- * The TV views: the video Picture_Source (`player`), the canvas Picture_Source (`canvas`),
- * the video with frames blocked so the Frame_Fallback shows (`fallback`), and the
- * Viewport_Screen with no Picture_Source (`viewport`).
+ * The views: the video Picture_Source (`player`), the canvas Picture_Source (`canvas`),
+ * the video with frames blocked so the Frame_Fallback shows (`fallback`), the
+ * Viewport_Screen with no Picture_Source (`viewport`), and the Device around the whole
+ * window with the Whole_Screen_Treatment and the off-air block (`window`, device-frame
+ * Requirement 10.3). Only `window` applies in phone mode too.
  */
-export type TvView = 'player' | 'canvas' | 'fallback' | 'viewport';
+export type TvView = 'player' | 'canvas' | 'fallback' | 'viewport' | 'window';
 
-export const TV_VIEWS: readonly TvView[] = ['player', 'canvas', 'fallback', 'viewport'];
+export const TV_VIEWS: readonly TvView[] = ['player', 'canvas', 'fallback', 'viewport', 'window'];
 
 /** The Stage_Midpoints, one per stage 0 to 5. */
 export const STAGE_MIDPOINTS = [90, 70, 50, 30, 10, 0] as const;
@@ -109,7 +111,7 @@ export function parseParams(search: string): FixtureParams {
   }
   const rawView = (q.get('view') ?? '').trim().toLowerCase();
   if (isTvView(rawView)) view = rawView;
-  if (mode === 'phone') view = DEFAULT_PARAMS.view;
+  if (mode === 'phone' && view !== 'window') view = DEFAULT_PARAMS.view;
 
   const signal = parseNumber(q.get('signal'));
   const seed = parseNumber(q.get('seed'));
@@ -136,7 +138,7 @@ export function parseParams(search: string): FixtureParams {
 export function formatParams(p: FixtureParams): string {
   const q = new URLSearchParams();
   q.set('mode', p.mode);
-  if (p.mode === 'tv') q.set('view', p.view);
+  if (p.mode === 'tv' || p.view === 'window') q.set('view', p.view);
   q.set('signal', String(p.signal));
   if (p.calm) q.set('calm', '1');
   if (p.mute) q.set('mute', '1');
