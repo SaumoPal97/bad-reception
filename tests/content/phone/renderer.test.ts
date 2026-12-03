@@ -116,6 +116,20 @@ describe('phoneLayerPlan', () => {
     expect(stage4.blockSize).toBeLessThanOrEqual(12);
   });
 
+  it.each([false, true])(
+    'shows the LCD layer at opacity 0.8 over the blocks at signal 30 (calm %s)',
+    (calm) => {
+      const reading = readingForSignal(30);
+      const plan = phoneLayerPlan(reading, calm, true);
+      expect(plan.lcdOpacity).toBeCloseTo(0.8, 12);
+      expect(plan.lcdOpacity).toBe(phoneLook(reading, calm).monochrome);
+      expect(plan.blockSize).toBe(blockSizePx(phoneLook(reading, calm).pixelation));
+      expect(plan.blockSize).toBeGreaterThanOrEqual(2);
+      const kinds = feedLayerKinds(true);
+      expect(kinds.indexOf('lcd')).toBeGreaterThan(kinds.indexOf('pixel'));
+    },
+  );
+
   it('fills the calm layer from the calm look in the Pixel_Fallback, in normal mode too', () => {
     const reading = readingForSignal(30);
     const calmLook = phoneLook(reading, true);

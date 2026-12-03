@@ -6,6 +6,8 @@ import {
   containRect,
   cutAround,
   intersects,
+  noNegZero,
+  noNegZeroBox,
   placeAntenna,
   placeIndicator,
   viewportScreenBox,
@@ -13,6 +15,27 @@ import {
 } from '../../../src/content/shared/layout';
 
 const BROKEN: Box = { left: NaN, top: Infinity, width: -10, height: NaN };
+
+describe('noNegZero', () => {
+  it('turns −0 into 0 and leaves every other value alone', () => {
+    expect(Object.is(noNegZero(-0), 0)).toBe(true);
+    expect(Object.is(noNegZero(Math.round(-0.3)), 0)).toBe(true);
+    expect(Object.is(noNegZero(Math.ceil(-0.5) / 2), 0)).toBe(true);
+    expect(Object.is(noNegZero(0), 0)).toBe(true);
+    expect(noNegZero(-1.5)).toBe(-1.5);
+    expect(noNegZero(3)).toBe(3);
+    expect(noNegZero(-Infinity)).toBe(-Infinity);
+    expect(noNegZero(NaN)).toBeNaN();
+  });
+
+  it('normalises every field of a box', () => {
+    const box = noNegZeroBox({ left: -0, top: -0, width: -0, height: 4 });
+    expect(Object.is(box.left, 0)).toBe(true);
+    expect(Object.is(box.top, 0)).toBe(true);
+    expect(Object.is(box.width, 0)).toBe(true);
+    expect(box.height).toBe(4);
+  });
+});
 
 describe('intersects', () => {
   it('is false for boxes that only share an edge', () => {

@@ -35,6 +35,7 @@ import {
   INDICATOR_HEIGHT,
   INDICATOR_WIDTH,
   intersects,
+  noNegZero,
   placeIndicator,
   type Box,
 } from '../shared/layout';
@@ -252,8 +253,8 @@ export function indicatorPlacement(
   const box = fits(snapped, navs, viewport) ? snapped : raw;
   const lifted: Box = { ...box, top: box.top - RAISE_PX };
   return {
-    left: box.left - origin.left,
-    top: box.top - origin.top,
+    left: noNegZero(box.left - origin.left),
+    top: noNegZero(box.top - origin.top),
     lift: fits(lifted, navs, viewport) ? RAISE_PX : 0,
   };
 }

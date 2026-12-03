@@ -1,12 +1,20 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  PANEL_MARGIN_PX,
+  panelLayout,
+  searchingPanelLayout,
+} from '../../../src/content/phone/panels';
+import { phoneFeedArea } from '../../../src/content/phone/renderer';
+import {
+  containRect,
   cutAround,
   placeAntenna,
   placeIndicator,
   viewportScreenBox,
   type Box,
 } from '../../../src/content/shared/layout';
+import { fitViewportScreen } from '../../../src/content/tv/renderer';
 import { PROPERTY_RUNS, anyBoxArb, anyBoxListArb, boxArb } from '../arbitraries';
 
 /** The largest Reception_Indicator box (Requirement 20.3), in CSS px. */
@@ -95,6 +103,37 @@ const placeSizeArb: fc.Arbitrary<number> = fc.oneof(
   fc.constantFrom(20, 24, 25, 40, 44, 64, 65, 0, -1, NaN, Infinity, -Infinity),
 );
 
+/** Asserts no field of the box is −0 (Requirement 11.7). */
+function expectNoNegZero(box: Box | null): void {
+  if (box === null) return;
+  for (const v of [box.left, box.top, box.width, box.height]) {
+    expect(Object.is(v, -0)).toBe(false);
+  }
+}
+
+/** A coordinate at, just around or straddling 0, where snapping can give −0. */
+const nearZeroArb: fc.Arbitrary<number> = fc.oneof(
+  fc.constantFrom(0, -0, 1e-9, -1e-9, -0.1, -0.25, -0.4, -0.5, -1),
+  fc.double({ min: -2, max: 2, noNaN: true }),
+);
+
+/** A box at or straddling 0, with small, ordinary and empty sizes. */
+const nearZeroBoxArb: fc.Arbitrary<Box> = fc.record({
+  left: nearZeroArb,
+  top: nearZeroArb,
+  width: fc.oneof(nearZeroArb, fc.double({ min: 0.5, max: 4000, noNaN: true })),
+  height: fc.oneof(nearZeroArb, fc.double({ min: 0.5, max: 4000, noNaN: true })),
+});
+
+/** Boxes near 0 and boxes of any kind. */
+const geometryBoxArb: fc.Arbitrary<Box> = fc.oneof(nearZeroBoxArb, anyBoxArb);
+
+/** Device pixel ratios from 0.5 to 4, with the common ones over-represented. */
+const dprArb: fc.Arbitrary<number> = fc.oneof(
+  fc.constantFrom(0.5, 1, 1.25, 1.5, 2, 3, 4),
+  fc.double({ min: 0.5, max: 4, noNaN: true }),
+);
+
 describe("Property 20: Controls, indicator and panels stay clear of the site's own controls", () => {
   // Feature: reception-effects, Property 20: Controls, indicator and panels stay clear of the
   // site's own controls (placeAntenna returns null or a box inside the Screen clear of every
@@ -174,6 +213,109 @@ describe("Property 20: Controls, indicator and panels stay clear of the site's o
           }
         },
       ),
+      { numRuns: PROPERTY_RUNS },
+    );
+  });
+
+  // Feature: reception-effects, Property 20: Controls, indicator and panels stay clear of the
+  // site's own controls (no field of a box returned by the layout functions, phoneFeedArea or
+  // fitViewportScreen is −0, for boxes at or straddling 0 and ratios from 0.5 to 4)
+  // Validates: Requirements 11.7, 16.3
+  it('no returned box field is negative zero', () => {
+    fc.assert(
+      fc.property(
+        geometryBoxArb,
+        geometryBoxArb,
+        fc.array(geometryBoxArb, { maxLength: 4 }),
+        dprArb,
+        placeSizeArb,
+        (a, b, boxes, dpr, size) => {
+          expectNoNegZero(containRect(a, size, size));
+          expectNoNegZero(cutAround(a, boxes));
+          expectNoNegZero(viewportScreenBox(a, b, boxes[0] ?? null));
+          expectNoNegZero(placeAntenna(a, boxes, size));
+          expectNoNegZero(placeIndicator(b, boxes, a, size, size));
+          expectNoNegZero(phoneFeedArea(b, a, boxes, dpr));
+          expectNoNegZero(fitViewportScreen(a, dpr));
+          const searching = searchingPanelLayout(a, dpr);
+          expectNoNegZero(searching.fill);
+          if (searching.inner !== null) {
+            const { box, content, glyph, text } = searching.inner;
+            for (const part of [box, content, glyph, text]) expectNoNegZero(part);
+          }
+        },
+      ),
+      { numRuns: PROPERTY_RUNS },
+    );
+  });
+
+  // Feature: reception-effects, Property 20: Controls, indicator and panels stay clear of the
+  // site's own controls (searchingPanelLayout gives no inner panel exactly when it does not
+  // fit at scale 1, or one inside the feed area, centred to one device pixel, at an integer
+  // scale from 1 to 3, holding the glyph row and Message with 4 × scale px of padding)
+  // Validates: Requirements 11.7, 22.5, 22.6, 22.7
+  it('searchingPanelLayout centres a padded inner panel inside the feed area, or none', () => {
+    const { bitmap } = panelLayout('searching');
+    const tol = 1e-6;
+    const areaArb: fc.Arbitrary<Box> = fc.record({
+      left: fc.oneof(nearZeroArb, fc.integer({ min: -200, max: 2000 })),
+      top: fc.oneof(nearZeroArb, fc.integer({ min: -200, max: 2000 })),
+      width: fc.oneof(
+        fc.integer({ min: 0, max: 2000 }),
+        fc.double({ min: 0, max: 2000, noNaN: true }),
+        fc.constantFrom(-1, NaN, Infinity),
+      ),
+      height: fc.oneof(
+        fc.integer({ min: 0, max: 1200 }),
+        fc.double({ min: 0, max: 1200, noNaN: true }),
+        fc.constantFrom(-1, NaN, Infinity),
+      ),
+    });
+    fc.assert(
+      fc.property(areaArb, dprArb, (area, dpr) => {
+        const { fill, inner } = searchingPanelLayout(area, dpr);
+        const w = Number.isFinite(area.width) && area.width > 0 ? area.width : 0;
+        const h = Number.isFinite(area.height) && area.height > 0 ? area.height : 0;
+        expect(fill).toEqual({ left: 0, top: 0, width: w, height: h });
+        // Scale 1: 1 px border and 4 px padding on each side, 8 px margin, and up to one
+        // device pixel of rounding on each axis.
+        const minW = bitmap.width + 2 * (1 + 4) + 2 * PANEL_MARGIN_PX;
+        const minH = bitmap.height + 2 * (1 + 4) + 2 * PANEL_MARGIN_PX;
+        const slack = 2 / dpr;
+        if (inner === null) {
+          expect(w < minW + slack || h < minH + slack).toBe(true);
+          return;
+        }
+        expect(w).toBeGreaterThanOrEqual(minW - tol);
+        expect(h).toBeGreaterThanOrEqual(minH - tol);
+        const { scale, border, padding, box, content, glyph, text } = inner;
+        expect([1, 2, 3]).toContain(scale);
+        expect(border).toBe(scale >= 2 ? 2 : 1);
+        expect(padding).toBe(4 * scale);
+        // Inside the feed area.
+        const fillBox: Box = { left: 0, top: 0, width: w, height: h };
+        expect(box.left).toBeGreaterThanOrEqual(-tol);
+        expect(box.top).toBeGreaterThanOrEqual(-tol);
+        expect(box.left + box.width).toBeLessThanOrEqual(fillBox.width + tol);
+        expect(box.top + box.height).toBeLessThanOrEqual(fillBox.height + tol);
+        // Centred to within one device pixel.
+        expect(Math.abs(box.left + box.width / 2 - w / 2)).toBeLessThanOrEqual(1 / dpr + tol);
+        expect(Math.abs(box.top + box.height / 2 - h / 2)).toBeLessThanOrEqual(1 / dpr + tol);
+        // The scaled glyph-row-and-Message box, with border and padding on every side.
+        expect(content.width).toBe(bitmap.width * scale);
+        expect(content.height).toBe(bitmap.height * scale);
+        const clear = border + padding - tol;
+        expect(content.left - box.left).toBeGreaterThanOrEqual(clear);
+        expect(content.top - box.top).toBeGreaterThanOrEqual(clear);
+        expect(box.left + box.width - content.left - content.width).toBeGreaterThanOrEqual(clear);
+        expect(box.top + box.height - content.top - content.height).toBeGreaterThanOrEqual(clear);
+        for (const part of [glyph, text]) {
+          expect(part.left).toBeGreaterThanOrEqual(content.left - tol);
+          expect(part.top).toBeGreaterThanOrEqual(content.top - tol);
+          expect(part.left + part.width).toBeLessThanOrEqual(content.left + content.width + tol);
+          expect(part.top + part.height).toBeLessThanOrEqual(content.top + content.height + tol);
+        }
+      }),
       { numRuns: PROPERTY_RUNS },
     );
   });

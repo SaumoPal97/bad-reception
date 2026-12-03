@@ -2,16 +2,21 @@
  * The Searching_Panel and the No_Service_Panel: the standby screen of a 1990s handset that
  * has lost its network, laid over the feed area (Requirement 22).
  *
- * Each panel is an opaque flat LCD-pale (#C4CCAE) fill of the whole feed area with its
- * Message centred in LCD dark (#2B3326). The Searching_Panel reads SEARCHING under a
- * small signal glyph row (a pixel antenna and one filled bar of five); the No_Service_Panel
- * reads NO_SERVICE under the same row with every bar empty. The lettering comes only from
- * the Bitmap_Font (`textBitmap`): the bits are painted once with `fillRect` into a canvas
- * at one canvas pixel per font pixel, and the canvas is shown at a whole-number CSS scale
- * (3×, 2× below 360 px wide, stepping down to 2× then 1× when the message does not fit)
- * with `image-rendering: pixelated`, at a position snapped to whole device pixels, so the
- * type stays hard-edged (Requirements 4.5, 22.3, 23.1). No DOM text is set at all: the
- * Message exists only as canvas pixels (Requirement 24.1).
+ * Each panel is an opaque flat LCD-pale (#C4CCAE) fill of the whole feed area, given an
+ * explicit `left`, `top`, `width` and `height` and `display: block` like every element in
+ * it, so nothing is sized by its content, by `inset` or by an inline baseline gap. The
+ * Searching_Panel centres a bordered inner panel in that fill (`searchingPanelLayout`): a
+ * flat LCD-pale plate with an LCD-dark (#2B3326) border, 2 CSS px at 2× and 3× and 1 CSS px
+ * at 1×, holding a small signal glyph row (a pixel antenna and one filled bar of five)
+ * above SEARCHING with 4 × scale CSS px of padding on every side; when that plate does not
+ * fit at 1× only the fill shows (Requirements 22.5 to 22.7). The No_Service_Panel reads
+ * NO_SERVICE under the same row with every bar empty, centred in the fill. The lettering
+ * comes only from the Bitmap_Font (`textBitmap`): the bits are painted once with `fillRect`
+ * into a canvas at one canvas pixel per font pixel, and the canvas is shown at a
+ * whole-number CSS scale (3×, 2× below 360 px wide, stepping down to 2× then 1× when it
+ * does not fit) with `image-rendering: pixelated`, at a position snapped to whole device
+ * pixels, so the type stays hard-edged (Requirements 4.5, 22.3, 23.1). No DOM text is set
+ * at all: the Message exists only as canvas pixels (Requirement 24.1).
  *
  * The panels are feed layers inside the `aria-hidden` wrapper, so they are hidden from
  * assistive technology, take no pointer events (the feed beneath stays scrollable and
@@ -41,7 +46,7 @@ import {
   startGuard,
   type FlashGuard,
 } from '../shared/flash-guard';
-import { intersects, type Box } from '../shared/layout';
+import { intersects, noNegZeroBox, type Box } from '../shared/layout';
 import { NO_SERVICE, SEARCHING } from '../shared/messages';
 import { LCD_PALETTE } from '../shared/palette';
 import { dutySchedule } from '../shared/schedule';
@@ -53,6 +58,9 @@ export const PANEL_CLASS = 'br-panel';
 /** The class name of the panel's lettering canvas. */
 export const PANEL_TEXT_CLASS = 'br-panel-text';
 
+/** The class name of the Searching_Panel's bordered inner panel. */
+export const PANEL_PLATE_CLASS = 'br-panel-plate';
+
 /** The Searching_Panel's Schedule base period, in ms (design: Panels). */
 export const SEARCHING_BASE_PERIOD_MS = 6000;
 
@@ -62,8 +70,17 @@ export const PANEL_NARROW_PX = 360;
 /** The clear margin, in CSS px, kept on every side of the lettering when choosing a scale. */
 export const PANEL_MARGIN_PX = 8;
 
-/** Blank font-pixel rows between the signal glyph row and the Message. */
+/** Blank font-pixel rows between the signal glyph row and the Message (No_Service_Panel). */
 export const PANEL_ROW_GAP = 4;
+
+/** Blank font-pixel rows between the glyph row and SEARCHING in the Searching_Panel. */
+export const SEARCHING_ROW_GAP = 3;
+
+/** The Searching_Panel's inner padding per unit of scale: 4 × scale CSS px on every side. */
+export const SEARCHING_PAD_PER_SCALE = 4;
+
+/** Float tolerance, in CSS px, for snapping and fit checks. */
+const EPS = 1e-9;
 
 /** Bars in the signal glyph row, as in the Reception_Indicator. */
 export const SIGNAL_GLYPH_BARS = 5;
@@ -114,12 +131,23 @@ export const CALM_LABEL_GAP_PX = 6;
 const DARK = cssColour(LCD_PALETTE.dark);
 const PALE = cssColour(LCD_PALETTE.pale);
 
-/** The panels' rules, added to the Phone_Renderer's sheet. Flat fills, no radius or shadow. */
+/**
+ * The panels' rules, added to the Phone_Renderer's sheet. Flat fills, no radius or shadow.
+ * Every panel element is `display: block` with an explicit box (updated inline from the
+ * layout), so none is sized by its content or by an inline canvas's baseline gap.
+ */
 export const PANELS_CSS = [
-  `.${PANEL_CLASS} { position: absolute; inset: 0; overflow: hidden; pointer-events: none; ` +
-    `background: ${PALE}; border: 0; border-radius: 0; box-shadow: none; }`,
-  `.${PANEL_TEXT_CLASS} { position: absolute; left: 0; top: 0; width: 0; height: 0; ` +
-    'display: block; image-rendering: pixelated; pointer-events: none; }',
+  `.${PANEL_CLASS} { position: absolute; display: block; left: 0; top: 0; width: 0; ` +
+    'height: 0; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; ' +
+    `pointer-events: none; background: ${PALE}; border: 0; border-radius: 0; ` +
+    'box-shadow: none; }',
+  `.${PANEL_PLATE_CLASS} { position: absolute; display: block; left: 0; top: 0; width: 0; ` +
+    'height: 0; margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; ' +
+    `pointer-events: none; background: ${PALE}; border: 2px solid ${DARK}; ` +
+    'border-radius: 0; box-shadow: none; }',
+  `.${PANEL_TEXT_CLASS} { position: absolute; display: block; left: 0; top: 0; width: 0; ` +
+    'height: 0; margin: 0; padding: 0; border: 0; image-rendering: pixelated; ' +
+    'pointer-events: none; }',
   `.${CALM_LABEL_CLASS} { position: absolute; left: 0; top: 0; width: 0; height: 0; ` +
     `box-sizing: border-box; overflow: hidden; pointer-events: none; background: ${PALE}; ` +
     `border: ${CALM_LABEL_BORDER_PX}px solid ${DARK}; border-radius: 0; box-shadow: none; }`,
@@ -199,33 +227,54 @@ function blit(src: PixelBitmap, dst: Uint8Array, dstWidth: number, dx: number, d
 /** The layout of a panel's picture: where the glyph row and the Message sit in it. */
 export interface PanelLayout {
   readonly bitmap: PixelBitmap;
-  /** The glyph row's top-left corner, in font pixels. */
+  /** The glyph row's top-left corner and size, in font pixels. */
   readonly glyphX: number;
   readonly glyphY: number;
-  /** The Message's top-left corner, in font pixels. */
+  readonly glyphWidth: number;
+  readonly glyphHeight: number;
+  /** The Message's top-left corner and size, in font pixels. */
   readonly textX: number;
   readonly textY: number;
+  readonly textWidth: number;
+  readonly textHeight: number;
 }
 
 /**
  * A glyph row stacked above a line of text, both centred on the wider of the two.
  *
- * Invariants: pure and never throws; the width is the wider of the two and the height is
- * `glyph.height + PANEL_ROW_GAP + text.height`; the glyph row is at the top (`glyphY` 0)
- * and the text starts `PANEL_ROW_GAP` rows below its last row; each part is offset by
+ * Invariants: pure and never throws; `gap` is rounded down and clamped to 0 or more (a
+ * non-finite value as PANEL_ROW_GAP); the width is the wider of the two and the height is
+ * `glyph.height + gap + text.height`; the glyph row is at the top (`glyphY` 0) and the text
+ * starts `gap` rows below its last row; each part is offset by
  * `floor((width − its width) / 2)`, so it is centred to within half a font pixel; the
- * bitmap's on bits are exactly the two parts' on bits at those offsets.
+ * bitmap's on bits are exactly the two parts' on bits at those offsets; the part sizes are
+ * the two inputs' sizes.
  */
-export function stackPanelBitmap(glyph: PixelBitmap, text: PixelBitmap): PanelLayout {
+export function stackPanelBitmap(
+  glyph: PixelBitmap,
+  text: PixelBitmap,
+  gap = PANEL_ROW_GAP,
+): PanelLayout {
+  const rows = finite(gap) ? Math.max(0, Math.floor(gap)) : PANEL_ROW_GAP;
   const width = Math.max(glyph.width, text.width);
-  const height = glyph.height + PANEL_ROW_GAP + text.height;
+  const height = glyph.height + rows + text.height;
   const bits = new Uint8Array(width * height);
   const glyphX = Math.floor((width - glyph.width) / 2);
   const textX = Math.floor((width - text.width) / 2);
-  const textY = glyph.height + PANEL_ROW_GAP;
+  const textY = glyph.height + rows;
   blit(glyph, bits, width, glyphX, 0);
   blit(text, bits, width, textX, textY);
-  return { bitmap: { width, height, bits }, glyphX, glyphY: 0, textX, textY };
+  return {
+    bitmap: { width, height, bits },
+    glyphX,
+    glyphY: 0,
+    glyphWidth: glyph.width,
+    glyphHeight: glyph.height,
+    textX,
+    textY,
+    textWidth: text.width,
+    textHeight: text.height,
+  };
 }
 
 /** The Message a panel shows. */
@@ -233,17 +282,24 @@ export function panelMessage(kind: PanelKind): string {
   return kind === 'searching' ? SEARCHING : NO_SERVICE;
 }
 
+/** Blank rows between a panel's glyph row and its Message. */
+export function panelRowGap(kind: PanelKind): number {
+  return kind === 'searching' ? SEARCHING_ROW_GAP : PANEL_ROW_GAP;
+}
+
 /**
  * A panel's picture: the signal glyph row (one filled bar for the Searching_Panel, none for
  * the No_Service_Panel) above its Message from `textBitmap`.
  *
  * Invariants: pure and never throws; the same for the same kind; the text part is
- * `textBitmap(panelMessage(kind))` with GLYPH_HEIGHT rows.
+ * `textBitmap(panelMessage(kind))` with GLYPH_HEIGHT rows; the gap between the parts is
+ * `panelRowGap(kind)` (3 rows for the Searching_Panel, 4 for the No_Service_Panel).
  */
 export function panelLayout(kind: PanelKind): PanelLayout {
   return stackPanelBitmap(
     signalGlyph(kind === 'searching' ? 1 : 0),
     textBitmap(panelMessage(kind)),
+    panelRowGap(kind),
   );
 }
 
@@ -294,12 +350,135 @@ export function panelTextBox(
   const width = size(bitmapWidth) * s;
   const height = size(bitmapHeight) * s;
   const snap = (v: number): number => Math.round(v * d) / d;
-  return {
+  return noNegZeroBox({
     left: snap((size(areaWidth) - width) / 2),
     top: snap((size(areaHeight) - height) / 2),
     width,
     height,
-  };
+  });
+}
+
+/** The Searching_Panel's border width, in CSS px, at a scale: 2 at 2× and 3×, 1 at 1×. */
+export function searchingBorderPx(scale: PanelScale): number {
+  return scale >= 2 ? 2 : 1;
+}
+
+/** The Searching_Panel's bordered inner panel, in feed-area coordinates (CSS px). */
+export interface SearchingInnerPanel {
+  /** The lettering's whole-number CSS scale. */
+  readonly scale: PanelScale;
+  /** The border width, `searchingBorderPx(scale)`. */
+  readonly border: number;
+  /** The padding kept on every side of the content, SEARCHING_PAD_PER_SCALE × scale. */
+  readonly padding: number;
+  /** The inner panel's outer box, border included. */
+  readonly box: Box;
+  /** The glyph-row-and-Message bitmap at `scale`: the lettering canvas's box. */
+  readonly content: Box;
+  /** The signal glyph row's box, inside `content`. */
+  readonly glyph: Box;
+  /** The Message's box, inside `content`. */
+  readonly text: Box;
+}
+
+/** The Searching_Panel's layout, in feed-area coordinates (CSS px from its top-left). */
+export interface SearchingPanelLayout {
+  /** The opaque fill: the whole feed area. */
+  readonly fill: Box;
+  /** The centred inner panel, or null when it does not fit at 1× (only the fill shows). */
+  readonly inner: SearchingInnerPanel | null;
+}
+
+let searchingStack: PanelLayout | null = null;
+
+/** `panelLayout('searching')`, built once (it never changes). */
+function searchingStackLayout(): PanelLayout {
+  if (searchingStack === null) searchingStack = panelLayout('searching');
+  return searchingStack;
+}
+
+/**
+ * The Searching_Panel's layout for a feed area (Requirements 22.5 to 22.7). Only the feed
+ * area's size is read; every box is relative to its top-left corner, which the Phone_Renderer
+ * keeps on whole device pixels.
+ *
+ * The scale `s` starts at 3 on feed areas at least PANEL_NARROW_PX (360) wide, else at 2,
+ * and steps down while the inner panel does not fit inside the feed area with
+ * PANEL_MARGIN_PX (8) on every side, down to 1. The inner panel holds the bitmap of
+ * `panelLayout('searching')` at `s`, with 4 × `s` CSS px of padding on every side and a
+ * `searchingBorderPx(s)` border outside the padding.
+ *
+ * Invariants:
+ * - pure and never throws; `dpr` is clamped to 0.5..8 (a broken ratio as 1);
+ * - `fill` is `{ 0, 0, width, height }` of the feed area (a non-finite or non-positive size
+ *   as 0);
+ * - `inner` is null exactly when the inner panel does not fit at scale 1; otherwise its
+ *   scale is an integer from 1 to 3 (never fractional), its box lies inside the feed area
+ *   with at least PANEL_MARGIN_PX − 0.5 device px on every side, its corner is on whole
+ *   device pixels and its centre is within half a device pixel of the feed area's;
+ * - `content` is exactly the bitmap at `s` (`bitmap.width × s` by `bitmap.height × s`), its
+ *   corner on whole device pixels, with at least `border + padding` CSS px between it and
+ *   each outer edge of the box, so no bar or letter can overflow the inner panel; `glyph`
+ *   and `text` are the two parts of the bitmap at `s`, inside `content`;
+ * - no field of any box is −0 (Requirement 11.7).
+ */
+export function searchingPanelLayout(feedArea: Box, dpr: number): SearchingPanelLayout {
+  const size = (v: number): number => (finite(v) && v > 0 ? v : 0);
+  const areaW = size(feedArea.width);
+  const areaH = size(feedArea.height);
+  const fill = noNegZeroBox({ left: 0, top: 0, width: areaW, height: areaH });
+  const d = clampDpr(dpr);
+  const up = (v: number): number => Math.ceil(v * d - EPS) / d;
+  const snap = (v: number): number => Math.round(v * d) / d;
+  const stack = searchingStackLayout();
+  const { bitmap } = stack;
+  const scales: readonly PanelScale[] = areaW >= PANEL_NARROW_PX ? [3, 2, 1] : [2, 1];
+  for (const s of scales) {
+    const border = searchingBorderPx(s);
+    const padding = SEARCHING_PAD_PER_SCALE * s;
+    const contentW = bitmap.width * s;
+    const contentH = bitmap.height * s;
+    // The content's offset from the box's corner, rounded up to whole device pixels, and
+    // the box's size rounded up so the far padding is never short either.
+    const offset = up(border + padding);
+    const boxW = up(offset + contentW + padding + border);
+    const boxH = up(offset + contentH + padding + border);
+    const fits =
+      boxW <= areaW - 2 * PANEL_MARGIN_PX + EPS && boxH <= areaH - 2 * PANEL_MARGIN_PX + EPS;
+    if (!fits) continue;
+    const left = snap((areaW - boxW) / 2);
+    const top = snap((areaH - boxH) / 2);
+    const contentLeft = left + offset;
+    const contentTop = top + offset;
+    return {
+      fill,
+      inner: {
+        scale: s,
+        border,
+        padding,
+        box: noNegZeroBox({ left, top, width: boxW, height: boxH }),
+        content: noNegZeroBox({
+          left: contentLeft,
+          top: contentTop,
+          width: contentW,
+          height: contentH,
+        }),
+        glyph: noNegZeroBox({
+          left: contentLeft + stack.glyphX * s,
+          top: contentTop + stack.glyphY * s,
+          width: stack.glyphWidth * s,
+          height: stack.glyphHeight * s,
+        }),
+        text: noNegZeroBox({
+          left: contentLeft + stack.textX * s,
+          top: contentTop + stack.textY * s,
+          width: stack.textWidth * s,
+          height: stack.textHeight * s,
+        }),
+      },
+    };
+  }
+  return { fill, inner: null };
 }
 
 /** The two panels' Flash_Guards. */
@@ -465,8 +644,8 @@ export function calmLabelBox(
   ];
   for (const raw of candidates) {
     const snapped: Box = { ...raw, left: snap(raw.left), top: snap(raw.top) };
-    if (labelFits(snapped, others, viewport)) return snapped;
-    if (labelFits(raw, others, viewport)) return raw;
+    if (labelFits(snapped, others, viewport)) return noNegZeroBox(snapped);
+    if (labelFits(raw, others, viewport)) return noNegZeroBox(raw);
   }
   return null;
 }
@@ -523,7 +702,7 @@ export function stepCalmLabel(prev: FlashGuard, input: CalmLabelInput): CalmLabe
 
 /** What one panel shows at one frame. */
 export interface PanelView {
-  /** The feed area (only its size is used: the panel fills its feed layer), or null. */
+  /** The feed area (only its size is used: the fill is sized to it at 0, 0), or null. */
   readonly area: Box | null;
   /** The guard's opacity, 0..1. */
   readonly opacity: number;
@@ -572,13 +751,19 @@ function px(value: number): string {
  * Builds one panel, hidden.
  *
  * Invariants:
- * - the panel is a `div` of class PANEL_CLASS holding one canvas of class
- *   PANEL_TEXT_CLASS, both made with `createElement`; no text, markup or attribute other
- *   than the class is set, so the Message exists only as canvas pixels (Requirement 24.1);
+ * - the panel is a `div` of class PANEL_CLASS (the fill); the Searching_Panel's fill holds
+ *   one `div` of class PANEL_PLATE_CLASS (the bordered inner panel) holding the canvas of
+ *   class PANEL_TEXT_CLASS, and the No_Service_Panel's fill holds the canvas directly; all
+ *   are made with `createElement`; no text, markup or attribute other than the class is
+ *   set, so the Message exists only as canvas pixels (Requirement 24.1);
  * - the canvas is painted once, here, from `panelLayout(kind)` at one canvas pixel per
  *   font pixel; a missing 2D context leaves it blank and does not throw;
  * - `update` hides the panel when `view.area` is null or the opacity is not above 0.002;
- *   otherwise it shows it at that opacity, with the canvas at `panelScale` and placed by
+ *   otherwise it shows it at that opacity with the fill sized to the feed area by explicit
+ *   `left`, `top`, `width` and `height`; the Searching_Panel's plate and canvas are placed
+ *   by `searchingPanelLayout` (the canvas relative to the plate's padding edge, inside the
+ *   border), and the plate is hidden when that gives no inner panel, so only the fill shows
+ *   (Requirement 22.7); the No_Service_Panel's canvas is at `panelScale` and placed by
  *   `panelTextBox`; styles are written only when they change;
  * - never logs and never touches a node outside the panel.
  */
@@ -588,13 +773,51 @@ export function createPhonePanel(doc: Document, kind: PanelKind): PhonePanel {
   const canvas = createEl(doc, 'canvas', { className: PANEL_TEXT_CLASS });
   const { bitmap } = panelLayout(kind);
   paintBitmap(canvas, bitmap);
-  el.appendChild(canvas);
+  const plate =
+    kind === 'searching' ? createEl(doc, 'div', { className: PANEL_PLATE_CLASS }) : null;
+  if (plate === null) {
+    el.appendChild(canvas);
+  } else {
+    plate.hidden = true;
+    plate.appendChild(canvas);
+    el.appendChild(plate);
+  }
 
   let shown = false;
   const show = (wanted: boolean): void => {
     if (shown === wanted) return;
     shown = wanted;
     el.hidden = !wanted;
+  };
+
+  const placeCanvas = (box: Box): void => {
+    setStyle(canvas, 'left', px(box.left));
+    setStyle(canvas, 'top', px(box.top));
+    setStyle(canvas, 'width', px(box.width));
+    setStyle(canvas, 'height', px(box.height));
+  };
+
+  /** The Searching_Panel's plate and lettering, from `searchingPanelLayout`. */
+  const placePlate = (plateEl: HTMLDivElement, area: Box, dpr: number): void => {
+    const inner = searchingPanelLayout(area, dpr).inner;
+    if (inner === null) {
+      if (!plateEl.hidden) plateEl.hidden = true;
+      return;
+    }
+    const { box, content, border } = inner;
+    setStyle(plateEl, 'left', px(box.left));
+    setStyle(plateEl, 'top', px(box.top));
+    setStyle(plateEl, 'width', px(box.width));
+    setStyle(plateEl, 'height', px(box.height));
+    setStyle(plateEl, 'border-width', px(border));
+    // Absolute children are placed from the padding edge, inside the border.
+    placeCanvas({
+      left: content.left - box.left - border,
+      top: content.top - box.top - border,
+      width: content.width,
+      height: content.height,
+    });
+    if (plateEl.hidden) plateEl.hidden = false;
   };
 
   return {
@@ -606,19 +829,18 @@ export function createPhonePanel(doc: Document, kind: PanelKind): PhonePanel {
         show(false);
         return;
       }
-      const scale = panelScale(area.width, area.height, bitmap.width, bitmap.height);
-      const box = panelTextBox(
-        area.width,
-        area.height,
-        bitmap.width,
-        bitmap.height,
-        scale,
-        view.dpr,
-      );
-      setStyle(canvas, 'left', px(box.left));
-      setStyle(canvas, 'top', px(box.top));
-      setStyle(canvas, 'width', px(box.width));
-      setStyle(canvas, 'height', px(box.height));
+      setStyle(el, 'left', '0px');
+      setStyle(el, 'top', '0px');
+      setStyle(el, 'width', px(Math.max(0, area.width)));
+      setStyle(el, 'height', px(Math.max(0, area.height)));
+      if (plate !== null) {
+        placePlate(plate, area, view.dpr);
+      } else {
+        const scale = panelScale(area.width, area.height, bitmap.width, bitmap.height);
+        placeCanvas(
+          panelTextBox(area.width, area.height, bitmap.width, bitmap.height, scale, view.dpr),
+        );
+      }
       setStyle(el, 'opacity', String(Math.round(opacity * 1000) / 1000));
       show(true);
     },

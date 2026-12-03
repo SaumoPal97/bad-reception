@@ -84,10 +84,15 @@ const PIXELATION: Curve = [
   { signal: 0, fraction: 1 },
 ];
 
+/**
+ * 0 at 40, 0.8 by 30 (a slope of 0.08 per point, within the Continuity_Step), so the LCD
+ * palette is plainly visible by the middle of stage 3; the layer is drawn at this opacity
+ * over colour, so anything much lower still leaves the picture's hues clearly visible.
+ */
 const MONOCHROME: Curve = [
   { signal: T2, fraction: 0 },
-  { signal: 25, fraction: 0.8 },
-  { signal: T3, fraction: 0.85 },
+  { signal: 30, fraction: 0.8 },
+  { signal: T3, fraction: 0.9 },
   { signal: 0, fraction: 1 },
 ];
 
@@ -172,7 +177,7 @@ function clampSignal(signal: number): number {
  * - `bars` is 5 − stage (5, 4, 3, 2, 1, 0 for stages 0 to 5); `noService` is exactly stage 5;
  *   `postDelayMs` is always 0 ms, as delayed posts are left out;
  * - normal mode: `revealMs` is above 0 below 80, `pixelation` above 0 below 60,
- *   `monochrome` above 0 below 40 and at least 0.8 at 25 and below, `searchingShare` above 0
+ *   `monochrome` above 0 below 40 and at least 0.8 at 30 and below, `searchingShare` above 0
  *   below 20; `blur`, `desaturation`, `dimming` and `grain` are 0;
  * - calm mode: the Animated_Quantities `revealMs`, `postDelayMs` and `searchingShare` are 0;
  *   `pixelation` and `monochrome` follow the same curves as in normal mode, and `blur`,

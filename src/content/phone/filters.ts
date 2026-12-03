@@ -10,7 +10,7 @@
  */
 
 import type { Rgb } from '../shared/colour';
-import { createSvgEl } from '../shared/dom';
+import { SVG_NS, createSvgEl } from '../shared/dom';
 import { LCD_PALETTE } from '../shared/palette';
 
 /** The id of the pixelate filter, for `url(#br-pixelate)`. */
@@ -20,11 +20,13 @@ export const PIXELATE_FILTER_ID = 'br-pixelate';
 export const LCD_FILTER_ID = 'br-lcd';
 
 /**
- * Whether the Chrome 120 browser check (task 17.4) has confirmed that `backdrop-filter`
- * renders these SVG filters from a shadow root. Until it has, phone mode always uses the
- * Pixel_Fallback.
+ * Whether phone mode uses the SVG pixel and LCD filters by default. The operator verified
+ * that `backdrop-filter: url(#…)` renders both filters from a shadow root in Chromium 159
+ * through the browser-check fixture. Chrome 120 was not checked, so the run-time
+ * Pixel_Filter_Check in `pixelFilterUsable` guards it and falls back to the Pixel_Fallback
+ * where the check fails (Requirements 19.6, 19.7).
  */
-export const PIXEL_FILTER_ENABLED = false;
+export const PIXEL_FILTER_ENABLED = true;
 
 /** The smallest and largest block size `blockSizePx` returns for a pixelation above 0. */
 const MIN_BLOCK_PX = 2;
@@ -35,30 +37,89 @@ const LUMA_R = 0.2126;
 const LUMA_G = 0.7152;
 const LUMA_B = 0.0722;
 
+/** What the Pixel_Filter_Check found, for `pixelFilterDecision`. */
+export interface PixelFilterFacts {
+  /** PIXEL_FILTER_ENABLED. */
+  readonly enabled: boolean;
+  /** The fixture's `pixelfilter=1|0`; undefined in the content scripts. */
+  readonly override?: boolean;
+  /** `CSS.supports('backdrop-filter', 'blur(1px)')`. */
+  readonly supportsBlur: boolean;
+  /** `CSS.supports('backdrop-filter', 'url(#br-pixelate)')`. */
+  readonly supportsUrl: boolean;
+  /** Both filter ids resolve to SVG `filter` elements in the renderer's shadow root. */
+  readonly filtersResolve: boolean;
+}
+
 /**
- * Whether the Phone_Renderer may use the SVG pixel and LCD filters, or must use the
- * Pixel_Fallback instead.
+ * Whether the Phone_Renderer uses the SVG pixel and LCD filters, from the check's facts.
  *
  * Invariants:
- * - never throws, and is false wherever the `CSS` global is missing (for example in Node)
- *   or `CSS.supports` throws;
- * - with no `override` (the default), true exactly when PIXEL_FILTER_ENABLED is true and
- *   `CSS.supports('backdrop-filter', 'url(#br-pixelate)')` is true;
- * - `override === true` ignores PIXEL_FILTER_ENABLED and is exactly the `CSS.supports`
- *   check, so the browser-check fixture can force the filters on for screenshots without
- *   editing code;
- * - `override === false` is always false, forcing the Pixel_Fallback;
- * - reads no storage, clock or random source and keeps no state.
+ * - pure; never throws; keeps no state;
+ * - true exactly when `override` is not `false`, `enabled || override === true`, and
+ *   `supportsBlur`, `supportsUrl` and `filtersResolve` are all true;
+ * - so `override === false` always gives false (the Pixel_Fallback), `override === true`
+ *   ignores `enabled` but never the support facts, and any support fact false gives false.
  */
-export function pixelFilterUsable(override?: boolean): boolean {
-  if (override === false) return false;
-  if (override === undefined && !PIXEL_FILTER_ENABLED) return false;
-  if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') return false;
+export function pixelFilterDecision(facts: PixelFilterFacts): boolean {
+  if (facts.override === false) return false;
+  if (!(facts.enabled || facts.override === true)) return false;
+  return facts.supportsBlur && facts.supportsUrl && facts.filtersResolve;
+}
+
+/** The part of a shadow root the check reads: id lookup only. */
+export interface FilterLookupRoot {
+  getElementById(
+    elementId: string,
+  ): { readonly namespaceURI: string | null; readonly localName: string } | null;
+}
+
+/** `CSS.supports(property, value)`, false with no `CSS` global or on a throw. */
+function cssSupports(property: string, value: string): boolean {
   try {
-    return CSS.supports('backdrop-filter', `url(#${PIXELATE_FILTER_ID})`);
+    if (typeof CSS === 'undefined' || typeof CSS.supports !== 'function') return false;
+    return CSS.supports(property, value);
   } catch {
     return false;
   }
+}
+
+/** Whether `id` resolves to an SVG `filter` element in `root`; false on a throw. */
+function resolvesToSvgFilter(root: FilterLookupRoot, id: string): boolean {
+  try {
+    const el = root.getElementById(id);
+    return el !== null && el.namespaceURI === SVG_NS && el.localName === 'filter';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The Pixel_Filter_Check: whether the Phone_Renderer may use the SVG pixel and LCD
+ * filters, or must use the Pixel_Fallback instead. Call it once at mount, after the
+ * filter `<svg>` from `createPhoneFilters` is in `root`.
+ *
+ * Invariants:
+ * - never throws; a missing `CSS` global (for example in Node), a throwing `CSS.supports`,
+ *   a missing element, an element that is not an SVG `filter`, or a throwing lookup each
+ *   count as a false fact;
+ * - returns `pixelFilterDecision` of the facts: `enabled` is PIXEL_FILTER_ENABLED,
+ *   `override` as given, `supportsBlur` from `CSS.supports('backdrop-filter',
+ *   'blur(1px)')`, `supportsUrl` from `CSS.supports('backdrop-filter', 'url(#br-pixelate)')`
+ *   and `filtersResolve` when both `br-pixelate` and `br-lcd` resolve in `root`;
+ * - `override === true` lets the browser-check fixture force the filters on (still only
+ *   where the support facts hold); `override === false` forces the Pixel_Fallback;
+ * - reads no storage, clock or random source, writes nothing and keeps no state.
+ */
+export function pixelFilterUsable(root: FilterLookupRoot, override?: boolean): boolean {
+  return pixelFilterDecision({
+    enabled: PIXEL_FILTER_ENABLED,
+    override,
+    supportsBlur: cssSupports('backdrop-filter', 'blur(1px)'),
+    supportsUrl: cssSupports('backdrop-filter', `url(#${PIXELATE_FILTER_ID})`),
+    filtersResolve:
+      resolvesToSvgFilter(root, PIXELATE_FILTER_ID) && resolvesToSvgFilter(root, LCD_FILTER_ID),
+  });
 }
 
 /** The per-channel `tableValues` of the LCD `feComponentTransfer`, each 0..1. */

@@ -308,14 +308,14 @@ describe('Property 4: looks change gradually, across stage boundaries too', () =
 /** The stage bounds 80, 60, 40 and 20. */
 const [T0, T1, T2, T3] = STAGE_THRESHOLDS;
 
-/** The staticShare and monochrome knots inside stages 3 and 4. */
-const INNER_KNOTS: readonly number[] = [25, 15, 5];
+/** The snow, staticShare and monochrome knots inside stages 3 and 4. */
+const INNER_KNOTS: readonly number[] = [30, 25, 15, 5];
 
-/** Signals from signalArb, plus the inner knots, 1e-9 either side, and the range 0..25. */
+/** Signals from signalArb, plus the inner knots, 1e-9 either side, and the range 0..30. */
 const signatureSignalArb: fc.Arbitrary<number> = fc.oneof(
   signalArb,
   fc.constantFrom(...INNER_KNOTS.flatMap((k) => [k - 1e-9, k, k + 1e-9])),
-  fc.double({ min: 0, max: 25, noNaN: true }),
+  fc.double({ min: 0, max: 30, noNaN: true }),
 );
 
 function expectZero(look: TvLook, quantities: readonly TvQuantity[], s: number): void {
@@ -363,6 +363,9 @@ function expectTvSignature(s: number): void {
   if (s >= T3) {
     expect(look.figureRate, `figureRate at ${s}`).toBe(0);
   }
+  if (s <= 30) {
+    expect(look.snow, `snow at ${s}`).toBeGreaterThanOrEqual(0.6);
+  }
 }
 
 /** The normal-mode phone clauses of Property 5. */
@@ -394,7 +397,7 @@ function expectBothModesSignature(s: number, calm: boolean): void {
   } else {
     expect(phone.monochrome, `monochrome ${at}`).toBeGreaterThan(0);
   }
-  if (s <= 25) {
+  if (s <= 30) {
     expect(phone.monochrome, `monochrome ${at}`).toBeGreaterThanOrEqual(0.8);
   }
   expect(phone.bars, `bars ${at}`).toBe(5 - stage);
@@ -422,8 +425,8 @@ describe("Property 5: each stage's signature appears where the brief puts it", (
         expectTvSignature(s);
         expectPhoneNormalSignature(s);
         const snow30 = tvLook(readingForSignal(30), false).snow;
-        const snow70 = tvLook(readingForSignal(70), false).snow;
-        expect(snow30).toBeGreaterThanOrEqual(2 * snow70);
+        const snow50 = tvLook(readingForSignal(50), false).snow;
+        expect(snow30).toBeGreaterThanOrEqual(2.5 * snow50);
       }),
       { numRuns: PROPERTY_RUNS },
     );

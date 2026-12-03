@@ -9,7 +9,7 @@
  * | `signal` | 0 to 100, decimals allowed, clamped | 50 |
  * | `calm` | `1` or `0` | `0` |
  * | `mute` | `1` or `0` (the "Mute effects sound" setting) | `0` |
- * | `pixelfilter` | `1` forces the phone SVG filters on, `0` forces the Pixel_Fallback | not set: production default |
+ * | `pixelfilter` | `1` forces the phone SVG filters on (where the run-time check's support facts hold), `0` forces the Pixel_Fallback | not set: production default (filters on, behind the run-time check) |
  * | `seed` | an integer | 1 |
  * | `signoff` | `1`: with `signal=0`, the first frame is at 1 so the Sign_Off plays | `0` |
  */
@@ -37,7 +37,10 @@ export interface FixtureParams {
   readonly signal: number;
   readonly calm: boolean;
   readonly mute: boolean;
-  /** `PhoneRendererOptions.pixelFilter`; undefined leaves the production default. */
+  /**
+   * `PhoneRendererOptions.pixelFilter`; undefined leaves the production default, which is
+   * the SVG filters on wherever the run-time Pixel_Filter_Check passes.
+   */
   readonly pixelFilter: boolean | undefined;
   readonly seed: number;
   /** Play the Sign_Off on load when the signal is 0, instead of opening on the Test_Card. */

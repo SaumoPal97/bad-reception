@@ -88,9 +88,12 @@ export interface PhoneRendererOptions {
   /** As for `TvRendererOptions.onError`. Addition to the design. */
   readonly onError?: () => void;
   /**
-   * Forces the SVG pixel and LCD filters on (`true`: used whenever `CSS.supports` allows
-   * them) or off (`false`: always the Pixel_Fallback). Left undefined, the default
-   * `PIXEL_FILTER_ENABLED` decides. Passed to `pixelFilterUsable` once, at mount. The
+   * Forces the SVG pixel and LCD filters on or off. `true`: the filters are used when
+   * `CSS.supports` accepts `backdrop-filter` with `blur(1px)` and with a filter reference,
+   * and both filter ids (`br-pixelate`, `br-lcd`) resolve to SVG filter elements in the
+   * shadow root; otherwise the Pixel_Fallback. `false`: always the Pixel_Fallback, and the
+   * filters are not built. Left undefined, `PIXEL_FILTER_ENABLED` (true) decides, with the
+   * same checks. Passed to `pixelFilterUsable(root, override)` once, at mount. The
    * content scripts leave it undefined; the browser-check fixture sets it for reproducible
    * screenshots. Addition to the design.
    */

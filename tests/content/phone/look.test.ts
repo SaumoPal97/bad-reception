@@ -107,9 +107,17 @@ describe('phoneLook', () => {
   it('follows the design knots at the stage bounds', () => {
     expect(lookAt(60, false).revealMs).toBeCloseTo(1200, 9);
     expect(lookAt(40, false).pixelation).toBeCloseTo(0.3, 12);
-    expect(lookAt(25, true).monochrome).toBeCloseTo(0.8, 12);
     expect(lookAt(10, false).searchingShare).toBeCloseTo(0.4, 12);
     expect(lookAt(0, true).dimming).toBeCloseTo(0.8, 12);
+  });
+
+  it.each([false, true])('shifts to the LCD palette through stage 3 (calm %s)', (calm) => {
+    expect(lookAt(40, calm).monochrome).toBe(0);
+    expect(lookAt(39, calm).monochrome).toBeCloseTo(0.08, 12);
+    expect(lookAt(35, calm).monochrome).toBeCloseTo(0.4, 12);
+    expect(lookAt(30, calm).monochrome).toBeCloseTo(0.8, 12);
+    expect(lookAt(20, calm).monochrome).toBeCloseTo(0.9, 12);
+    expect(lookAt(0, calm).monochrome).toBeCloseTo(1, 12);
   });
 
   it('reads only the signal, not a mismatched stage', () => {

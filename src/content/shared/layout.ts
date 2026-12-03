@@ -34,8 +34,40 @@ interface Spot {
   readonly distance: number;
 }
 
+/**
+ * The same number, with negative zero turned into positive zero (Requirement 11.7).
+ *
+ * Snapping with `Math.ceil`, `Math.floor` or `Math.round` of a small negative value, or
+ * multiplying 0 by a negative number, gives −0, which `Object.is` and `toEqual`-style
+ * checks tell apart from 0. Every box and geometry helper in `src/content/` passes the
+ * fields it returns through this.
+ *
+ * Invariants:
+ * - `Object.is(noNegZero(v), -0)` is false for every `v`.
+ * - Every other value, NaN and ±Infinity included, is returned unchanged.
+ * - Pure and total: never throws.
+ */
+export function noNegZero(v: number): number {
+  return v === 0 ? 0 : v;
+}
+
+/**
+ * The same box with every field passed through `noNegZero`.
+ *
+ * Invariants: pure and never throws; no field of the result is −0; every other field
+ * value is unchanged.
+ */
+export function noNegZeroBox(box: Box): Box {
+  return {
+    left: noNegZero(box.left),
+    top: noNegZero(box.top),
+    width: noNegZero(box.width),
+    height: noNegZero(box.height),
+  };
+}
+
 function finiteOr0(value: number): number {
-  return Number.isFinite(value) ? value : 0;
+  return Number.isFinite(value) ? noNegZero(value) : 0;
 }
 
 /** An empty box at the given position, with non-finite coordinates counted as 0. */
@@ -84,12 +116,12 @@ function fitSize(start: number, size: number, limit: number): number {
 
 /** A box from finite edges, shrunk by rounding error so it never reaches past `right` or `bottom`. */
 function boxFromEdges(left: number, top: number, right: number, bottom: number): Box {
-  return {
+  return noNegZeroBox({
     left,
     top,
     width: fitSize(left, right - left, right),
     height: fitSize(top, bottom - top, bottom),
-  };
+  });
 }
 
 /** True when `box` is usable and overlaps the edge rectangle with a positive area. */
@@ -152,7 +184,7 @@ export function containRect(box: Box, mediaWidth: number, mediaHeight: number): 
     Number.isFinite(mediaHeight) &&
     mediaWidth > 0 &&
     mediaHeight > 0;
-  if (!mediaOk) return { left: box.left, top: box.top, width: box.width, height: box.height };
+  if (!mediaOk) return noNegZeroBox(box);
 
   const scaleX = box.width / mediaWidth;
   const scaleY = box.height / mediaHeight;
@@ -167,12 +199,12 @@ export function containRect(box: Box, mediaWidth: number, mediaHeight: number): 
   }
   const left = box.left + (box.width - width) / 2;
   const top = box.top + (box.height - height) / 2;
-  return {
+  return noNegZeroBox({
     left,
     top,
     width: fitSize(left, width, rightOf(box)),
     height: fitSize(top, height, bottomOf(box)),
-  };
+  });
 }
 
 /**
@@ -217,7 +249,7 @@ export function placeAntenna(screen: Box, controls: readonly Box[], size: number
         inside(candidate, screen) &&
         !controls.some((control) => intersects(candidate, control))
       ) {
-        return candidate;
+        return noNegZeroBox(candidate);
       }
     }
   }
@@ -274,7 +306,7 @@ export function placeIndicator(
   const clearAt = (left: number, top: number): Box | null => {
     const candidate: Box = { left, top, width, height };
     if (!isUsable(candidate) || !inside(candidate, viewport)) return null;
-    return usableNavs.some((nav) => intersects(candidate, nav)) ? null : candidate;
+    return usableNavs.some((nav) => intersects(candidate, nav)) ? null : noNegZeroBox(candidate);
   };
 
   const navBottoms = usableNavs.map(bottomOf).sort((a, b) => a - b);

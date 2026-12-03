@@ -50,16 +50,38 @@ const FALLBACK_SEED = 0x2545f491;
  */
 type ScreenKey = 'watch' | 'shorts' | 'viewport' | 'feed-x' | 'feed-instagram';
 
-/** The elements found for a Screen by the Selector_Module. */
-type Found =
-  | { readonly key: 'watch' | 'shorts'; readonly player: YouTubeElements | null }
-  | { readonly key: 'viewport'; readonly chrome: YouTubeChrome }
-  | {
-      readonly key: 'feed-x' | 'feed-instagram';
-      readonly site: 'x' | 'instagram';
-      readonly feed: HTMLElement | null;
-      readonly navigation: readonly HTMLElement[];
-    };
+/** The elements found for the Player_Screen on `watch` or `shorts`. */
+interface PlayerFound {
+  readonly key: 'watch' | 'shorts';
+  readonly player: YouTubeElements | null;
+}
+
+/** The elements found for the Viewport_Screen. */
+interface ViewportFound {
+  readonly key: 'viewport';
+  readonly chrome: YouTubeChrome;
+}
+
+/** The elements found for the Feed_Region of a social site. */
+interface FeedFound {
+  readonly key: 'feed-x' | 'feed-instagram';
+  readonly site: 'x' | 'instagram';
+  readonly feed: HTMLElement | null;
+  readonly navigation: readonly HTMLElement[];
+}
+
+/** The elements found for a Screen by the Selector_Module, discriminated on `key`. */
+type Found = PlayerFound | ViewportFound | FeedFound;
+
+/** True when the found elements are for the Player_Screen. */
+function isPlayerFound(found: Found): found is PlayerFound {
+  return found.key === 'watch' || found.key === 'shorts';
+}
+
+/** True when the found elements are for the Feed_Region. */
+function isFeedFound(found: Found): found is FeedFound {
+  return found.key === 'feed-x' || found.key === 'feed-instagram';
+}
 
 /** The Screen the hook currently shows, and what it found for it. */
 interface MountedScreen {
@@ -117,11 +139,11 @@ function lookUp(key: ScreenKey, doc: Document): Found {
 
 /** The found elements whose replacement or leaving the document means a rebuild. */
 function watchedOf(found: Found): readonly Element[] {
-  if (found.key === 'watch' || found.key === 'shorts') {
+  if (isPlayerFound(found)) {
     return found.player === null ? [] : [found.player.player, found.player.video];
   }
-  if (found.key === 'viewport') return [];
-  return found.feed === null ? [] : [found.feed];
+  if (isFeedFound(found)) return found.feed === null ? [] : [found.feed];
+  return [];
 }
 
 /** True when both lists hold the same elements in the same order. */
@@ -277,10 +299,7 @@ export const mountEffects: EffectsHook = (mode, source) => {
           insertAfter: player.videoContainer,
           avoid: () => {
             const latest = found;
-            const fresh =
-              latest !== null && (latest.key === 'watch' || latest.key === 'shorts')
-                ? latest.player
-                : null;
+            const fresh = latest !== null && isPlayerFound(latest) ? latest.player : null;
             return boxesOf(fresh === null ? player.controls : fresh.controls);
           },
           zIndex: YOUTUBE_PLAYER_Z_INDEX,
@@ -309,9 +328,7 @@ export const mountEffects: EffectsHook = (mode, source) => {
           avoid: () => {
             const latest = found;
             const navigation =
-              latest !== null && (latest.key === 'feed-x' || latest.key === 'feed-instagram')
-                ? latest.navigation
-                : next.navigation;
+              latest !== null && isFeedFound(latest) ? latest.navigation : next.navigation;
             return boxesOf(navigation);
           },
         });
@@ -336,7 +353,7 @@ export const mountEffects: EffectsHook = (mode, source) => {
     if (current === null) return;
     if (current.key === 'viewport') {
       found = { key: 'viewport', chrome: findYouTubeChrome(doc) };
-    } else if (current.key === 'feed-x' || current.key === 'feed-instagram') {
+    } else if (isFeedFound(current)) {
       found = { ...current, navigation: findNavigation(doc, current.site) };
     }
   };

@@ -24,8 +24,10 @@
  *    pixels and clipped to the feed area, with a 1 px #2B3326 drawing front on its top
  *    edge, so each picture arrives top-down, row by row (Requirement 21);
  * 5. the Searching_Panel and the No_Service_Panel (`panels.ts`): opaque flat #C4CCAE fills
- *    of the feed area with their Message centred in Bitmap_Font pixels, each at its own
- *    Flash_Guard's 300 ms fade (Requirements 7.1, 7.2, 22).
+ *    of the feed area, the Searching_Panel with a centred bordered inner panel
+ *    (`searchingPanelLayout`) and the No_Service_Panel with its Message centred, in
+ *    Bitmap_Font pixels, each at its own Flash_Guard's 300 ms fade (Requirements 7.1, 7.2,
+ *    22).
  * Above the feed area, still inside the `aria-hidden` wrapper, sits the calm searching
  * label (`panels.ts`): in Calm_Mode at stage 4 a static 24 px LCD-pale plate with
  * SEARCHING at 2×, left of the Reception_Indicator or below it (`calmLabelBox`), faded in
@@ -46,10 +48,11 @@
  * `bars`, is hidden while `showControl` is false, and reports each use through
  * `options.onUse(event.timeStamp)`, on the same clock as the frame time.
  *
- * Pixel_Fallback: when `pixelFilterUsable(options.pixelFilter)` is false at mount, the
- * pixel and LCD layers and the SVG filters are never created, and the calm layer is filled
- * from `phoneLook(reading, true)` in normal mode too, so the stages still differ through
- * blur, greyscale, dimming and grain (19.3).
+ * Pixel_Fallback: at mount the filter `<svg>` is built in the shadow root first, then
+ * `pixelFilterUsable(shadow.root, options.pixelFilter)` (the Pixel_Filter_Check) runs once.
+ * When it is false, our `<svg>` is removed again, the pixel and LCD layers are never
+ * created, and the calm layer is filled from `phoneLook(reading, true)` in normal mode
+ * too, so the stages still differ through blur, greyscale, dimming and grain (19.3, 19.7).
  *
  * Backdrop layers: no ancestor of a backdrop layer (the feed area, the wrapper, the
  * Shadow_Host) carries `opacity` below 1, `filter`, `mask`, `mix-blend-mode`,
@@ -74,7 +77,13 @@ import {
   type ErrorGuard,
   type ShadowHost,
 } from '../shared/dom';
-import { INDICATOR_HEIGHT, INDICATOR_WIDTH, cutAround, type Box } from '../shared/layout';
+import {
+  INDICATOR_HEIGHT,
+  INDICATOR_WIDTH,
+  cutAround,
+  noNegZeroBox,
+  type Box,
+} from '../shared/layout';
 import { LCD_PALETTE } from '../shared/palette';
 import {
   NOISE_CANVAS_CLASS,
@@ -215,7 +224,8 @@ export function sanitisePhoneDpr(dpr: number | undefined): number {
  *   float tolerance), intersects no box in `avoid` (Requirement 13.1), has its edges on
  *   whole device pixels and a width and height above 0;
  * - with no overlapping avoid box and a feed wholly in the viewport on whole device
- *   pixels, the result is the feed box itself.
+ *   pixels, the result is the feed box itself;
+ * - no field of the result is −0 (`noNegZero`, Requirement 11.7).
  */
 export function phoneFeedArea(
   feed: Box | null,
@@ -239,7 +249,7 @@ export function phoneFeedArea(
   const r = inHigh(cut.left + cut.width);
   const b = inHigh(cut.top + cut.height);
   if (!(r > l && b > t)) return null;
-  return { left: l, top: t, width: r - l, height: b - t };
+  return noNegZeroBox({ left: l, top: t, width: r - l, height: b - t });
 }
 
 /** A number for a CSS filter function, with at most 3 decimals. */
@@ -379,12 +389,12 @@ export function revealCoverBox(
   const right = Math.min(sRight, area.left + area.width);
   const bottom = Math.min(sBottom, area.top + area.height);
   if (!(right > left && bottom > top)) return null;
-  const box: Box = {
+  const box: Box = noNegZeroBox({
     left: left - area.left,
     top: top - area.top,
     width: right - left,
     height: bottom - top,
-  };
+  });
   return { box, front: sTop >= area.top };
 }
 
@@ -505,6 +515,14 @@ function layerEl(doc: Document, className: string): HTMLDivElement {
  * The pixel and LCD layers (Requirements 4.6, 4.7). Built only when the SVG filters are
  * usable. The block size goes to the shared filter, whose attributes change only when the
  * block size does.
+ *
+ * Both are appended to the feed area in this order, after the `<svg>` with the filters is
+ * in the shadow root, so the LCD layer paints above the pixel layer and its backdrop holds
+ * the blocks. The LCD opacity goes on the LCD layer itself (never on an ancestor, which
+ * would become the Backdrop Root), to three decimals, on every frame its value changes.
+ * The layer blends the four-tone palette over the colour picture at that opacity, so at
+ * 0.5 about half of each hue is still showing; `monochrome` reaches 0.8 by signal 30 for
+ * the palette to read plainly.
  */
 function createFilterPart(slots: PartSlots, filters: PhoneFilters): PhonePart {
   const { doc, writer } = slots;
@@ -906,11 +924,12 @@ function inertHandle(): RendererHandle {
  *   resize is followed on the next frame and no layer covers navigation (Requirements 1.7,
  *   8.5, 13.1, 19.4); with no Feed_Region, a disconnected one or an empty feed area, no
  *   feed layer is shown (19.5);
- * - `usable` is `pixelFilterUsable(options.pixelFilter)`, decided once at mount; when it is
- *   false the pixel and LCD layers and the SVG filters are never created and the calm layer
- *   is filled from `phoneLook(reading, true)` (19.3); when true the `<svg>` with
- *   `br-pixelate` and `br-lcd` is inside the shadow root, so the filters apply only through
- *   our own elements (19.2);
+ * - `usable` is `pixelFilterUsable(shadow.root, options.pixelFilter)`, decided once at
+ *   mount after the `<svg>` with `br-pixelate` and `br-lcd` is in the shadow root (it is not
+ *   built at all when `options.pixelFilter` is `false`); when it is false that `<svg>` is
+ *   removed, the pixel and LCD layers are never created and the calm layer is filled from
+ *   `phoneLook(reading, true)` (19.3, 19.7); when true the `<svg>` stays inside the shadow
+ *   root, so the filters apply only through our own elements (19.2);
  * - no ancestor of a backdrop layer carries `opacity` below 1, `filter`, `mask`,
  *   `mix-blend-mode`, `will-change` or a transform; every layer is inside the `aria-hidden`
  *   wrapper with `pointer-events: none`; no gradient, shadow or blend mode is used
@@ -960,7 +979,6 @@ export function mountPhoneRenderer(options: PhoneRendererOptions): RendererHandl
 function buildPhoneRenderer(options: PhoneRendererOptions): RendererHandle {
   const { mount, env, seed } = options;
   const doc = mount.ownerDocument;
-  const usable = pixelFilterUsable(options.pixelFilter);
 
   const shadow: ShadowHost = createShadowHost(doc, {
     tagName: PHONE_HOST_TAG,
@@ -972,9 +990,15 @@ function buildPhoneRenderer(options: PhoneRendererOptions): RendererHandle {
 
   const writer = createStyleWriter();
 
-  // The filters sit in the same shadow root as the layers that reference them.
-  const filters = usable ? createPhoneFilters(doc) : null;
-  if (filters !== null) shadow.layers.appendChild(filters.svg);
+  // The filters sit in the same shadow root as the layers that reference them. They are
+  // built first, so the Pixel_Filter_Check can resolve both ids in that root; when the
+  // check fails, our own <svg> is removed again and the Pixel_Fallback is used (19.3, 19.7).
+  // With the fixture's override `false` the check cannot pass, so nothing is built.
+  const built = options.pixelFilter === false ? null : createPhoneFilters(doc);
+  if (built !== null) shadow.layers.appendChild(built.svg);
+  const usable = built !== null && pixelFilterUsable(shadow.root, options.pixelFilter);
+  if (built !== null && !usable) built.svg.remove();
+  const filters = usable ? built : null;
 
   const feedEl = createEl(doc, 'div', { className: FEED });
   writer.show(feedEl, false);

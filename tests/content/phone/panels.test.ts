@@ -6,14 +6,17 @@ import {
   PANEL_MARGIN_PX,
   PANEL_ROW_GAP,
   SEARCHING_BASE_PERIOD_MS,
+  SEARCHING_PAD_PER_SCALE,
   SIGNAL_GLYPH_HEIGHT,
   SIGNAL_GLYPH_WIDTH,
   calmLabelBox,
   calmLabelLayout,
   panelLayout,
   panelMessage,
+  panelRowGap,
   panelScale,
   panelTextBox,
+  searchingPanelLayout,
   signalGlyph,
   stackPanelBitmap,
   startPanels,
@@ -22,6 +25,7 @@ import {
   type PanelInput,
   type PanelState,
   type PixelBitmap,
+  type SearchingInnerPanel,
 } from '../../../src/content/phone/panels';
 import { startGuard } from '../../../src/content/shared/flash-guard';
 import { intersects, type Box } from '../../../src/content/shared/layout';
@@ -80,10 +84,16 @@ describe('panel layout', () => {
       const layout = panelLayout(kind);
       const text = textBitmap(panelMessage(kind));
       const { bitmap } = layout;
+      const gapRows = panelRowGap(kind);
+      expect(gapRows).toBe(kind === 'searching' ? 3 : PANEL_ROW_GAP);
       expect(bitmap.width).toBe(Math.max(SIGNAL_GLYPH_WIDTH, text.width));
-      expect(bitmap.height).toBe(SIGNAL_GLYPH_HEIGHT + PANEL_ROW_GAP + GLYPH_HEIGHT);
+      expect(bitmap.height).toBe(SIGNAL_GLYPH_HEIGHT + gapRows + GLYPH_HEIGHT);
       expect(layout.glyphY).toBe(0);
-      expect(layout.textY).toBe(SIGNAL_GLYPH_HEIGHT + PANEL_ROW_GAP);
+      expect(layout.textY).toBe(SIGNAL_GLYPH_HEIGHT + gapRows);
+      expect(layout.textWidth).toBe(text.width);
+      expect(layout.textHeight).toBe(GLYPH_HEIGHT);
+      expect(layout.glyphWidth).toBe(SIGNAL_GLYPH_WIDTH);
+      expect(layout.glyphHeight).toBe(SIGNAL_GLYPH_HEIGHT);
       expect(layout.textX).toBe(Math.floor((bitmap.width - text.width) / 2));
       expect(layout.glyphX).toBe(Math.floor((bitmap.width - SIGNAL_GLYPH_WIDTH) / 2));
       const textBits = crop(bitmap, layout.textX, layout.textY, text.width, text.height);
@@ -92,7 +102,7 @@ describe('panel layout', () => {
       const glyphBits = crop(bitmap, layout.glyphX, 0, glyph.width, glyph.height);
       expect(glyphBits).toEqual([...glyph.bits]);
       // Nothing is drawn in the gap rows.
-      const gap = crop(bitmap, 0, SIGNAL_GLYPH_HEIGHT, bitmap.width, PANEL_ROW_GAP);
+      const gap = crop(bitmap, 0, SIGNAL_GLYPH_HEIGHT, bitmap.width, gapRows);
       expect(gap.every((b) => b === 0)).toBe(true);
     }
   });
@@ -148,6 +158,124 @@ describe('panelTextBox', () => {
     const box = panelTextBox(301, 101, 10, 10, 2, Number.NaN);
     expect(Number.isInteger(box.left)).toBe(true);
     expect(Number.isInteger(box.top)).toBe(true);
+  });
+});
+
+describe('searchingPanelLayout', () => {
+  const stack = panelLayout('searching');
+  const { bitmap } = stack;
+  const area = (width: number, height: number): Box => ({ left: 40, top: 96, width, height });
+
+  /** Asserts the content lies inside the inner panel with border + padding on every side. */
+  function expectContained(inner: SearchingInnerPanel, areaBox: Box): void {
+    const { box, content, glyph, text, border, padding } = inner;
+    // Float tolerance for ratios such as 1.5, whose device pixels are not exact in binary.
+    const clear = border + padding - 1e-9;
+    expect(content.left - box.left).toBeGreaterThanOrEqual(clear);
+    expect(content.top - box.top).toBeGreaterThanOrEqual(clear);
+    expect(box.left + box.width - (content.left + content.width)).toBeGreaterThanOrEqual(clear);
+    expect(box.top + box.height - (content.top + content.height)).toBeGreaterThanOrEqual(clear);
+    for (const part of [glyph, text]) {
+      expect(part.left).toBeGreaterThanOrEqual(content.left);
+      expect(part.top).toBeGreaterThanOrEqual(content.top);
+      expect(part.left + part.width).toBeLessThanOrEqual(content.left + content.width);
+      expect(part.top + part.height).toBeLessThanOrEqual(content.top + content.height);
+    }
+    // The inner panel is inside the feed area (feed-area coordinates start at 0, 0).
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.left + box.width).toBeLessThanOrEqual(areaBox.width);
+    expect(box.top + box.height).toBeLessThanOrEqual(areaBox.height);
+  }
+
+  it('centres a 3× bordered inner panel with 12 px padding in a 600 px feed area', () => {
+    const feed = area(600, 800);
+    const layout = searchingPanelLayout(feed, 1);
+    expect(layout.fill).toEqual({ left: 0, top: 0, width: 600, height: 800 });
+    const inner = layout.inner;
+    expect(inner).not.toBe(null);
+    if (inner === null) return;
+    expect(inner.scale).toBe(3);
+    expect(inner.border).toBe(2);
+    expect(inner.padding).toBe(3 * SEARCHING_PAD_PER_SCALE);
+    expect(inner.content.width).toBe(bitmap.width * 3);
+    expect(inner.content.height).toBe(bitmap.height * 3);
+    expect(inner.box.width).toBe(bitmap.width * 3 + 2 * (2 + 12));
+    expect(inner.box.height).toBe(bitmap.height * 3 + 2 * (2 + 12));
+    expect(inner.box.left).toBe(Math.round((600 - inner.box.width) / 2));
+    expect(inner.box.top).toBe(Math.round((800 - inner.box.height) / 2));
+    expect(inner.content.left).toBe(inner.box.left + 14);
+    expect(inner.content.top).toBe(inner.box.top + 14);
+    // The glyph row sits above the Message, both from the stacked bitmap.
+    expect(inner.glyph.top).toBe(inner.content.top);
+    expect(inner.glyph.width).toBe(SIGNAL_GLYPH_WIDTH * 3);
+    expect(inner.text.top).toBe(inner.content.top + stack.textY * 3);
+    expect(inner.text.top).toBeGreaterThanOrEqual(inner.glyph.top + inner.glyph.height);
+    expect(inner.text.width).toBe(textBitmap(SEARCHING).width * 3);
+    expectContained(inner, feed);
+  });
+
+  it('uses 2× below 360 px, with whole-device-pixel corners', () => {
+    const feed = area(340, 600);
+    const inner = searchingPanelLayout(feed, 2).inner;
+    expect(inner).not.toBe(null);
+    if (inner === null) return;
+    expect(inner.scale).toBe(2);
+    expect(inner.border).toBe(2);
+    expect(inner.padding).toBe(8);
+    for (const v of [inner.box.left, inner.box.top, inner.content.left, inner.content.top]) {
+      expect(Number.isInteger(v * 2)).toBe(true);
+    }
+    expectContained(inner, feed);
+  });
+
+  it('steps down to 1× with a 1 px border when 2× does not fit, never fractional', () => {
+    // At 2× the inner panel is bitmap.height × 2 + 20 px tall, more than 70 − 16.
+    const feed = area(340, 70);
+    const inner = searchingPanelLayout(feed, 1.5).inner;
+    expect(inner).not.toBe(null);
+    if (inner === null) return;
+    expect(inner.scale).toBe(1);
+    expect(inner.border).toBe(1);
+    expect(inner.padding).toBe(4);
+    expect(inner.content.width).toBe(bitmap.width);
+    expectContained(inner, feed);
+    // A wide but short area steps down from 3× as well.
+    const short = searchingPanelLayout(area(800, bitmap.height * 3 + 2 * 14 + 15), 1).inner;
+    expect(short?.scale).toBe(2);
+  });
+
+  it('shows only the fill when the inner panel does not fit at 1×', () => {
+    const layout = searchingPanelLayout(area(60, 30), 1);
+    expect(layout.inner).toBe(null);
+    expect(layout.fill).toEqual({ left: 0, top: 0, width: 60, height: 30 });
+    // 1× needs the bitmap, 2 × (1 + 4) of border and padding and 2 × 8 of margin.
+    const fitWidth = bitmap.width + 10 + 2 * PANEL_MARGIN_PX;
+    expect(searchingPanelLayout(area(fitWidth - 1, 400), 1).inner).toBe(null);
+    expect(searchingPanelLayout(area(fitWidth, 400), 1).inner?.scale).toBe(1);
+    // A broken area gives an empty fill and no inner panel.
+    const broken = searchingPanelLayout({ left: 0, top: 0, width: NaN, height: -5 }, NaN);
+    expect(broken).toEqual({ fill: { left: 0, top: 0, width: 0, height: 0 }, inner: null });
+  });
+
+  it('never returns −0', () => {
+    const sizes: readonly (readonly [number, number])[] = [
+      [600, 800],
+      [340, 600],
+      [-0, -0],
+      [60, 30],
+    ];
+    for (const [w, h] of sizes) {
+      const layout = searchingPanelLayout({ left: -0, top: -0, width: w, height: h }, 1);
+      const boxes: Box[] = [layout.fill];
+      if (layout.inner !== null) {
+        const { box, content, glyph, text } = layout.inner;
+        boxes.push(box, content, glyph, text);
+      }
+      for (const b of boxes) {
+        for (const v of [b.left, b.top, b.width, b.height]) expect(Object.is(v, -0)).toBe(false);
+      }
+    }
   });
 });
 
