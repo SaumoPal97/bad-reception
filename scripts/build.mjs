@@ -1,20 +1,24 @@
 // Build: writes the loadable extension into dist/ with Vite's JavaScript API
-// (Requirements 17.1-17.4, 17.6). Three passes share one output folder:
+// (Requirements 17.1-17.4, 17.6, and popup Requirement 21). Four passes share one
+// output folder:
 //   1. the service worker as one ES module file, dist/service-worker.js, plus a copy
 //      of public/ (manifest and icons);
 //   2. content/tv.js and 3. content/phone.js, each one self-contained classic script
-//      (IIFE) with every import inlined, so Chrome can inject it without modules.
+//      (IIFE) with every import inlined, so Chrome can inject it without modules;
+//   4. popup.js, the popup as one self-contained classic script (IIFE), plus popup.html
+//      and popup.css copied from src/popup/ by a small inline plugin. This pass neither
+//      empties dist/ nor copies public/.
 // Every pass sets `configFile: false`, so no vite.config is read and Vitest's own
 // config is untouched (Requirement 17.7).
 //
 // `node scripts/build.mjs` runs the passes in order (the first empties dist/), then runs
 // the Dist_Check and sets a non-zero exit code on any build error or problem.
-// `node scripts/build.mjs --watch` deletes dist/ once, then starts all three passes in
+// `node scripts/build.mjs --watch` deletes dist/ once, then starts all four passes in
 // Vite watch mode with `emptyOutDir: false`. Emptying is turned off in watch mode
 // because each pass rebuilds on its own: a pass that emptied dist/ on rebuild would
 // delete the other passes' bundles. The Dist_Check is not run in watch mode.
 
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
@@ -35,13 +39,24 @@ const publicDir = path.join(rootDir, 'public');
  * @param {boolean} options.copyPublic Whether this pass copies public/ into dist/.
  * @param {boolean} options.emptyOutDir Whether this pass empties dist/ first.
  * @param {boolean} options.watch Whether to rebuild on source changes.
+ * @param {import('vite').Plugin[]} [options.plugins] Extra plugins for this pass only.
  */
-function passConfig({ entry, format, fileName, name, copyPublic, emptyOutDir, watch }) {
+function passConfig({
+  entry,
+  format,
+  fileName,
+  name,
+  copyPublic,
+  emptyOutDir,
+  watch,
+  plugins = [],
+}) {
   return {
     configFile: false,
     root: rootDir,
     mode: 'production',
     logLevel: 'info',
+    plugins,
     publicDir: copyPublic ? publicDir : false,
     // Library mode leaves `process.env.NODE_ENV` in place; a browser has no `process`.
     define: { 'process.env.NODE_ENV': '"production"' },
@@ -73,7 +88,35 @@ function passConfig({ entry, format, fileName, name, copyPublic, emptyOutDir, wa
   };
 }
 
-/** The three passes, in the order a one-off build runs them. */
+/**
+ * Copies the popup page and stylesheet into dist/ as `popup.html` and `popup.css`
+ * (popup Requirement 21.1). Both are plain files: popup.html already links `popup.css`
+ * and loads `popup.js`, and main.ts imports no CSS, so Vite has nothing to rewrite or
+ * bundle. Each file is registered as a watch file at the start of every build and read
+ * when the bundle is written, so watch mode re-emits the current text after any change
+ * to either file (Requirement 21.4).
+ */
+function popupStaticFiles() {
+  const files = [
+    { source: path.join(rootDir, 'src/popup/popup.html'), fileName: 'popup.html' },
+    { source: path.join(rootDir, 'src/popup/popup.css'), fileName: 'popup.css' },
+  ];
+  return {
+    name: 'bad-reception-popup-static-files',
+    buildStart() {
+      for (const { source } of files) {
+        this.addWatchFile(source);
+      }
+    },
+    generateBundle() {
+      for (const { source, fileName } of files) {
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(source, 'utf8') });
+      }
+    },
+  };
+}
+
+/** The four passes, in the order a one-off build runs them. */
 function passes(watch) {
   return [
     passConfig({
@@ -101,6 +144,16 @@ function passes(watch) {
       copyPublic: false,
       emptyOutDir: false,
       watch,
+    }),
+    passConfig({
+      entry: 'src/popup/main.ts',
+      format: 'iife',
+      fileName: 'popup.js',
+      name: 'BadReceptionPopup',
+      copyPublic: false,
+      emptyOutDir: false,
+      watch,
+      plugins: [popupStaticFiles()],
     }),
   ];
 }

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkDist } from '../../scripts/dist-check.mjs';
+import { FORBIDDEN_CODE, checkDist } from '../../scripts/dist-check.mjs';
 
 const ICONS = {
   '16': 'icons/icon-16.png',
@@ -23,7 +23,7 @@ function cleanManifest(): Record<string, unknown> {
       { matches: ['*://x.com/*'], js: ['content/phone.js'] },
     ],
     icons: ICONS,
-    action: { default_icon: ICONS, default_title: 'Bad Reception' },
+    action: { default_icon: ICONS, default_title: 'Bad Reception', default_popup: 'popup.html' },
   };
 }
 
@@ -33,6 +33,13 @@ const CLEAN_WORKER = 'const s={get:()=>1};function prefetch(){return s}export{pr
 const CLEAN_CONTENT =
   '(function(){"use strict";const e={import:1,export:2};var t=e.import;' +
   'var exports=t;function retrieval(){return exports}retrieval();})();\n';
+// The popup page as the Build writes it, plus near misses: a commented-out inline
+// script and attributes that contain "on" without starting with it.
+const CLEAN_POPUP_HTML =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8" />' +
+  '<title>Bad Reception</title><link rel="stylesheet" href="popup.css" />' +
+  '<script src="popup.js" defer></script><!-- <script>old()</script> --></head>' +
+  '<body><main data-tone="on" aria-label="Signal on"></main></body></html>\n';
 
 const folders: string[] = [];
 
@@ -55,6 +62,9 @@ function makeDist({ manifest = cleanManifest(), files = {}, omit = [] }: Fixture
     'service-worker.js': CLEAN_WORKER,
     'content/tv.js': CLEAN_CONTENT,
     'content/phone.js': CLEAN_CONTENT,
+    'popup.html': CLEAN_POPUP_HTML,
+    'popup.js': CLEAN_CONTENT,
+    'popup.css': 'main{color:var(--text)}\n',
     ...Object.fromEntries(Object.values(ICONS).map((icon): [string, string] => [icon, 'png'])),
     ...files,
   };
@@ -70,6 +80,23 @@ function makeDist({ manifest = cleanManifest(), files = {}, omit = [] }: Fixture
   }
   return dir;
 }
+
+describe('FORBIDDEN_CODE', () => {
+  it('holds the labels for dynamic code and every network API', () => {
+    const labels = FORBIDDEN_CODE.map(({ label }) => label);
+    for (const label of [
+      'eval(',
+      'new Function',
+      'fetch(',
+      'XMLHttpRequest',
+      'WebSocket',
+      'EventSource',
+      'sendBeacon',
+    ]) {
+      expect(labels).toContain(label);
+    }
+  });
+});
 
 describe('checkDist', () => {
   it('passes a clean folder', () => {
@@ -151,5 +178,57 @@ describe('checkDist', () => {
     expect(missing[0]).toMatch(/^manifest\.json is missing/);
     expect(broken).toHaveLength(1);
     expect(broken[0]).toMatch(/^manifest\.json cannot be parsed/);
+  });
+
+  describe('popup', () => {
+    const page = (head: string, body = '<main></main>'): string =>
+      `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+
+    it('skips the popup checks when the manifest declares no popup', () => {
+      const manifest = {
+        ...cleanManifest(),
+        action: { default_icon: ICONS, default_title: 'Bad Reception' },
+      };
+      const dir = makeDist({ manifest, omit: ['popup.html', 'popup.js', 'popup.css'] });
+      expect(checkDist(dir)).toEqual([]);
+    });
+
+    it('reports a missing popup.html', () => {
+      const dir = makeDist({ omit: ['popup.html'] });
+      expect(checkDist(dir)).toEqual(['manifest names a missing file: popup.html']);
+    });
+
+    it('reports an inline script', () => {
+      const html = page('<script src="popup.js"></script><script>start()</script>');
+      const dir = makeDist({ files: { 'popup.html': html } });
+      expect(checkDist(dir)).toEqual(['popup.html contains a script element without a src']);
+    });
+
+    it('reports an onclick attribute', () => {
+      const html = page('<script src="popup.js"></script>', '<main onclick="go()"></main>');
+      const dir = makeDist({ files: { 'popup.html': html } });
+      expect(checkDist(dir)).toEqual(['popup.html has an inline handler attribute: onclick']);
+    });
+
+    it('reports a missing popup.js', () => {
+      const dir = makeDist({ omit: ['popup.js'] });
+      expect(checkDist(dir)).toEqual(['popup.html loads a missing script: popup.js']);
+    });
+
+    it('reports fetch( and eval( in popup.js', () => {
+      const dir = makeDist({ files: { 'popup.js': '(function(){eval("1");fetch("/x")})();' } });
+      expect(checkDist(dir)).toEqual([
+        'bundle popup.js contains eval(',
+        'bundle popup.js contains fetch(',
+      ]);
+    });
+
+    it.each([
+      ['import{a}from"./a.js";a();', 'an import or export statement'],
+      ['(function(){import("./late.js")})();', 'import('],
+    ])('reports a module construct in popup.js: %s', (code, finding) => {
+      const dir = makeDist({ files: { 'popup.js': code } });
+      expect(checkDist(dir)).toEqual([`popup script popup.js contains ${finding}`]);
+    });
   });
 });

@@ -73,12 +73,12 @@ describe('public/manifest.json', () => {
     expect(Object.hasOwn(manifest, key)).toBe(false);
   });
 
-  it('declares the service worker as an ES module and no popup', () => {
+  it('declares the service worker as an ES module and the popup page', () => {
     const background = asObject(manifest['background'], 'background');
     expect(background['service_worker']).toBe('service-worker.js');
     expect(background['type']).toBe('module');
     const action = asObject(manifest['action'], 'action');
-    expect(Object.hasOwn(action, 'default_popup')).toBe(false);
+    expect(action['default_popup']).toBe('popup.html');
     expect(action['default_title']).toBe('Bad Reception');
   });
 

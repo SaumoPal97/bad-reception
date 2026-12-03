@@ -1,5 +1,6 @@
 // Dist_Check: inspects the built extension in dist/ and reports anything that would
-// break in Chrome or break the product's rules (Requirements 16.2, 16.7, 17.3, 17.6).
+// break in Chrome or break the product's rules (Requirements 16.2, 16.7, 17.3, 17.6,
+// and popup Requirements 1.1, 21.2, 21.3 when the manifest declares action.default_popup).
 // Uses only Node built-ins. Run as a script it checks dist/ at the repo root, prints
 // each problem and sets a non-zero exit code; imported, `checkDist(dir)` returns the
 // problems as strings so tests can run it against fixture folders.
@@ -23,7 +24,7 @@ const FORBIDDEN_PERMISSION_KEYS = [
  * such as `prefetch(` or `medieval(` from matching; anything that does match fails
  * the build, so the patterns err on the side of reporting.
  */
-const FORBIDDEN_CODE = [
+export const FORBIDDEN_CODE = [
   { label: 'eval(', pattern: /\beval\s*\(/ },
   { label: 'new Function', pattern: /\bnew\s+Function\b/ },
   { label: 'fetch(', pattern: /\bfetch\s*\(/ },
@@ -83,11 +84,13 @@ export function checkDist(dir) {
 
   const workerFile = workerFileOf(manifest, problems);
   const contentFiles = contentFilesOf(manifest, problems);
+  const popupFile = popupFileOf(manifest, problems);
   const named = [
     ...(workerFile === undefined ? [] : [workerFile]),
     ...contentFiles.js,
     ...contentFiles.css,
     ...iconFilesOf(manifest, problems),
+    ...(popupFile === undefined ? [] : [popupFile]),
   ];
 
   for (const file of new Set(named)) {
@@ -110,10 +113,23 @@ export function checkDist(dir) {
     }
   }
 
+  const popupScripts = popupFile === undefined ? [] : checkPopupPage(root, popupFile, problems);
+  for (const file of new Set(popupScripts)) {
+    const source = readBundle(root, file);
+    if (source === undefined) continue;
+    if (MODULE_STATEMENT.test(source)) {
+      problems.push(`popup script ${file} contains an import or export statement`);
+    }
+    if (DYNAMIC_IMPORT.test(source)) {
+      problems.push(`popup script ${file} contains import(`);
+    }
+  }
+
   const manifestBundles =
     workerFile === undefined ? contentFiles.js : [workerFile, ...contentFiles.js];
   const bundles = new Set([
     ...manifestBundles.map((file) => toRelative(root, file)),
+    ...popupScripts,
     ...listScripts(root),
   ]);
   for (const file of bundles) {
@@ -209,6 +225,113 @@ function collectIcons(value, label, into, problems) {
     return;
   }
   into.push(...Object.values(value));
+}
+
+/** The popup page the manifest names, or undefined when it declares none. */
+function popupFileOf(manifest, problems) {
+  const action = manifest.action;
+  if (!isRecord(action) || !('default_popup' in action)) return undefined;
+  const popup = action.default_popup;
+  if (typeof popup !== 'string' || popup.trim() === '') {
+    problems.push('manifest action.default_popup must be a file name');
+    return undefined;
+  }
+  return popup;
+}
+
+/** A URL with a scheme (`https:`, `data:`, `chrome-extension:`) or a protocol-relative one. */
+const NON_FILE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
+
+/**
+ * Checks the popup page (popup Requirement 21.3): no `script` element without a `src`,
+ * no attribute whose name starts with `on`, and every `script src` names a file in the
+ * folder. Returns the root-relative paths of the scripts it loads that exist, so the
+ * caller can scan them. A missing or unreadable page was already reported.
+ */
+function checkPopupPage(root, popupFile, problems) {
+  const html = readBundle(root, popupFile);
+  if (html === undefined) return [];
+  const page = toRelative(root, popupFile);
+  const scripts = [];
+  for (const tag of htmlTags(html)) {
+    for (const attribute of tag.attributes) {
+      if (attribute.name.startsWith('on')) {
+        problems.push(`${page} has an inline handler attribute: ${attribute.name}`);
+      }
+    }
+    if (tag.name !== 'script') continue;
+    const src = tag.attributes.find((attribute) => attribute.name === 'src');
+    if (src === undefined) {
+      problems.push(`${page} contains a script element without a src`);
+      continue;
+    }
+    const script = popupScriptOf(root, popupFile, page, src.value, problems);
+    if (script !== undefined) scripts.push(script);
+  }
+  return scripts;
+}
+
+/** Resolves a popup `script src` to a root-relative file, reporting it if it cannot load. */
+function popupScriptOf(root, popupFile, page, value, problems) {
+  const src = value.trim();
+  if (src === '') {
+    problems.push(`${page} contains a script element with an empty src`);
+    return undefined;
+  }
+  if (NON_FILE_URL.test(src)) {
+    problems.push(`${page} loads a script from outside the extension: ${src}`);
+    return undefined;
+  }
+  const file = src.replace(/[?#].*$/, '');
+  const joined = file.startsWith('/') ? file.slice(1) : path.join(path.dirname(popupFile), file);
+  const resolved = resolveInside(root, joined);
+  if (resolved === undefined) {
+    problems.push(`${page} loads a script outside the folder: ${src}`);
+    return undefined;
+  }
+  if (!isFile(resolved)) {
+    problems.push(`${page} loads a missing script: ${src}`);
+    return undefined;
+  }
+  return toRelative(root, joined);
+}
+
+/**
+ * The start tags of an HTML page, with lower-cased names and attribute names.
+ *
+ * Heuristic, not a full HTML parser: comments are removed first, quoted attribute
+ * values may contain `>`, and the text inside `script` and `style` is skipped so code
+ * is not read as tags. A tag with an unclosed quote is not matched.
+ */
+function htmlTags(html) {
+  const text = html.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+  const lower = text.toLowerCase();
+  const tags = [];
+  const tagPattern = /<([a-zA-Z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/g;
+  let match;
+  while ((match = tagPattern.exec(text)) !== null) {
+    const name = match[1].toLowerCase();
+    tags.push({ name, attributes: htmlAttributes(match[2]) });
+    if (name === 'script' || name === 'style') {
+      const close = lower.indexOf(`</${name}`, tagPattern.lastIndex);
+      tagPattern.lastIndex = close === -1 ? text.length : close;
+    }
+  }
+  return tags;
+}
+
+/** The attributes in the text of a start tag after its name. */
+function htmlAttributes(body) {
+  const attributes = [];
+  const pattern = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  let match;
+  while ((match = pattern.exec(body)) !== null) {
+    attributes.push({
+      name: match[1].toLowerCase(),
+      value: match[2] ?? match[3] ?? match[4] ?? '',
+    });
+  }
+  return attributes;
 }
 
 /** Resolves a manifest path inside root, or undefined if it escapes root. */

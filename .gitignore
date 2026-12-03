@@ -7,3 +7,4 @@ release/
 *.zip
 coverage/
 .fixture/
+dist-demo/
