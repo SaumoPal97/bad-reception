@@ -1055,6 +1055,30 @@ h2 {
   .tv-panel {
     justify-content: space-between;
   }
+
+  .signal-panel {
+    gap: 0.25rem 0.75rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .readout {
+    gap: 0.5rem;
+  }
+
+  .readout-number {
+    display: none;
+  }
+
+  .decay-button {
+    padding-left: 0.9rem;
+    padding-right: 0.9rem;
+  }
+
+  .decay-note {
+    max-width: 9.5rem;
+    font-size: 0.68rem;
+  }
 }
 
 /* ---- Wide layout (720 px and up): side by side, panel in the flow ----------------- */

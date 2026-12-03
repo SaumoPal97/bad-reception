@@ -251,6 +251,7 @@ describe('readRepoUrl', () => {
   it('reads one strict line in single or double quotes', () => {
     expect(readRepoUrl(`/** doc */\nexport const REPO_URL = '${REPO}';\n`)).toEqual(REPO_OK);
     expect(readRepoUrl(`export const REPO_URL = "${REPO}";`)).toEqual(REPO_OK);
+    expect(readRepoUrl(`export const REPO_URL: string = '${REPO}';`)).toEqual(REPO_OK);
     expect(readRepoUrl(" * `export const REPO_URL = '…';` line.\nexport const REPO_URL = '';")).toEqual(
       { ok: true, value: '' },
     );
@@ -264,6 +265,7 @@ describe('readRepoUrl', () => {
     expect(readRepoUrl("export const REPO_URL = 'a\\'b';")).toEqual({ ok: false });
     expect(readRepoUrl('export const REPO_URL = `x`;')).toEqual({ ok: false });
     expect(readRepoUrl("export let REPO_URL = '';")).toEqual({ ok: false });
+    expect(readRepoUrl("export const REPO_URL: number = '';")).toEqual({ ok: false });
   });
 });
 

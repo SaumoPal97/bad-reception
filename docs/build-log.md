@@ -2437,3 +2437,14 @@
 - Still for the operator: turn on GitHub Pages with the source "GitHub Actions" in the repository settings.
 - Counterexamples and bugs: None found by reading. Not run (file tools only).
 - Kiro features used: specs, steering files, hooks.
+
+- Follow-up to task 13.2, after re-reading the narrow layout: at 360 px the fixed Signal_Panel's top row (bars, number, Stage_Name, Decay_Button with its note) was about 30 px wider than the column. Below 720 px the number is now hidden (the slider's `aria-valuetext` and the Stage_Name still carry the value), the panel's side padding and the button's padding shrink, and the decay note wraps at 9.5 rem. This edit to `src/demo/styles.css` came after the last tick, so the commit hook has not committed it.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 26.1 (Keep REPO_URL typed as `string`).
+- Operator finding: "`npm run lint` fails in tsc with two errors of the same kind: src/demo/page.ts(258,7): TS2367 This comparison appears to be unintentional because the types '"https://github.com/SaumoPal97/bad-reception"' and '""' have no overlap. tests/demo/links.test.ts(8,12): the same error."
+- Built: `REPO_URL` in `src/demo/links.ts` is now declared `export const REPO_URL: string = '…';`, the same way `TRY_IT_URL` already was, so `REPO_URL !== ''` in `buildPage` and `REPO_URL === ''` in the links test compare two `string` values again. The strict line that `readRepoUrl` in `scripts/demo-check.mjs` reads now allows that one optional `: string` annotation, so the Demo_Build still finds the address; any other annotation is still rejected. `tests/scripts/demo-check.test.ts` gains both cases. The real-file test there still reads the new line.
+- This commit also carries the narrow Signal_Panel fix in `src/demo/styles.css` described just above.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
+- Kiro features used: specs, steering files, hooks.

@@ -65,8 +65,12 @@ const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi;
 /** A URL with a scheme or a protocol-relative or root-relative one. */
 const ABSOLUTE_URL = /^(?:[a-z][a-z0-9+.-]*:|\/)/i;
 
-/** The REPO_URL declaration line in src/demo/links.ts, written strictly. */
-const REPO_LINE = /^export const REPO_URL = (?:'([^'\\\r\n]*)'|"([^"\\\r\n]*)");[ \t]*$/;
+/**
+ * The REPO_URL declaration line in src/demo/links.ts, written strictly. The optional
+ * `: string` annotation keeps the constant's type wide in TypeScript.
+ */
+const REPO_LINE =
+  /^export const REPO_URL(?:: string)? = (?:'([^'\\\r\n]*)'|"([^"\\\r\n]*)");[ \t]*$/;
 
 /** Any line that starts declaring an exported REPO_URL, strict or not. */
 const REPO_DECLARATION = /^\s*export\s+(?:const|let|var)\s+REPO_URL\b/;
@@ -82,7 +86,8 @@ const FONT_FILE = /\.(?:woff2?|ttf|otf)$/i;
  *
  * Invariants: pure and never throws. Returns `{ ok: true, value }` exactly when the
  * source holds one line declaring an exported REPO_URL and that line is
- * `export const REPO_URL = '<value>';` (single or double quotes, no escapes, nothing
+ * `export const REPO_URL = '<value>';` or `export const REPO_URL: string = '<value>';`
+ * (single or double quotes, no escapes, nothing
  * else on the line but trailing spaces); otherwise `{ ok: false }`. Lines inside doc
  * comments start with `*` and never count. The value is not validated here.
  *

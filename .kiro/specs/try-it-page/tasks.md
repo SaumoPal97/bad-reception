@@ -346,6 +346,19 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Also report: each stage is clearly worse than the one before and stage 0 (Clear, signal 90) draws nothing over the Broadcast or feed; nothing flashes; no sound plays until the Sound_Switch is turned on, then a faint hiss follows the picture; the antenna and raise-phone bursts get shorter on each use; with a screen reader the TV is "Television showing a late-night broadcast" and stage changes are announced as "Stage: <name>"; the page works at 200% zoom; the noscript view (JavaScript disabled) shows the headline, sentence, How_It_Works and Install_Steps; and a 10 s performance trace at `?signal=10` in both mode on a 1280 × 800 window averages at least 55 fps.
   - _Requirements: 2.1, 3.1, 3.4, 3.7, 6.11, 6.12, 8.10, 8.11, 8.12, 9.1, 9.2, 9.3, 9.4, 10.11, 11.5, 12.8, 13.4, 14.4, 14.6, 15.1, 15.3, 16.1, 16.2, 16.3, 16.4, 16.8, 16.9, 17.1, 17.2, 17.3, 17.4, 17.5, 17.7, 18.2, 18.6, 19.4_
 
+- [ ] 26. Follow-up fixes from the operator's runs after task 19
+
+- [x] 26.1 Keep REPO_URL typed as `string`
+  - Operator finding: `npm run lint` fails in tsc with TS2367 at `src/demo/page.ts(258,7)` and `tests/demo/links.test.ts(8,12)`, because `REPO_URL` now has the literal type of its address, so comparing it with `''` has no overlap.
+  - Declare `export const REPO_URL: string = '…';` in `src/demo/links.ts`, so both comparisons stay meaningful. Let `readRepoUrl` in `scripts/demo-check.mjs` accept the optional `: string` annotation on the strict line (any other annotation is still rejected), and add both cases to `tests/scripts/demo-check.test.ts`.
+  - This commit also carries the narrow Signal_Panel fix in `src/demo/styles.css` recorded after task 19.
+  - _Requirements: 5.1, 5.3, 5.5_
+
+- [ ] 26.2 Keep the phone layers inside the Phone_Screen when it is scrolled out of view
+  - Operator finding: at 360 × 740, with the handset below the fold, the reception-bars indicator is drawn at the top right of the viewport over the page title; with `?mode=phone` it sits inside the handset's screen.
+  - Every phone layer, the indicator included, stays inside the mount's own screen box: clipped to it when the box is partly outside the viewport and hidden when it is wholly outside. Add a test.
+  - _Requirements: 12.1, 13.5, 18.6_
+
 ## Notes
 
 - Property tests use fast-check with `numRuns: 200` (`PROPERTY_RUNS`) and are titled with the tag **Feature: try-it-page, Property {number}: {property_text}**. They live in `tests/demo/` and end in `.property.test.ts`.

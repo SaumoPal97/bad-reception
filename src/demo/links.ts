@@ -6,9 +6,10 @@
  * `https://github.com/<owner>/<repo>` with no trailing slash, query or fragment
  * (Requirement 5.1). `TRY_IT_URL` in `src/popup/try-it.ts` equals `pagesUrlFor(REPO_URL)`
  * (Requirement 5.2). The Demo_Build reads this line as text, so it stays a single
- * `export const REPO_URL = '…';` line.
+ * `export const REPO_URL: string = '…';` line. The `string` annotation keeps the type
+ * wide, so checks such as `REPO_URL !== ''` stay meaningful once the address is set.
  */
-export const REPO_URL = 'https://github.com/SaumoPal97/bad-reception';
+export const REPO_URL: string = 'https://github.com/SaumoPal97/bad-reception';
 
 /** The fixed start of every non-empty REPO_URL. */
 const REPO_PREFIX = 'https://github.com/';
