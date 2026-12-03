@@ -2193,3 +2193,126 @@
 - Real logged-in instagram.com, read with DevTools: the left navigation rail is a plain `div` (72 px wide, no role, outside `main`), so `findNavigation` never matched it and the phone layers covered it. x.com matched as designed.
 - Change of direction from the owner after trying the extension on real YouTube and Instagram: a device frame around the whole window, effects over the whole screen, and a block at signal 0. Steering updated; the `device-frame` spec follows.
 - `try-it-page` is paused after its pure modules (tasks 1 to 11 and 13.1) so the device frame can go first.
+
+## 2026-12-04
+
+- Spec and tasks: `device-frame`, spec written (requirements, design with five correctness properties, tasks, `.config.kiro`). 10 requirements, 5 properties, 27 tasks (6 for the operator).
+- Decisions: the Device lives in the hook layer, so the renderers and the try-it page are unchanged; the Device draws its own antenna and raise-phone controls and the hook passes `showControl: false` to the renderers; uses at stage 0 are ignored (`aria-disabled`); three fixed hosts stacked frame 2147483647 > treatment 2147483646 > cover 2147483645; the off-air line is drawn by the Device, not by the test card or panel code; fail open on any error; strip sizes TV 16/16/56/16, handset 28/10/56/10; keys are stopped while blocked but Tab, Escape, F-keys and any Ctrl/Alt/Meta combination keep their defaults.
+- Kiro features used: specs, steering files.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 1 (Implement the Frame_Layout).
+- Built: `src/content/shared/frame-layout.ts` (`frameLayout`, `bareLayout`, `FRAME_STRIPS`, the share constants) and `tests/content/shared/frame-layout.test.ts`. Strips shrink by `scale = min(1, 0.5 W/(l+r), 0.5 H/(t+b))` and are floored to whole pixels.
+- Counterexamples and bugs: None. Not run (file tools only).
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 2 (Property 1).
+- Built: `tests/content/shared/frame-layout.property.test.ts`: Screen inside the viewport with positive area, strips clear of the Screen and of each other, exact tiling (1e-6), no −0, 0.5 of each side always, full strips and 0.7 of the area from 480 × 360.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 3 (Implement the off-air logic).
+- Built: `src/content/shared/off-air.ts` (`lampLevel`, `isBlocked`, `deviceView`, `FILTERED_EVENTS`, `swallowsEvent`, `preventsEvent`, `preventsKey`, `isPlaying`, `planPause`, `planResume`) and `tests/content/shared/off-air.test.ts`.
+- Decision: `lampLevel` is capped at 1 with `Math.min`, because 0.15 + 0.85 may round above 1.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 4 (Property 2), in `tests/content/shared/off-air.property.test.ts`. Signals include 0, −0, `Number.MIN_VALUE`, NaN and infinities; calm is checked to make no difference.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 5 (Property 3): cover opacity 1 and swallowing exactly while blocked, defaults never prevented for modifier shortcuts, Tab, Escape or F-keys, and only filtered event types ever prevented.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 6 (Property 4): a simulated page plays, pauses, ends and removes elements while blocked, with `planPause` after each step; checks that only playing elements are paused, the ledger has no duplicates, and resumed elements were paused by us, are connected and paused, each once.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 7 (Property 5): the frame is present at every signal, bars are `5 − stage`, the lamp is in [0.15, 1] and never brighter at a lower signal.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 8 (Add the off-air Messages).
+- Built: `MAKER_BADGE`, `OFF_AIR_TV_LINE`, `OFF_AIR_PHONE_LINE` and `OFF_AIR_ANNOUNCEMENT` in `src/content/shared/messages.ts`, all listed in `MESSAGES`, so the Bitmap_Font property covers them. `MAKER_BADGE` was added beyond the task text, so every word the Device draws lives in the Messages.
+- Counterexamples and bugs: None. Risk: a test that pins the exact length of `MESSAGES` would need updating; none was found by reading.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 9 (Device frame host with the TV_Cabinet and the Handset).
+- Built: `src/content/shared/device.ts` with `mountDevice`. TV: walnut bezel with highlight and rim, a wood-grain control strip with four slotted screws, the Bitmap_Font badge on a brass-edged plate, a slotted speaker grille, two brass knobs, an amber lamp whose opacity is the Lamp_Level, and a 44 × 40 "Adjust antenna" button with a rabbit-ears SVG. Handset: slate body with side seams, an earpiece slot and an LCD window with five crisp bars in the top strip, two soft keys, the badge and a "Raise phone" button in the bottom strip. Rounded inner screen corners are radial-gradient pieces (14 px TV, 6 px handset).
+- Decision: the antenna stands on the cabinet's control strip at the right end, because the 16 px top bezel has no room for it.
+- Counterexamples and bugs: None. Not run; the look needs the operator's screenshots (task 26).
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 10 (Off_Air_Cover, off-air line, announcement), in `device.ts`. The cover is a separate host under the treatment; the line plate is centred near the bottom of the Screen at 2× (3× from 720 px); the live region is emptied with `replaceChildren()` so no text write is needed outside `dom.ts`.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 11 (Input_Filter, media, fullscreen), in `device.ts`. Capture listeners on the window per `FILTERED_EVENTS` (non-passive) while blocked; a capture `play` listener on the document and a 250 ms sweep keep media paused; `exitFullscreen` on entry and on `fullscreenchange`; teardown lifts the block first.
+- Limits: a site listener registered on `window` in the capture phase before ours still sees the event, and media inside a page's own shadow roots is not found by `querySelectorAll`.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 12 (`screen` option on the Phone_Renderer). `PhoneRendererOptions.screen` in `renderer-types.ts`; the read phase of `phone/renderer.ts` uses its box instead of the Feed_Region's when given. Without it behaviour is unchanged, so the try-it page is unaffected.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 13 (Wire the Device into the Effects_Hook).
+- Built: `createEffectsHook({ windowFrame, offAirBlock })` in `src/content/shared/mount.ts`, with `mountEffects = createEffectsHook()`. One Device per tracked page; the Whole_Screen_Treatment on every YouTube page, plus the player renderer on watch and Shorts; the phone renderer over the Screen with no avoid boxes. The masthead, guide and navigation are no longer looked up. Notifications update the Device from a `modelFrame` view without keeping its model, so only renderer frames advance the Displayed_Reading.
+- Counterexamples and bugs: by reading, keeping the notification's model would have let interleaved rAF and `performance.now()` times count some elapsed time twice; avoided as above. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 14 (scans and lint lists). `tests/content/effects-scan.test.ts` lists `shared/device.ts`, `shared/frame-layout.ts` and `shared/off-air.ts`; `device.ts` may use `.pause(`, `.play(` and event cancelling and is held to the renderer import rules. `frame-layout.ts` and `off-air.ts` joined the pure-module ESLint block and `tests/content/purity.test.ts`; `device` joined the pure block's forbidden DOM modules.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 15 (`view=window` on the fixture). `params.ts` keeps `window` in phone mode and writes it back; `fixture.ts` gains `mountWindow` (Device with frame and block on, treatment fitted to the Screen), two menu entries, Device updates from `frame`, and a wake on Device uses. Example tests in `tests/browser/params.test.ts`.
+- Note: while Blocked the fixture's own controls take no input either; change the signal through the URL.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 16 (Amend the reception-effects spec). A sub-agent amended `reception-effects/requirements.md` (decisions on antenna visibility, YouTube screen and navigation; glossary; 10.5, 10.6, 10.8, 12.1, 12.5, 12.6, 13 and 13.1 to 13.4, 15.2, 16.1, 16.3, 17.2, 17.6, 19.1, 19.2, 22.4, 24.1, 26.1, 26.2) and `design.md` (overview, layout, rendering rules, Viewport_Screen, Test_Card, phone placement, hook, scans, browser check), each pointing to device-frame. No test needed changing: the renderer-level rules still hold, and `start.test.ts` matches the new hook in Node. Ticked task texts in `reception-effects/tasks.md` were left as history.
+- Counterexamples and bugs: None. Kiro features used: sub-agents.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 17 (popup and try-it wording). The popup's zero-signal Activity_Text is now "No signal left: the site is off the air and blocked until signal returns. It refills while you are away from tracked sites." (`src/popup/text.ts`, popup Requirement 7.3, `tests/popup/text.test.ts`, `view-model.test.ts`, `view-model.property.test.ts`). Try-it spec: "judge" became "visitor"; the explanation sentence, 4.5 and the second How_It_Works sentence (also in `src/demo/rules.ts` and `tests/demo/rules.test.ts`) say the site is off the air and blocked at zero and that the page itself blocks nothing; the hook note was added to design and task 13.6. The sub-agent also updated `.kiro/agents/reviewer.md` and `effects-artist.md`, which told the agents to treat any block as a violation.
+- Counterexamples and bugs: None. Kiro features used: sub-agents.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 18 (remove contest mentions). The footer line in the try-it design and task 13.2 now reads "All artwork on this page is drawn in code." No other mention was found in the files read: every spec except the parts noted below, steering, agents, hooks and their scripts, `package.json`, the manifest, the popup and most of `src/demo/`.
+- Not read in this session: `src/engine/`, `src/intent/`, `src/background/`, `scripts/dist-check.mjs`, `icons.mjs`, `zip.mjs`, most of `tests/demo/`, and the second half of `extension-shell/design.md`. A text search over the repository is still needed to be sure. This log keeps its history unchanged.
+- Kiro features used: sub-agents.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 19 (Property 14 cost). Frames in `tests/content/shared/effects-model.property.test.ts` now step 100 ms through the clear plateau and the settled tail, where every assertion has a fixed answer, and four coin tosses put a frame exactly on the Burst start, the 250 ms onset, the Burst end and the end of the ease. Every assertion, the 200 runs and the generated gaps elsewhere are unchanged. Worst-case frames per run go from about 3,160 to about 690. A 15 s timeout was added as a margin only.
+- Counterexamples and bugs: None. Not run. Kiro features used: sub-agents.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 20 (popup height). Nothing in `src/popup/popup.css` fixed the height; a comment now says so and `tests/popup/popup-css.test.ts` fails on any height, block-size or clipping overflow on `html`, `body` or `:root`.
+- Counterexamples and bugs: None. Not run.
+
+## 2026-12-04
+
+- Spec and task: `device-frame`, task 21 (Checkpoint - static review). Re-read `frame-layout.ts`, `off-air.ts`, `device.ts`, `mount.ts`, the phone renderer change, the fixture and every new test for imports, strict types, the effects scan (no `innerHTML`, no text writes outside `dom.ts`, `setText` only with a Messages constant, no `classList`, `setAttribute`, `.style` or `.remove(` in `mount.ts`) and the lint blocks. Fixed by reading: an `instanceof win.KeyboardEvent` check that would not type-check against `Window`, and assignment-returning arrow functions.
+- Risks left for the operator: no test, lint or build has run; on watch pages two noise layers overlap over the player, which may raise the on-screen noise contrast; the Device's look is unchecked in a browser.
+- Kiro features used: specs, steering, sub-agents. Operator tasks 22 to 27 stay open.
