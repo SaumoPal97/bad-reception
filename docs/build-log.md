@@ -1267,3 +1267,921 @@
 
 - Operator re-check for `reception-effects`: 1102 tests pass in 93 files, lint and build are clean. Re-shot screenshots show the cyan edge line gone, visibly heavier snow at stage 3, and phone mode stepping from sharp (stage 1) through colour blocks (stage 2) to the green-grey LCD (stages 3 and 4) with the pixel filter on by default.
 - Live check in Chromium 159 with the built extension: on a YouTube watch page the overlay mounts inside the player under the controls (ghosting at signal 45, test card at 0), on the home feed the viewport treatment leaves the masthead and guide clear, and on Shorts it mounts inside the Shorts player. Instagram mounted the phone overlay but the page was behind its login wall, and X did not load in the headless browser, so phone mode on the live sites still needs a logged-in check.
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 1 (Add lint rules for the popup modules).
+- Built: two flat-config blocks at the end of `eslint.config.js`. No existing block changed.
+  - The popup block covers `src/popup/**/*.ts`. `no-restricted-globals` forbids `chrome` (kept, because this rule replaces the `src/**` block's rule for these files) and `eval`. `no-restricted-properties` forbids `innerHTML`, `outerHTML` and `insertAdjacentHTML` on any object, and `document.write`. `no-restricted-syntax` forbids assignments to `innerHTML` and `outerHTML` (dotted and string-keyed), `new Function(...)` and `Function(...)`.
+  - The pure block covers `src/popup/view-model.ts`, `text.ts`, `announcer.ts` and `palette.ts`. `@typescript-eslint/no-restricted-imports` forbids `**/platform`, `**/platform/**` and the DOM-using popup modules (`**/popup/controller`, `page`, `meter`, `main`). `no-restricted-globals` forbids `chrome`, `window`, `document`, `requestAnimationFrame`, `setTimeout`, `setInterval`, `performance` and `eval`. `no-restricted-properties` forbids `Date.now`, `performance.now` and `Math.random` and repeats the four HTML members. The pure block does not set `no-restricted-syntax`, so the popup block's syntax rules still apply to the pure files.
+- Decisions beyond the spec:
+  - A regex pattern `^\./(controller|page|meter|main)$` was added to the pure block's import rule. The pure modules live in `src/popup/`, so they would import those modules as `./page` and similar, which the `**/popup/...` globs do not match. The effects pure block uses the same technique.
+  - `Function(...)` called without `new` is also forbidden, since it runs a string as code the same way.
+  - The assignment selectors cover only `innerHTML` and `outerHTML`. `insertAdjacentHTML` and `document.write` are methods, and calling them is already reported by `no-restricted-properties`.
+  - An assignment such as `el.innerHTML = x` is reported twice, once by each rule, because `no-restricted-properties` also reports member access on the left of an assignment. The task asked for both rules; the duplicate report does no harm.
+- Counterexamples and bugs: None. Lint has not been run in this session (file tools only). `src/popup/` has no files yet, so the blocks match nothing until task 3.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 2.1 (Add `focusAbandonedBy` to the Stored_State, its repair and the Settler).
+- Built: the Stored_State gains `focusAbandonedBy` (`cancel`, `tracked-site` or `null`), with `version` still 1. `freshState` sets it to `null`, `repairState` keeps `cancel` or `tracked-site` only beside a repaired abandoned session, and `settle` passes it through unchanged.
+  - `FocusAbandonedBy` is exported from `src/engine/state.ts` and `src/engine/index.ts`.
+  - `storedStateArb` draws the field (any of the three values beside an abandoned session, `null` otherwise), and `junkValueArb` can now replace it with a wrong-typed value.
+  - Existing tests updated: `STATE_KEYS` in `tests/background/events.property.test.ts` and `tests/background/messages.property.test.ts`; the fresh-state and `VALID` expectations in `tests/engine/state.test.ts`; the `StoredState` literals in `tests/engine/settle.test.ts`, `tests/background/worker.test.ts`, `tests/content/shared/reading.test.ts` and `tests/content/shared/reading-source.test.ts`.
+  - New example tests in `tests/engine/state.test.ts` for the repair rule and the structuredClone and JSON round trip.
+- Decisions beyond the spec:
+  - `FocusAbandonedBy` includes `null`, so it is the field's type exactly and matches the design's `outcomeText` parameter.
+  - States that replace `focus` also set `focusAbandonedBy` to `null`, so they stay valid: `runningStateArb` and `signalWithoutSession` in `tests/background/events.property.test.ts`, and `readingAtSignal` in `tests/content/shared/reading.property.test.ts`.
+  - The Settler's two-step check in `tests/engine/settle.property.test.ts` now also compares `focusAbandonedBy` exactly, since its invariant says every field other than the signal is equal.
+  - The reducer is not changed here (task 2.4). Until it is, `start-focus` after a session abandoned with a reason keeps that reason beside the new running session, and repair turns it into `null`. The repair fixed-point and storage-replay checks in `tests/background/events.property.test.ts` (Property 1 and Property 7) are expected to fail on such cases until task 2.4 is done.
+- Counterexamples and bugs: None found. Tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 5.1 (Implement the Announcer).
+- Built: `src/popup/announcer.ts` with `ANNOUNCE_INTERVAL_MS` (5000), `AnnouncerState`, `startAnnouncer()` and `announce(state, want, nowMs)`, which changes the Live_Region exactly when the text differs and at least 5000 ms have passed since the last change. Example tests are in `tests/popup/announcer.test.ts`.
+- Decisions beyond the spec:
+  - `NaN - (-Infinity)` is `NaN`, so the time comparison alone would make a first call at a NaN clock fail. `announce` treats a state whose `changedAtMs` is `-Infinity` as never changed and lets the first non-empty text through at any clock reading, as the task text asks.
+  - A change made at a NaN reading stores `NaN` as `changedAtMs`, as the design's return shape says. No later reading can pass that comparison, so the text stays fixed. This is documented in the doc comment; the platform clock does not give NaN in practice.
+  - The return type is a named `AnnounceResult` interface with the design's fields (`changed`, `state`), so the controller can name it.
+  - Unchanged results return the same `state` object, and the tests check this with `toBe`.
+  - Wanting `""` from the start state is not a change, because the text already equals `""`. The Announce_Text is never empty, so this does not affect Requirement 16.2.
+- Counterexamples and bugs: None. Tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 2.2 (Write property test for the amended state, Property 15).
+- Built: `tests/popup/focus-abandoned-by.property.test.ts` with one property test over three kinds of input to `repairState`: valid states from `storedStateArb`, crafted states with `focus` set to null, running, completed or abandoned and `focusAbandonedBy` missing or set to `cancel`, `tracked-site`, `null`, near misses or `fc.anything()`, and `junkValueArb`. It checks the reason invariant and `version` 1 on every result, the exact expected reason for crafted inputs, and that every result (and every valid input) survives `structuredClone` and a JSON round trip and repairs to an equal new object at a second clock reading.
+- Decisions beyond the spec:
+  - The arbitraries are imported from `tests/engine/arbitraries.ts` directly instead of `tests/popup/arbitraries.ts`, because that file belongs to task 3 and did not exist yet. The import can move once it does.
+  - The "every value against every focus kind" case is built inside the test file (`craftedCaseArb`) rather than added to a shared arbitraries file, so no other task's file was touched.
+- Counterexamples and bugs: None found. Tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 2.4 (Set `focusAbandonedBy` in the Event_Reducer).
+- Built: `reduceEvent` in `src/background/events.ts` now sets `focusAbandonedBy` to `cancel` when `cancel-focus` abandons a running session, to `tracked-site` when a Viewing report abandons one, and to `null` when `start-focus` starts one; every other event keeps the settled value. Five example tests are in a new `reduceEvent focusAbandonedBy` block in `tests/background/events.test.ts`.
+- Decisions beyond the spec:
+  - `abandonIfRunning` takes the reason as a required argument, so neither abandoning path can forget to record it.
+  - `reduceEvent` ends with a small guard that sets the field to `null` when `focus` is not abandoned. A valid input already satisfies the invariant on every path (settling only completes a running session, whose field is already `null`), so the guard only changes the output for an invalid input. It makes Requirement 18.7 hold for every input, not only valid ones.
+  - A `cancel-focus` or `start-focus` that changes no session (none running, or one already running) leaves the field as it was.
+- Counterexamples and bugs: None found in this task. It should fix the failures noted in task 2.1 (the repair fixed-point check and the worker replay tests in `tests/background/events.property.test.ts`), which were caused by `start-focus` keeping the old reason beside a running session. Tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 6.1 (Implement the Popup_Palette).
+- Built: `src/popup/palette.ts` with `POPUP_PALETTE` (glass #0B110D, panel #16201A, green #94F0A2, dimGreen #5FAE6C, amber #F2B54A, focusRing #F2F5DC, focusRingOuter #050806), `POPUP_COLOURS`, `POPUP_TEXT_PAIRS`, `POPUP_FOCUS_PAIRS`, `contrastRatio` and `paletteCssVariables()` (for example `['--br-dim-green', '#5fae6c']`). Example tests are in `tests/popup/palette.test.ts`.
+- Decisions beyond the spec:
+  - `contrastRatio` lives in `palette.ts`, because `colour.ts` has no contrast helper and belongs to another spec. The ratios worked by hand are: green on glass 13.9 and on panel 12.1, dimGreen 7.1 and 6.2, amber 10.4 and 9.1, glass on green 13.9; focusRing on glass 17.2 and on panel 15.0; focusRingOuter on focusRing 18.1, on green 14.6 and on amber 11.0.
+  - The focus ring reuses the TV's phosphor white #F2F5DC, so the popup and the Antenna_Control share the same ring. `focusRingOuter` is a dark halo drawn between the ring and a control filled green or amber, and its focus pairs are checked against those fills.
+  - The glass, panel and greens sit at hues 129° to 144°, and the amber sits at 38°, outside the red hue range.
+  - `POPUP_TEXT_PAIRS` includes glass on green, so the stylesheet may fill a button with green and keep its label legible.
+  - `palette.ts` imports `rgbFromHex`, `relativeLuminance` and `Rgb` from `src/content/shared/colour.ts`. That module is pure, and the pure popup lint block allows the import.
+- Counterexamples and bugs: None. Tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 3 (Implement the text helpers and the popup test arbitraries).
+- Built: `src/popup/text.ts` with `displayedSignal`, `signalText`, `stageName`, `announceText`, `Activity`, `activityText`, `countdownSeconds`, `countdownText`, `sessionLengthText`, `outcomeText`, `focusHint` and `demoLabel`, all pure and total with the exact sentences of Requirements 6 to 10 and 12. `tests/popup/arbitraries.ts` re-exports the engine generators and adds `popupSignalArb`, `runningStateArb`, `announcerSequenceArb` (with an `AnnouncerStep` type) and `configArb`; example tests are in `tests/popup/text.test.ts`.
+- Decisions beyond the spec:
+  - `signalText` and `announceText` pass their number through `displayedSignal`, so N is always an integer 0..100 even if a caller passes a raw signal. This changes nothing for a Displayed_Signal input.
+  - `countdownSeconds` treats a non-finite or non-positive `lengthMs` as 0 and a NaN remaining time as 0. An infinite start or settle time clamps to 0 or the full length. `sessionLengthText` also treats a bad length as 0 ("0-minute").
+  - `focusHint` rounds the demo seconds up itself (idempotent for the whole number the View_Builder passes), so the hint always reads "S seconds" with S a whole number.
+  - `text.ts` writes no stage threshold literal (20, 40, 60, 80). Seconds per minute is computed as `MS_PER_MINUTE / MS_PER_SECOND`, so task 8's literal scan finds no bare `60`. The scan must not count `60_000`.
+  - `configArb` yields `Settings` whose `rateOverrides` hold only `focusSessionMinutes` (0.01..240), `demoMultiplier` (1..10000) and `focusBonus` (0..100). I read "rateOverrides-free" as "no drain or refill overrides", because without overrides those three values could not vary. The default rates keep the config valid, so `activeConfig` uses every drawn value.
+  - `runningStateArb` maps `storedStateArb` instead of filtering it. It keeps the drawn start and length (some sessions are already past their Session_End) or starts a 25-minute session at `settledAtMs`, and sets `focusAbandonedBy` to `null`.
+- Counterexamples and bugs: None. I have not run tests or lint in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 7 (Add the try-it link address).
+- Built: `src/popup/try-it.ts` with `export const TRY_IT_URL: string = ''` and a doc comment saying the try-it-page spec's task 19 sets it to `https://saumopal97.github.io/bad-reception/`, and that it must stay `''` or an absolute `https:` URL. `tests/popup/try-it.test.ts` checks that `TRY_IT_URL` is `''` or parses with `new URL` (no base, so a relative address throws) to protocol `https:`.
+- Decisions beyond the spec:
+  - The constant is annotated `: string`, so TypeScript does not narrow it to the literal type `''`. Without the annotation the controller's emptiness check and the test's `https:` branch would be typed as unreachable. typescript-eslint 8's `recommended` set does not include `no-inferrable-types`, so lint accepts the annotation.
+  - `try-it.ts` was not added to the pure popup ESLint block, because task 1 named only four files there. It imports nothing, so no rule is broken.
+- Counterexamples and bugs: None. I have not run tests or lint in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 2.3 (Write property test for settling, Property 14).
+- Built: Property 14 added to `tests/popup/focus-abandoned-by.property.test.ts`, next to the unchanged Property 15 test. For any valid Stored_State and any clock reading from `clockArb`, `settle(state, nowMs).focusAbandonedBy` is the same as `state.focusAbandonedBy`, and the input state is not mutated (PROPERTY_RUNS runs).
+- Decisions beyond the spec:
+  - The states come from `storedStateArb` mixed one to one with a local `abandonedStateArb`, which forces an abandoned session (reusing the file's `craftFocus`) with each of `cancel`, `tracked-site` and `null`. This makes sure the two non-null reasons are drawn often, not only when `storedStateArb` happens to draw an abandoned session.
+  - The file's imports now come from `tests/popup/arbitraries.ts`, which re-exports `PROPERTY_RUNS`, `clockArb`, `junkValueArb` and `storedStateArb` from the engine arbitraries. This was the follow-up noted in the task 2.2 entry.
+- Counterexamples and bugs: None found. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 6.2 (Write property test for the palette, Property 12).
+- Built: `tests/popup/palette.property.test.ts`. Over `fc.constantFrom(...POPUP_COLOURS)` it checks that `isSaturatedRed` (from `src/content/shared/colour.ts`) is false for every colour. Over `fc.constantFrom(...POPUP_TEXT_PAIRS)` it checks that both names resolve in `POPUP_PALETTE` and that the WCAG 2 contrast ratio is at least 4.5:1. Both run PROPERTY_RUNS times.
+- Decisions beyond the spec:
+  - The test works the contrast ratio out from `relativeLuminance` itself, instead of calling `contrastRatio` from `palette.ts`. A bug in the helper then cannot hide a failing pair. The example tests in `tests/popup/palette.test.ts` still exercise `contrastRatio`.
+  - Both lists are first checked to be non-empty, because `fc.constantFrom` of an empty list throws instead of failing clearly.
+  - Focus pairs (3:1, Requirement 15.4) are left to the example tests from task 6.1, because Property 12 covers only text pairs.
+- Counterexamples and bugs: None expected. The hand-worked ratios in `palette.ts` are all at least 6.2:1 and every hue is outside 330° to 30°. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 5.2 (Write property test for the Announcer, Property 11).
+- Built: `tests/popup/announcer.property.test.ts` with three property tests, each tagged "Feature: popup, Property 11" and run PROPERTY_RUNS times.
+  - One call: for any state (fresh, or any text with a change time of -Infinity, NaN or any `clockArb` reading), any text and a clock that is either any reading or the change time plus an offset near 5000 ms, `announce` changes exactly when the text differs and either the state has never changed or `nowMs - changedAtMs >= 5000`. A change stores `{ text: want, changedAtMs: nowMs }` (NaN included); no change returns the same frozen state object. Two calls give equal results, and `Date.now` and `Math.random` are stubbed to throw during the calls.
+  - First call: from `startAnnouncer`, any non-empty text changes at any clock reading, NaN and both infinities included.
+  - Sequences from `announcerSequenceArb`: the first step changes, the Live_Region (written only when `changed` is true) always equals the state's text, and successive changes are at least 5000 ms apart.
+- Decisions beyond the spec:
+  - The "eventually settles" clause is stated by step index, not by time, because a sequence can hold several readings at the same clock time. For every step i from which every later step wants the same T, with c the time of the last change at a step before i (-Infinity if none), every step j at or after i whose clock is at least max(time of step i, c + 5000) leaves T in the Live_Region. A further check says no change happens after T is in place while T is still wanted.
+  - `performance.now` is not stubbed, to avoid depending on how the spy library handles Node's prototype method. The Date and Math stubs plus determinism cover Requirement 16.6.
+- Counterexamples and bugs: None expected. The tests have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.1 (Implement the View_Builder).
+- Built: `src/popup/view-model.ts` with `FocusAction`, `ViewModel` (the field names of design.md exactly) and `buildView(state, nowMs)`, following the design's nine steps: a not-loaded view for `undefined`; otherwise `settle`, `activeConfig`, `displayedSignal`, `stageForSignal`, Bar_Count `5 − stage`, the texts from `text.ts`, the Activity from `combinedContextAt(projected.tabs, projected.settledAtMs)`, one Focus_Action with its label and hint, the Countdown from the running session's own `startedAtMs` and `lengthMs`, the Outcome_Text from `focusAbandonedBy` and the Active_Config `focusBonus`, the Demo_Label and slider value, and the switch states. Example tests are in `tests/popup/view-model.test.ts`.
+- Decisions beyond the spec:
+  - The not-loaded view sets `stageName`, `announceText`, `activityText` and `focusHint` to `''`, every switch to unchecked, and `focusLabel` to the neutral "Start focus session", because the configured length is not known before the first read.
+  - The start length is `focusSessionMinutes × 60000`, then divided by `demoMultiplier` in demo mode. Multiplying first keeps the default demo length exactly 25 000 ms, so the label reads "25-second". The Event_Reducer divides the minutes first (`(25 / 60) × 60000`); worked by hand, that also rounds to exactly 25 000 for the defaults, but other settings could differ from the label by one floating-point step.
+  - The focus hint is given `startLengthMs / 1000` as the demo seconds; `focusHint` rounds it up.
+  - The result's `settings` is a new three-field object, so the View_Model shares no object with the input and never carries `rateOverrides`.
+  - The Bar_Count uses a `MAX_BARS = 5` constant. The file has no stage threshold literal.
+- Counterexamples and bugs: None. Tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.2 (Write property test for a total, pure, plain View_Builder, Property 1).
+- Built: `tests/popup/view-model.property.test.ts` with one top-level `describe('View_Builder properties')` holding the Property 1 test (tagged "Feature: popup, Property 1", PROPERTY_RUNS runs). For a state that is `undefined`, drawn from `storedStateArb`, or `repairState` of a `junkValueArb` value at any `clockArb` reading, and any `clockArb` clock (NaN and both infinities included), `buildView` returns without throwing, returns a deep-equal View_Model when called again (with a call on other arguments in between, to catch kept state), leaves its input equal to a `structuredClone` taken before, and every field is a string, finite number, boolean, `null` or a plain object (prototype `Object.prototype`) of such values.
+- Decisions beyond the spec:
+  - The shared `validStateArb`, `maybeStateArb` and `firstNonPlainPath` helpers sit at the top of the file so tasks 4.3 to 4.11 can reuse them inside the same `describe`.
+  - Arrays count as not plain, because the View_Model has none and the property lists only plain objects.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 2.5 (Write property test for the reducer, Property 13).
+- Built: Property 13 added to `tests/popup/focus-abandoned-by.property.test.ts`, after the unchanged Properties 15 and 14 (tagged "Feature: popup, Property 13", PROPERTY_RUNS runs). It replays each event sequence through `reduceEvent`, as `tests/background/events.property.test.ts` does. After every step it checks that the returned state's `focusAbandonedBy` is `cancel`, `tracked-site` or `null`, and is `null` unless `focus` is an abandoned session. It also checks the exact reason against `settle(previous, nowMs)`: `cancel` when `cancel-focus` meets a running session, `tracked-site` when a Viewing report does (and the session is then abandoned), `null` when `start-focus` meets no running session (and a session is then running), and the settled value for every other event.
+- Decisions beyond the spec:
+  - The sequences are a one-to-one-to-one mix: `eventSequenceArb` as drawn; the same with the start state forced to a running session and a `null` reason, so the first `cancel-focus` or Viewing report abandons it; and `runningStateArb` with any `clockArb` readings (NaN, infinities, backward jumps), to cover "any clock readings".
+  - The "every other event keeps the settled value" check comes from the `reduceEvent` doc comment written in task 2.4. Property 13 itself states only the invariant and the three set cases, but the stricter check costs nothing and catches a reason being wiped or set by the wrong event.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.3 (Write property test for the not-loaded view, Property 2).
+- Built: Property 2 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Property 1 (tagged "Feature: popup, Property 2", PROPERTY_RUNS runs). For any clock reading, `buildView(undefined, nowMs)` returns `loaded` false, `signalText` "Tuning in…", `controlsDisabled` true, `focusAction` `start`, and `null` for `countdown`, `outcome`, `demoLabel` and `demoSliderValue`.
+- Decisions beyond the spec:
+  - The clock is `clockArb` mixed with explicit NaN, `Infinity` and `-Infinity` constants, so those three readings come up often rather than only when `fc.double()` happens to draw them.
+  - The test checks only the fields Property 2 names. The other not-loaded fields (zero bars, empty texts, unchecked switches) are covered by the example tests from task 4.1.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.4 (Write property test for the bars, Property 3).
+- Built: Property 3 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 and 2 (tagged "Feature: popup, Property 3", PROPERTY_RUNS runs). For any valid state and clock, `barCount` is `5 − stageForSignal(displayedSignal)`. For two signals `a` and `b` from `popupSignalArb`, the Bar_Count is `5 − stageForSignal(a)`, the same for signals in the same stage, never higher for `b` when `a > b`, 5 exactly in stage 0 and 0 exactly at signal 0.
+- Decisions beyond the spec:
+  - Specific signals are exercised through new helpers `stateWithSignal` and `barsFor`: a `storedStateArb` state with the chosen signal, no tabs, no focus session and `focusAbandonedBy` null, viewed at its own `settledAtMs`. Zero time passes and no bonus applies, so the projected signal is exactly the chosen one. The test asserts `repairState` returns each built state unchanged, to prove it is valid.
+  - Both signals share one base state, so any difference in bars comes from the signal alone.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.5 (Write property test for the number shown, Property 4).
+- Built: Property 4 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 to 3 (tagged "Feature: popup, Property 4", PROPERTY_RUNS runs). A new helper `expectShownFrom(view, projected)` checks every clause: the Displayed_Signal is an integer 0..100 and never -0; it is 0 when P is 0, 1 when P is above 0 and below 1, and `Math.floor(P)` otherwise; `stageForSignal(N)` equals `stageForSignal(P)`; the Signal_Text is exactly "Signal N of 100"; the Stage_Name is the name of that stage; and the Bar_Count is `5 − stage`. It runs on any `validStateArb` state at any `clockArb` reading, with P taken from `settle(state, nowMs).signal`, and on a `stateWithSignal` state built at a `popupSignalArb` signal (thresholds and their 1e-9 neighbours), after asserting that state projects to exactly the chosen signal.
+- Decisions beyond the spec:
+  - The expected number and the six Stage_Names are written out in the test (`expectedShown`, `EXPECTED_STAGE_NAMES`) rather than taken from `text.ts`, so a bug in `displayedSignal` or `stageName` cannot hide itself.
+  - The file imported `repairState` and `StoredState` twice from `src/engine/state`, which is a duplicate-binding error. The duplicate line was removed while adding the `settle` and `ViewModel` imports.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.6 (Write property test for the activity sentence, Property 5).
+- Built: Property 5 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 to 4 (tagged "Feature: popup, Property 5", PROPERTY_RUNS runs). For any `validStateArb` state at any `clockArb` reading, the Activity_Text equals the expected sentence for `combinedContextAt(projected.tabs, projected.settledAtMs)` and the projected signal. A crafted case then builds a valid state with a chosen Activity, tabs and signal, asserts that `repairState` leaves it unchanged, that it projects to exactly the chosen signal and Activity, and that the Activity_Text is the expected sentence.
+- Decisions beyond the spec:
+  - The five Requirement 7 sentences are written out literally in a test helper, `expectedActivityText`, instead of calling `activityText`. It uses the existing `expectedShown` for the "Displayed_Signal is 0" check.
+  - The crafted tabs are drawn per Activity so all three come up about equally: passive has at least one fresh passive tab, intentional has only fresh intentional tabs, and away has none fresh. Each also gets up to three stale tabs of either context, and the deciding tab sits at a random position. Fresh means reported 0 to 24 999 ms before `settledAtMs`; stale means 25 000 ms or more, with both edges drawn as constants.
+  - The crafted `settledAtMs` is whole seconds up to 2e12 ms, so subtracting an offset is exact. `fc.integer` cannot reach millisecond clock values directly.
+  - The crafted signal mixes `popupSignalArb` with extra 0 and 100 constants, so the no-signal-left and full-signal sentences come up often.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.7 (Write property test for the focus action, Property 6).
+- Built: Property 6 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 to 5 (tagged "Feature: popup, Property 6", PROPERTY_RUNS runs). A new helper `expectFocusFrom(view, projected)` checks that the Focus_Action is one of `start` and `cancel`, and is `cancel` exactly when the projected `focus` is running. With `cancel`, the label must be "Cancel focus session" and the hint "Opening a tracked site before the session ends abandons it." With `start`, the label must be "Start <Session_Length_Text> focus session" for `focusSessionMinutes × 60000` (divided by `demoMultiplier` in demo mode), and the hint must be the demo sentence or "Stay away from tracked sites until the session ends to get signal back." The helper runs on any `validStateArb` state at any `clockArb` reading, and on a crafted case.
+- Decisions beyond the spec:
+  - The crafted case is a one-to-one mix of two arbitraries, so running and non-running sessions both come up often. `runningCaseArb` takes `runningStateArb`, moves the session start to `settledAtMs` and views it there, so it is still running in the projection. `notRunningCaseArb` takes `storedStateArb` with no session, a completed one or an abandoned one (with any reason), viewed at any `clockArb` reading. Both replace `settings` with a `configArb` draw, which varies demo mode, `focusSessionMinutes` and `demoMultiplier`. The test asserts that `repairState` leaves each crafted state unchanged and that its projection is running exactly when the crafted session is.
+  - The sentences and the Session_Length_Text rule ("N-minute" for whole minutes, otherwise "N-second" rounded up) are written out in the test instead of calling `text.ts`. The Active_Config comes from `activeConfig(projected.settings)`, and the start length is computed the same way as in `view-model.ts`: multiply, then divide.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.8 (Write property test for the countdown, Property 7).
+- Built: Property 7 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 to 6 (tagged "Feature: popup, Property 7", PROPERTY_RUNS runs). A new helper `expectCountdownFrom(view, projected)` checks that the Countdown is `null` when the projected `focus` is not running. While it runs, `countdownSeconds` must be an integer from 0 to `ceil(lengthMs / 1000)` (never -0) equal to an independently written formula, and the Countdown must be "M:SS left" built from it. The helper runs on any `validStateArb` state at any `clockArb` reading. Then, for a `runningStateArb` state at two readings `t1 ≤ t2` near its Session_End, `countdownSeconds` at the projected `settledAtMs` never rises, and a view that already shows no countdown at `t1` shows none at `t2` either. A `runningCaseArb` session gets new `configArb` settings, either at the start or after settling part way through, and its Countdown must stay the same. A default demo session shows "0:25 left" at its start and "0:18 left" 7 s later.
+- Decisions beyond the spec:
+  - Non-increase is checked on `countdownSeconds` directly, because the view's Countdown becomes `null` once the session completes at Session_End. Views are compared only in that null-stays-null form.
+  - The two readings are drawn as an offset from the Session_End (with constants at -1000, -1, -0.5, 0, 0.5, 1 and 1000 ms) plus a non-negative gap, so both sides of completion come up often.
+  - The settings-change check compares Countdown strings without asserting the changed states through `repairState`. Replacing `settings` on a Settler output with valid settings keeps the state valid.
+  - The 9.6 example first asserts that the default demo length (`focusSessionMinutes × 60000 / demoMultiplier`) is exactly 25 000 ms.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.9 (Write property test for the outcome sentence, Property 8).
+- Built: Property 8 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 to 7 (tagged "Feature: popup, Property 8", PROPERTY_RUNS runs). A new helper `expectedOutcome(projected)` writes out the five Requirement 10 sentences literally, and `null` while the projected session runs. It is checked against `buildView` on any `validStateArb` state at any `clockArb` reading. A crafted case (`outcomeCaseArb`) then builds a valid state of one of six equally likely kinds: no session, running, completed, and abandoned by `cancel`, `tracked-site` or `null`. Each gets `configArb` settings, so `focusBonus` varies over 0..100 with 0, 40 and 100 as constants. The test asserts that `repairState` leaves the state unchanged, that its projection keeps the kind and the abandon reason, and that the Outcome_Text equals the sentence written out for that kind. It also asserts that an Outcome_Text is present exactly when no Countdown is (10.6).
+- Decisions beyond the spec:
+  - The crafted case starts from `runningStateArb` and replaces `focus` and `focusAbandonedBy`. A running session starts at `settledAtMs` and is viewed there, so it is still running in the projection. The other kinds are viewed at any `clockArb` reading.
+  - The completed sentence writes `focusBonus` with `String`, read from `activeConfig(settings)`, as Requirement 10.2 says the value comes from the Active_Config.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.10 (Write property test for the switches, Property 9).
+- Built: Property 9 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 to 8 (tagged "Feature: popup, Property 9", PROPERTY_RUNS runs). For any `validStateArb` state at any `clockArb` reading, the View_Model's `settings` must equal the projected `calmEffects`, `muteEffectsSound` and `demoMode`. A crafted case then takes a `storedStateArb` state and sets the three flags from three independent `fc.boolean()` draws, so all eight combinations occur. The test asserts that `repairState` leaves the crafted state unchanged, that the switches match the projected flags, and that they also match the drawn flags.
+- Decisions beyond the spec:
+  - The crafted case also compares against the drawn flags, not only the projection, because `settle` documents that it returns `settings` unchanged. A projection that rewrote a flag would otherwise go unnoticed.
+  - No new imports or helpers were needed. The test reuses `validStateArb`, `storedStateArb`, `clockArb`, `settle`, `repairState` and the `StoredState` type already in the file.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 4.11 (Write property test for the demo label and slider, Property 10).
+- Built: Property 10 added inside the existing `describe('View_Builder properties')` in `tests/popup/view-model.property.test.ts`, after the unchanged Properties 1 to 9 (tagged "Feature: popup, Property 10", PROPERTY_RUNS runs). A local helper `expectDemoFrom(view, projected)` checks one view against its projection. With demo mode on, the Demo_Label must be "Demo mode is on: time runs N times faster." with N = `String()` of the Active_Config `demoMultiplier`, and `demoSliderValue` must equal the Displayed_Signal. With demo mode off, both must be `null`. The helper runs on any `validStateArb` state at any `clockArb` reading. A crafted case then puts `configArb` settings on a `storedStateArb` state, so `demoMode` and `demoMultiplier` vary (1..10000, with 1, 2.5, 60 and 10000 as constants). The test asserts that `repairState` leaves the crafted state unchanged and that the projection keeps the drawn `demoMode` and multiplier. It then checks the label against the drawn multiplier and checks that the label and the slider value are present exactly when demo mode is on.
+- Decisions beyond the spec:
+  - The crafted case checks the label against the drawn override as well as against `activeConfig` of the projection, so a wrong multiplier in either place would be caught.
+  - The slider value is compared both with the expected whole number `expectedShown(projected.signal)` and with the view's own `displayedSignal`.
+  - No new imports were needed. The helper is local to the test, and the test reuses `validStateArb`, `expectedShown`, `configArb`, `storedStateArb`, `clockArb`, `activeConfig`, `settle` and `repairState`.
+- Counterexamples and bugs: None expected. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 8 (Check purity and portability of the pure popup modules).
+- Built: `tests/popup/purity.test.ts`, in the style of `tests/content/purity.test.ts`. It checks that Node has no `window`, `document` or `chrome`, then imports `view-model.ts`, `text.ts`, `announcer.ts` and `palette.ts` and calls one function from each (`buildView(undefined, 0)`, `displayedSignal(42.7)`, `announce(startAnnouncer(), …, 0)`, `contrastRatio`). Each module's source, with comments stripped and strings blanked by `stripComments(source, true)`, is scanned for `chrome.`, `window`, `document`, `requestAnimationFrame`, `setTimeout`, `setInterval`, `performance`, `crypto`, `Date.now`, `Math.random`, `export default` and `any` as a type. `importSpecifiers` must find no `platform` path segment, and `view-model.ts` and `text.ts` must hold no threshold literal 20, 40, 60 or 80. A self-test runs every scan on a crafted source and checks the matches.
+- Decisions beyond the spec:
+  - Strings are blanked before the scans, because the popup's sentences use words and numbers ("Signal N of 100", the hex colours) that are not code.
+  - The threshold regex `(?<![\w.])(?:20|40|60|80)(?:\.0+)?(?![\w.])` matches `40` and `20.0` but not `60_000`, `0.80`, `120` or `x20`. Without that, `MS_PER_MINUTE = 60_000` in `text.ts` and `view-model.ts` would fail falsely.
+  - The `any` regex is the one from the content purity test, which matches only type positions (`: any`, `as any`, `<any`, `any[]`, unions).
+  - `crypto` is scanned as well, as in the content test, because it is another random source.
+  - The four modules were re-read against every scan. None needed a change.
+- Counterexamples and bugs: None. The test has not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 9 (Checkpoint - Ensure all tests pass). This was a static re-read with file tools only. No `npm test`, `npm run lint` or build was run.
+- Built: I re-read every file the popup tasks wrote or changed and checked them against each other, the spec's exact sentences and `tsconfig.json` (`strict`, `noUncheckedIndexedAccess`; `exactOptionalPropertyTypes` is off).
+  - Source: `src/engine/state.ts`, `settle.ts` and `index.ts`, `src/background/events.ts`, and `src/popup/text.ts`, `view-model.ts`, `announcer.ts`, `palette.ts` and `try-it.ts`.
+  - Tests: `tests/engine/arbitraries.ts`, `state.test.ts` and the settle tests; `tests/background/events.test.ts`, `events.property.test.ts`, `messages.property.test.ts` and `worker.test.ts`; `tests/content/shared/reading*.test.ts`; and every file in `tests/popup/`.
+  - Lint: the two popup blocks in `eslint.config.js`.
+  - Checks: imports and names, sentences against Requirements 7, 8, 10 and 12 character by character, Prettier width, ESLint rules that reach `tests/`, the engine and popup source scans, and every `StoredState` literal in `src/` and `tests/`.
+- Decisions beyond the spec: where a property was false only through floating-point rounding, I fixed the test and left the source alone. In both cases the source follows the design's rule exactly.
+- Counterexamples and bugs:
+  - `tests/popup/view-model.property.test.ts`, Property 7 (9.6 example). The demo session started at the drawn `settledAtMs`, which `timeMsArb` can draw as a fractional double such as 0.3 or a value near 1e13. Then `start + 25000 - (start + 7000)` can come out as 18000 plus about 2e-12, and the Countdown reads "0:19 left", not "0:18 left". Fix: the demo state now starts at `Math.round(settledAtMs) || 0` with no tabs, so the subtraction is exact.
+  - `tests/popup/announcer.property.test.ts`, Property 11 ("eventually settles" clause). The test required T once `time(j) >= c + 5000`, but the Announcer tests `time(j) - c >= 5000`. These differ for fractional readings. For example, with c between 5000 and 8192, `c + 5000` can round down to `time(j)` while `time(j) - c` is exactly `5000 - 2^-40`. Fix: the clause now uses the Announcer's own subtraction, so the property states exactly what the source does.
+  - Checks that came out clean:
+    - Every `StoredState` literal already has `focusAbandonedBy`. These are in `tests/engine/state.test.ts`, `settle.test.ts` and `arbitraries.ts`, `tests/background/worker.test.ts`, `tests/content/shared/reading.test.ts`, `reading-source.test.ts` and `reading.property.test.ts`, and the popup tests. `src/` builds states only in `freshState`, `repairRecord` and `settle`, plus spreads in the reducer.
+    - The only tests that assert the exact field list are the `STATE_KEYS` lists in `tests/background/events.property.test.ts` and `messages.property.test.ts`, and both include the field.
+    - No test compares a state after `cancel-focus` or a Viewing report with a literal that lacks the reason.
+    - Every expected sentence matches `requirements.md`, including "Tuning in…" with the single ellipsis character.
+    - No ESLint rule reaches `tests/` beyond the recommended sets.
+  - Not checked: the fixed-seed coverage samples in `tests/background/events.property.test.ts` (seeds 6, 7 and 11 to 14) now draw different cases, because `storedStateArb` draws one more field. Their "greater than 0" counts are very likely still met, but that needs a test run to confirm.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 11.1 (Let the fake runtime answer messages).
+- Built: `FakeRuntime.respondWith(responder)` in `src/platform/runtime.ts`, with a new exported `MessageResponder` type (`(message: unknown) => unknown`), also re-exported from `src/platform/index.ts`. `sendMessage` records the message, then rejects while a `rejectSendMessage` rejection is set (the responder is not called), otherwise resolves with the awaited result of the responder, or with `undefined` when none is set. The class doc comment states the new invariants. Four example tests were added to `tests/platform/runtime.test.ts`: a responder's result is returned and the message is still recorded, a promise result is awaited, no responder (or `respondWith(undefined)`) gives `undefined`, and a set rejection still wins without calling the responder.
+- Decisions beyond the spec:
+  - `respondWith(undefined)` clears the responder, so a test can go back to the default behaviour.
+  - A responder that throws or returns a rejected promise makes `sendMessage` reject, as Chrome does when the receiving end fails.
+  - `sendMessage` still never reaches the `onMessage` listeners, so existing tests that use `FakeRuntime` see no change. `ThrowingRuntime` in `tests/content/shared/report.test.ts` overrides `sendMessage` and is unaffected.
+- Counterexamples and bugs: None. The tests have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 10.1 (Implement the Bitmap_Meter and the bitmap title).
+- Built: `src/popup/meter.ts` with the pure `meterPlan(barCount, displayed, scale)` and `titlePlan(scale)`, the pure helpers `sanitiseScale`, `filledBarCount` and `deviceScale`, and `drawMeter(canvas, barCount, displayed)` and `drawTitle(canvas)`. Each plan returns the canvas size, the scale and a list of whole-pixel rectangles, each with a Popup_Palette name and a part (`mast`, `bar`, `digit` or `letter`). `meterPlan` also returns the five bar boxes with their `filled` flag. Example tests are in `tests/popup/meter.test.ts`.
+  - The layout is a grid where one unit is one Bitmap_Font pixel, 43 × 11 units. From left to right: a forked antenna mast like the phone's Reception_Indicator, one unit of space, then five bars 3 units wide with a 1-unit gap, 3, 5, 7, 9 and 11 units tall on one baseline, then 3 units of space and the Displayed_Signal. Filled bars, the mast and the type are phosphor `green`. Empty bars are four `dimGreen` rectangles, one scale pixel thick, around a hollow. The canvas stays transparent so the glass background shows through.
+  - The title is "BAD RECEPTION" from `textBitmap`, 73 × 7 units.
+- Decisions beyond the spec:
+  - Sharp on retina screens: the draw functions read `devicePixelRatio` from the canvas's own window and plan at `deviceScale(cssScale, ratio) = round(cssScale × ratio)`. They set the canvas's pixel size to the plan and its CSS size to the plan divided by the ratio, so one plan pixel is one device pixel. At ratio 1 the meter and title are drawn at 3 CSS px per unit (`METER_SCALE`, `TITLE_SCALE`), giving 129 × 33 and 219 × 21 CSS px, which fit the 320 px popup next to the Signal_Text.
+  - The canvas width is fixed to the width of "100", so the meter keeps its size as the number changes. The digits are left-aligned next to the bars.
+  - Only the 7 cap-height rows are drawn. Digits and capitals have no descenders, so the canvas has no blank strip at the bottom.
+  - The number is passed through `displayedSignal` from `text.ts`, so any input draws an integer from 0 to 100 (NaN as 100, as in the rest of the popup). A Bar_Count outside 0..5 is clamped, a fraction is rounded down, and NaN or an infinity counts as 0, as in the phone's `filledBars`. The scale is rounded down and clamped to 1..32.
+  - Each font pixel is its own `scale × scale` rectangle, as Requirement 5.6 says, and runs are not merged. The meter has at most 73 rectangles (at 100 with no bar filled).
+  - The canvas is cleared with `clearRect` and then drawn with `fillRect` only. A canvas with no 2D context is sized and left blank, without throwing.
+  - Besides the plan tests the task asked for, the test file has `deviceScale` examples and one test of `drawMeter` and `drawTitle` against a stand-in canvas whose context has only `clearRect` and `fillRect`. That test checks the device-pixel sizing and that exactly the plan's rectangles are filled, in order, in the palette colours.
+- Counterexamples and bugs: None expected. The tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 10.2 (Implement the page builder).
+- Built: `src/popup/page.ts` with `buildPage(root, tryItUrl)`, the `BoundPage` and `PageHandlers` interfaces, the pure `pageUpdate(model)`, `PAGE_ORDER`, `PAGE_IDS`, `SWITCHES`, `sliderValueText` and `tryItHref`. Example tests for the pure parts are in `tests/popup/page.test.ts`.
+  - The page is laid out as hardware: a `.br-faceplate` holding a recessed `.br-screen` (the `h1` title, the meter readout, the Activity_Text and the Demo_Label), then `.br-panel` sections for focus (one big `.br-focus-button`), the demo slider (`.br-tuner`) and the switches (`.br-switch` toggles with a track and thumb), the Status_Line, and a `.br-footer` with the try-it link. The Live_Region follows the faceplate. Every class name and the tree are documented at the top of `page.ts` for task 10.3.
+  - `apply` writes only nodes whose value changed and redraws the meter only when `barCount` or `displayedSignal` changed. Controls start disabled until the first `apply`.
+- Decisions beyond the spec:
+  - `buildPage` takes the root as an `HTMLElement` (the design said `ParentNode`) because it sets the palette CSS variables on the root's style and toggles `calm` on its class list.
+  - `PageHandlers` gains two optional callbacks, `onSliderFocus` and `onSliderPointer`, and `apply` takes an optional `{ keepSliderValue }`. Task 11.3's slider guard needs focus and pointer state from the page and a way to leave the slider value alone. The pointer release is heard on the document, so a press that ends off the slider is still reported.
+  - The panels have small engraved legends, "Focus" and "Settings", as `h2` headings. They name the two `section`s for screen readers through `aria-labelledby`.
+  - The Focus_Control has `aria-describedby` pointing at the focus hint and a `data-action` attribute (`start` or `cancel`) for styling.
+  - The Status_Line is never `hidden`, because a live region must stay in the accessibility tree to announce. While it is empty it has the class `is-empty`, which the stylesheet should collapse without `display: none`.
+  - The Try_It_Link is created only when `tryItHref(tryItUrl)` returns an address. That function also rejects anything that is not an absolute `https:` URL, in addition to the empty string.
+  - The hidden Demo_Slider is also disabled, so it is never in the Tab order. While it is hidden, `pageUpdate` leaves its value and `aria-valuetext` as they are (`null`). The slider's `aria-valuetext` also follows its value on each `input` and `change`, before the controller's next apply.
+  - Handler calls are wrapped so that a throw from a handler never escapes the event listener.
+- Counterexamples and bugs: None expected. The tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 11.2 (Implement the read, project, render and nudge loop).
+- Built: `src/popup/controller.ts` with `PageEnv`, `PopupController`, `startController(platform, env)`, `REFRESH_INTERVAL_MS` (250) and `NUDGE_INTERVAL_MS` (1000). On start it applies the not-loaded View_Model and the Calm_Flag, registers the storage and reduced-motion listeners and the page handlers, reads `state`, sends one Nudge and starts both timers. Reads carry a sequence number and are applied only when no later-issued read has been applied; each applied read is repaired with `repairState` at the clock reading on arrival and rebuilds the view at once. Every Refresh_Interval it runs `buildView`, `env.page.apply` and, once a read has been applied, the Announcer. Every Nudge_Interval it sends one Nudge and reads again while no read has been applied. Example tests are in `tests/popup/controller.test.ts`, using `fakePlatform()`, Vitest fake timers, a spy `BoundPage`, a fake `PageEnv` and two hand-made storages (manual change events, and deferred reads that resolve out of order).
+- Decisions beyond the spec:
+  - The control handlers live in a private `createControls()` at the end of `controller.ts`. For now it returns do-nothing handlers, which are registered with `env.page.on`, and a slider guard that never holds the slider (`apply` always gets `{ keepSliderValue: false }`). Task 11.3 fills it in.
+  - The not-loaded View_Model is applied synchronously on start, so the page shows "Tuning in…" and gets its Calm_Flag before any read resolves. Before the first read the Calm_Flag uses `calmEffects` false, so only the media query counts.
+  - A reduced-motion change also refreshes at once, in addition to the next Refresh_Interval.
+  - Every adapter, PageEnv and page call is wrapped, so a synchronous throw (not just a rejection) is caught. A failing `prefersReducedMotion()` counts as false.
+  - `stop()` cannot remove the storage listener (the adapter has no way to), so a `stopped` flag makes it, pending reads and timer ticks no-ops, as `startReadingSource` does.
+- Counterexamples and bugs: None expected. The tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 10.3 (Write `popup.html` and `popup.css`).
+- Built: `src/popup/popup.html`, `src/popup/popup.css` and `tests/popup/static-files.test.ts`.
+  - `popup.html` has `<!doctype html>`, `lang="en"`, a charset, `<meta name="color-scheme" content="dark">`, the title "Bad Reception", one stylesheet link to `popup.css`, one `<script src="popup.js" defer>` and an empty `main`. It has no inline script, no `style` element or attribute, and no `on…` attribute.
+  - `popup.css` follows the class names in the header of `page.ts`. A dark faceplate holds a recessed tube-glass screen with inset shadows, a faint reflection, still scanlines and a slight vignette, and phosphor glow on the green text and canvases. Below it are engraved small-caps panel legends and one big raised focus key. The start key is green; the cancel key (`[data-action='cancel']`) is dark with amber lettering. Both press down on `:active`. The settings are slide toggles: a recessed track, and a metal thumb that slides on `:checked` and lights the track green. The demo slider is a tuning strip with tick marks and a green needle. The Demo_Label is a steady amber warning lamp. The Status_Line is amber, and there is a small footer link.
+  - The test reads both files as text. For the HTML it checks the script, link, handler, style and `main` rules. For the CSS it checks: no hex, colour function, named or system colour in any declaration value; `color-mix` only of palette variables and `transparent`; every `var()` a bare `paletteCssVariables()` name and no custom property defined; no `@font-face`, `url(`, `@import`, `@keyframes` or blink, and every `animation` value `none`; `body` width 320px and margin 0; `system-ui, sans-serif` as the only font family; every `:focus-visible` rule with an outline of at least 2 px in `--br-focus-ring` and a `--br-focus-ring-outer` box-shadow; `.calm *` and the reduced-motion media query turning off transitions and animations; `image-rendering: pixelated` on both canvases; `.visually-hidden`; `[hidden]` as `display: none`; `.br-status.is-empty` collapsed without `display: none`; amber for the Status_Line and Demo_Label. A self-test feeds the colour and variable checkers bad samples.
+- Decisions beyond the spec:
+  - Height budget for the worst case (demo mode on, Status_Line and try-it link shown, two-line activity, demo label and outcome): faceplate 18, screen 161, focus panel 148, tuning strip 42, switch panel 146, status 31, footer 20, which totals 566 px. A three-line outcome makes it 580. Without demo mode or a status it is about 460. The budget is written in the stylesheet's header comment.
+  - The palette variables are set on `main`, so `html` and `body` cannot use them. `color-scheme: dark` makes Chrome paint a dark page before the script runs, without any colour literal. `main` paints the glass, and the faceplate fills the whole 320 px width.
+  - `color-mix(in srgb, …)` is allowed only between palette variables and `transparent`. The test enforces this, and every text pair stays close to a listed Popup_Palette pair.
+  - The element resets use `:where(.br-popup)`, so `font: inherit` and `margin: 0` never override the class rules. Without it, `.br-popup button` would outrank `.br-focus-button`.
+  - `[hidden]` uses `!important`, because flex rules such as `.br-demo-label { display: flex }` would otherwise show hidden nodes.
+  - The calm rule covers `.calm`, `.calm *` and their `::before` and `::after` with `transition: none !important; animation: none !important`. The `prefers-reduced-motion: reduce` media query does the same for `.br-popup`. The stylesheet has no animation at all. Its only transitions are the key press, the toggle thumb and the link colour.
+  - The switch checkbox keeps its size and position over the track, with `opacity: 0` and no pointer events. The label toggles it, and the focus ring is drawn on the track.
+- Counterexamples and bugs: None expected. The tests have not been run in this session (file tools only), and the look still needs screenshots.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 11.3 (Wire the controls, the Status_Line and the Demo_Slider guard).
+- Built: `createControls(context)` in `src/popup/controller.ts` now holds the real handlers, registered with `env.page.on`. The context gives it the Platform, the PageEnv, the current View_Model and the stopped flag. The Focus_Control sends `start-focus` or `cancel-focus` from the current model's `focusAction`. A Settings_Switch sends one `update-settings` with only its key and new value. The Demo_Slider sends `set-signal` at most once per `SLIDER_SEND_INTERVAL_MS` (100) while it moves, with a trailing send for the last value, and once on `change`. While the controls are disabled nothing is sent, and the slider also sends nothing while the model has no slider value. Every control message sets the Status_Line to `NO_ANSWER_TEXT` ("No answer from the extension. Try again.") unless the answer is `{ ok: true, state }`, which clears it. `env.page.status` is called only when the text changes, and the Nudge never touches it. The slider guard holds the slider value while a pointer is pressed on it, or while it has focus and its last input or change was less than `SLIDER_HOLD_MS` (1000) ago on `platform.clock`. Seven example tests were added to `tests/popup/controller.test.ts`, using `FakeRuntime.respondWith`. All 11.2 tests are unchanged.
+- Decisions beyond the spec:
+  - The throttle counts time with one PageEnv interval instead of the clock. The first input sends at once and opens a 100 ms window. Inputs inside the window only keep the latest value. When the window ends, a kept value is sent and the window restarts; with no kept value the window closes. `change` drops any kept value, sends the final value, and opens a window if none is open. With input every 10 ms for 300 ms this gives 4 sends.
+  - A toggled switch shows its new value until its message settles or the next read is applied, whichever comes first. This is done in a new `adjust(model)` step before `apply`. Without it, a refresh landing between the click and the worker's write would flip the switch back for up to one Refresh_Interval. After either event the stored value shows again (Requirement 11.3). Each toggle has a token, so a late answer to an older toggle cannot release a newer one.
+  - Answers update the Status_Line in the order they settle, so a later `{ ok: true, state }` clears an earlier failure.
+  - `isOkAnswer` accepts `ok === true` with any non-null object `state`, and it does not validate the state, because the view follows storage only.
+  - The rejected-toggle test uses a message that is never answered, which is the case where the hold matters. A real rejection releases the hold as soon as it settles.
+- Counterexamples and bugs: None expected. The tests and lint have not been run in this session (file tools only).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 12 (Checkpoint - Ensure all tests pass). No shell was available, so this checkpoint was a careful re-read, not a test run.
+- Built: nothing new. I re-read `src/popup/meter.ts`, `page.ts`, `popup.html`, `popup.css` and `controller.ts`, `src/platform/runtime.ts` and `index.ts`, and their tests: `tests/popup/meter.test.ts`, `page.test.ts`, `static-files.test.ts`, `controller.test.ts` and `tests/platform/runtime.test.ts`. I checked them against each other, against `tsconfig.json` (strict, `noUncheckedIndexedAccess`, ES2022 and DOM libs, Node and Chrome types), `eslint.config.js` and `vitest.config.ts` (Node environment).
+  - TypeScript: `getContext` returning null and a missing `defaultView` are both handled in `meter.ts`. Indexed reads are guarded. `PageEnv` timer handles are `number`, and the test's `FakeEnv` maps them to the Node timers. `Object.hasOwn`, `Array.prototype.at` and `in` narrowing are all available under ES2022 and TypeScript 5. No import or variable is unused.
+  - Names: the handler, `ApplyOptions`, `BoundPage` and `ViewModel` field names match across `page.ts`, `controller.ts` and the tests. Every class name `page.ts` creates has a rule in `popup.css`.
+  - `static-files.test.ts`: the files are read with `new URL('../../src/popup/', import.meta.url)`, as other tests in the repo do. Comments are stripped before scanning. I checked every value in `popup.css` against the colour checks: `transparent`, `currentColor`, `color-scheme: dark`, `none`, the gradient and shadow functions, and every `color-mix(in srgb, …)` argument. None gives a false failure. The `@media` block is parsed to its single inner rule. Every `:focus-visible` rule has a 2 px outline and an outer-ring shadow.
+  - Import-time globals: `page.ts`, `meter.ts` and `controller.ts` touch no `window` or `document` at import. Their top-level code only freezes data and calls `textBitmap` and `rgbFromHex`.
+  - Fake timers: `vi.useFakeTimers()` runs in `beforeEach` and `vi.useRealTimers()` in `afterEach`. Every promise chain is either awaited through `advanceTimersByTimeAsync` or flushed by `flush()`. Every promise in the controller has a rejection handler, and every synchronous throw is caught by `attempt` or `safely`.
+  - Controller expectations, traced step by step:
+    - Slider input every 10 ms for 300 ms sends 50 at 0 ms, then 41, 31 and 21 as trailing sends when the window ends at 100, 200 and 300 ms. That is exactly 4 sends, and the window closes at 400 ms. `change` then sends 21 once more.
+    - The Announcer test changes the text at T0, T0+5000, T0+10000 and T0+15000 and ends on "Signal 30 of 100, Bad".
+    - The junk-value test repairs at T0+1000 (the retry) and compares with the view at T0+3000.
+    - The slider guard gives three holds up to 750 ms, a release at 1000 ms, and holds while focused or pressed.
+    - The session completes at exactly its Session_End, because `settle` completes it when the end equals the Effective_Time.
+- Decisions beyond the spec: None.
+- Counterexamples and bugs: None found. The re-read found no type, lint, naming, regex, path, environment or timer problem, so no file was changed apart from ticking task 12. `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 13.2 (Add `action.default_popup` to the manifest).
+- Built: `public/manifest.json` now has `"default_popup": "popup.html"` in `action`, next to the unchanged `default_icon` and `default_title`. Nothing else changed, and the permissions are still exactly `storage` and `alarms`. In `tests/public/manifest.test.ts`, the test "declares the service worker as an ES module and no popup" is renamed to "… and the popup page" and now asserts `action.default_popup` is `popup.html`. Every other assertion is kept, including the exact permissions and the forbidden keys.
+- Decisions beyond the spec: no other test reads `public/manifest.json` directly. The fixture manifest in `tests/scripts/dist-check.test.ts` is built in the test and does not depend on this file, so updating it is left to task 13.3. No README.md exists yet, so the manifest-save hook's README step was skipped.
+- Counterexamples and bugs: None. No shell was available, so `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostFileSave manifest check), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 13.1 (Create the popup entry).
+- Built: `src/popup/main.ts`. It finds the `main` element with `document.querySelector('main')` and returns quietly when it is missing. Otherwise it calls `buildPage(root, TRY_IT_URL)`, builds a `PageEnv` over `window.setInterval`, `window.clearInterval` and `matchMedia('(prefers-reduced-motion: reduce)')` (the change hook adds a `change` listener with `addEventListener` and returns a function that removes it), and calls `startController(chromePlatform(), env)`. Chrome is reached only through `chromePlatform()`; the file has no `chrome.` reference. Like the content-script entries, it runs at import, which is safe because `popup.html` loads `popup.js` with `defer`.
+- Decisions beyond the spec:
+  - When `matchMedia` is missing or throws, the env reports no reduced-motion preference and the change hook is a no-op, so a missing media API does not stop the popup.
+  - The whole entry runs inside one `try`/`catch`, so a throw from `buildPage` or the adapters never becomes an uncaught error (Requirement 19.5). The controller handle is not kept: the popup closes with its page, so nothing ever calls `stop()`.
+  - No test was added: the entry is wiring only and runs against the real DOM and Chrome. The source scans of task 13.5 and the build test of task 13.4 cover it.
+- Counterexamples and bugs: None. No shell was available, so `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 13.3 (Add the popup checks to the Dist_Check).
+- Built: `scripts/dist-check.mjs` now runs popup checks when the manifest has `action.default_popup`. The popup page is added to the manifest's named files, so a missing or outside page is reported as "manifest names a missing file: popup.html" by the existing loop. The page is then read and each start tag checked: any attribute whose name starts with `on` is reported, a `script` without a `src` is reported, and each `script src` must name a file in the folder. Every script it loads is scanned for `import`/`export` statements and `import(` with the existing content-bundle patterns, and is added to the bundles scanned with `FORBIDDEN_CODE`. Without `default_popup`, nothing popup-related runs. `scripts/dist-check.d.mts` is unchanged, because the export is unchanged. In `tests/scripts/dist-check.test.ts`, the clean fixture's inline manifest gains `default_popup: 'popup.html'` and the fixture writes `popup.html`, `popup.js` and `popup.css`. A new `popup` block has eight cases: no popup declared (and no popup files) passes, a missing `popup.html`, an inline script, an `onclick` attribute, a missing `popup.js`, `eval(` and `fetch(` in `popup.js`, and an `import` statement or `import(` in `popup.js`.
+- Decisions beyond the spec:
+  - The HTML is read with a small regex scanner, not a parser. It removes comments first, allows `>` inside quoted attribute values, and skips the text inside `script` and `style`. A tag with an unclosed quote is not matched. The clean fixture includes a commented-out inline script and `data-tone="on"` and `aria-label="Signal on"` as near misses.
+  - A `script src` that is empty, has a scheme or starts with `//` is reported ("contains a script element with an empty src", "loads a script from outside the extension"). Remote scripts would break the Manifest V3 rule against remotely hosted code. A `src` is resolved against the page's folder, or against the folder root when it starts with `/`. A query or fragment is ignored.
+  - A non-string or blank `default_popup` is reported as "manifest action.default_popup must be a file name".
+  - The popup module-statement findings say "popup script …" instead of "content bundle …", so the message names the right file kind.
+  - The clean fixture is built from an inline manifest, not from `public/manifest.json`, so task 13.2's manifest change does not affect the existing cases. Each existing case still expects exactly the same problems, because the popup files in the fixture are clean.
+- Counterexamples and bugs: None. No shell was available, so `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `popup`, task 13.4 (Add the popup pass to the Build).
+- Built: `scripts/build.mjs` has a fourth pass, last in the list, that builds `src/popup/main.ts` as an IIFE named `BadReceptionPopup` into `dist/popup.js`. It uses the same `passConfig` as the content passes: `lib.fileName` returns exactly `popup.js`, `inlineDynamicImports` is on, and `emptyOutDir` and `copyPublic` are both false. `passConfig` takes an optional `plugins` list for this. A small inline plugin, `popupStaticFiles()`, calls `this.addWatchFile` on `src/popup/popup.html` and `src/popup/popup.css` in `buildStart`. In `generateBundle` it reads both files and emits them with `this.emitFile` as assets named exactly `popup.html` and `popup.css` at the dist root. The header comment now describes four passes. `buildOnce` still runs the passes in order and runs the Dist_Check after the loop, so the check sees the popup files. Watch mode starts all four passes, so `npm run dev` rebuilds `popup.js` on any TS change and re-emits the HTML and CSS when either one changes.
+- Decisions beyond the spec:
+  - The files are read in `generateBundle`, not in `buildStart`, so each rebuild emits their current text.
+  - Both files are copied as plain text. `popup.html` already links `popup.css` and loads `popup.js`, so nothing needs rewriting. Vite emits no CSS of its own for this pass, because no popup module imports CSS, so library mode writes no extra stylesheet.
+  - No build test was added. No test under `tests/scripts/` reads the build config or counts the passes, and running Vite inside Vitest would make `npm test` slower and dependent on the output folder. The Dist_Check cases from task 13.3 cover the files the pass writes. `package.json`, `test` and `lint` are unchanged, and no dependency was added.
+- Counterexamples and bugs: None. No shell was available, so `npm run build`, `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 13.5 (Add the source scans for the popup).
+- Built: `tests/popup/popup-scan.test.ts` reads every file in `src/popup/` and fails if a file is missing from the known list, if there is a subfolder, or if a file is not `.ts`, `.html` or `.css`. TypeScript is scanned with comments removed and strings blanked (`stripComments(source, true)`). The banned tokens are `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, `chrome.`, `FontFace`, the network APIs, `AudioContext`, `Audio(`, `.play(` and web storage. Also banned are the single-API Chrome adapters, `chromePlatform` outside `main.ts`, text writes other than `textContent` (`innerText`, `.text =` and similar), `.on… =` assignments, `export default` and `any`. Any use of the word `storage` must be followed by `.get` or `.onChanged`, so `storage.set`, `storage['set']`, destructuring and aliasing all fail. `@font-face`, `url(http`, a positive tabindex, `setAttribute('on…')` and `'audio'`/`'video'` strings are checked with strings kept. `popup.html` and `popup.css` get the token rules and the string rules once comments are removed. The HTML also gets `on…` attribute and audio/video element rules. Planted-violation cases prove each rule fires. A clean sample shows legitimate patterns pass: `.textContent =`, `.hidden =`, `.checked =`, `.value =`, `held.set(` on a Map, `h.onToggle(...)`, `tabIndex = -1` and `0`, and API names in comments and strings.
+- Decisions beyond the spec:
+  - The task's "no `.set(` on the storage adapter" is checked by allowing only `get` and `onChanged` after `storage`. A plain `.set(` ban would fail `controller.ts`, which uses `Map.set`.
+  - Only a positive tabindex is banned, as the task says, so a later `tabindex="-1"` stays allowed.
+  - `tests/platform/chrome-boundary.test.ts` already walks every `.ts` file under `src/` recursively, so it covers `src/popup/` and was not changed.
+  - No source file broke a rule, so `src/popup/` is unchanged.
+- Counterexamples and bugs: None. No shell was available, so `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 14 (Checkpoint - Ensure all tests pass). No shell was available, so this checkpoint was a careful re-read, not a test run.
+- Built: nothing new. I re-read the files from tasks 13.1 to 13.5 and checked them against each other, their tests and the rest of the repository:
+  - `src/popup/main.ts` against `src/platform/index.ts` (`chromePlatform` and `Platform` are exported there), `controller.ts` (`PageEnv` shape, `number` timer handles from `window.setInterval`) and `page.ts` (`buildPage(root, tryItUrl)`).
+  - `public/manifest.json` and `tests/public/manifest.test.ts`. `action` keeps `default_icon` and `default_title` and adds `default_popup: popup.html`. The permissions and forbidden-key assertions are unchanged.
+  - `scripts/dist-check.mjs`, `scripts/dist-check.d.mts` and `tests/scripts/dist-check.test.ts`. I traced each popup case through `checkDist` and confirmed the expected problem lists and their order: missing page, inline script, `onclick`, missing `popup.js`, `eval(` then `fetch(`, and module statement or `import(`. The clean fixture's near misses (a commented-out inline script, `data-tone="on"`, `aria-label`) do not match. The existing worker, content and extra-chunk cases are unchanged by the clean `popup.js`. The exported type is still only `checkDist`.
+  - `scripts/build.mjs`. The fourth pass is an IIFE named `BadReceptionPopup` writing `popup.js`, with `inlineDynamicImports`, no `emptyOutDir` and no public copy. The inline plugin uses the Rollup hooks `buildStart` (calls `this.addWatchFile` on both files) and `generateBundle` (calls `this.emitFile({ type: 'asset', fileName, source })`), and `passConfig` passes its `plugins` list through. `buildOnce` runs all four passes before the Dist_Check. Because `public/manifest.json` now declares `default_popup`, the check requires `dist/popup.html`, and pass 4 writes it first.
+  - `tests/popup/popup-scan.test.ts` against all eleven files in `src/popup/`. I checked every rule against each file's code with comments removed and strings blanked or kept. No rule fires: `storage` appears only as `.get` and `.onChanged`, there is no `.on… =` assignment, `writeText(` does not match the `document.write` pattern, and there is no tabindex. `stripComments` reads the nested template literal in `palette.ts` correctly.
+  - `eslint.config.js` and `tsconfig.json`. `eslint .` lints `scripts/*.mjs` with the `process`, `console` and `URL` globals, which cover every non-built-in global the two scripts use. It also lints `scripts/*.d.mts` and `tests/`. I found no unused import or variable and no unnecessary regex escape. `tsc --noEmit` includes `src` and `tests`, so it covers `main.ts`. Tests import `dist-check.mjs` through its `.d.mts`. No TypeScript file imports HTML or CSS.
+  - Other enumerating tests: `chrome-boundary.test.ts` walks all of `src/` recursively. The engine, intent and effects scans list only their own folders. No other test lists build outputs, dist files or manifest keys.
+- Decisions beyond the spec: none.
+- Counterexamples and bugs: None found. Nothing was changed. `npm test`, `npm run lint` and `npm run build` still need to be run by the operator (tasks 17 to 19).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 15 (Reviewer check). The reviewer agent was not available in this run because its permission request failed. The task agent did the review itself: first a read-only pass, then fixes for the violations it found. No shell was available, so no test, lint or build was run.
+- Built: a review of every file in `src/popup/` (`text.ts`, `view-model.ts`, `announcer.ts`, `palette.ts`, `try-it.ts`, `meter.ts`, `page.ts`, `controller.ts`, `main.ts`, `popup.html`, `popup.css`), `public/manifest.json`, the `focusAbandonedBy` change (`src/engine/state.ts`, `settle.ts`, `src/background/events.ts`), `scripts/build.mjs` and `scripts/dist-check.mjs`. The files were checked against `accessibility.md`, the Manifest V3 rules in `tech.md`, the principles in `product.md` and `.kiro/specs/popup/requirements.md`. The review also walked through `popup.css` against the DOM that `page.ts` builds, to check the look at 320 px. The only changes are in `src/popup/popup.css`.
+- Reviewer findings:
+  - VIOLATION: text was smaller than 12 px. The focus hint, Outcome_Text, Demo_Label, switch descriptions, Stage_Name, panel legends, slider label and footer link were 11 px, and the Status_Line was 11.5 px. The Stage_Name, legends and slider label also use `all-small-caps`, which draws them smaller still. Fix: every one of these is now 12 px with a 15 px line height. I recomputed the height budget in the stylesheet header. The worst case at a device pixel ratio of 1 is now 584 px, or 563 px without the try-it link, so it is still within 600 px.
+  - VIOLATION: the scanlines on the screen made the Stage_Name too faint. They are drawn over the text and darkened every third pixel row by 32%. On those rows the dim-green Stage_Name fell to about 3.6:1 against its background, below the 4.5:1 of Requirement 14.4. Fix: the scanlines now darken by 18%, which keeps that text at about 4.8:1 on a darkened row. The comment above `.br-screen::after` records the reason. No test checked either value, so no test changed.
+  - NOTE: at device pixel ratios that are not whole numbers, `deviceScale` makes the meter canvas wider. At 1.25 it is about 138 CSS px and at 1.5 about 143 CSS px, against 129 at ratios 1 and 2. The readout row then needs about 275 to 280 px of the 280 px available, so "Signal 100 of 100" can wrap to a second line, which adds 17 px of height. Task 20's screenshots should include a 125% or 150% display scale.
+  - NOTE: only about 16 px of height is spare in the worst case. If a switch description wraps (most likely "Time runs faster, for demonstrations.") or the readout wraps as in the note above, most of it is used.
+  - NOTE: before the first read, the controls are disabled and drawn at 50% or 55% opacity. The start key's label then measures about 4.4:1. WCAG exempts inactive controls from the contrast minimum.
+  - NOTE: before the first read, the three switches show unchecked, which may not match the stored settings for the moment before the read lands. They are disabled during that time.
+  - NOTE: in demo mode the meter's number can change up to 4 times a second (passive drain of 4 per minute × 60). This is a small change of digits in one colour, not a switch between light and dark, and the bars change at most once every 5 s. It is within the flash rules.
+  - NOTE: the Focus_Control switches between a light green start key and a dark cancel key. Only a user action or a session ending causes this, at most once per storage round trip. Requirement 17.3 exempts only the slider, so very fast repeated clicking is the only way to approach the limit.
+  - NOTE: while the Calm_Flag is false, three short transitions run when the user acts: the key press (70 ms), the switch thumb (140 ms) and the link colour (120 ms). `.calm` and the reduced-motion media query turn all three off.
+  - NOTE: `announce` stores the clock reading of the first change. If that first reading were NaN, the Live_Region would never change again. `systemClock` never returns NaN, so this is documented behaviour, not a live bug.
+  - NOTE: the Dist_Check checks the popup's scripts but not that the stylesheet `popup.html` links exists in `dist/`. The Build always emits `popup.css`, and Requirement 21.3 does not ask for this check.
+  - NOTE: the panel legends "Focus" and "Settings" (`h2`) are visible text that Requirement 1.4 does not list. They label the two sections for screen readers.
+  - NOTE: `TRY_IT_URL` is still `''`, so the popup shows no try-it link until the try-it-page spec sets the address.
+  - Checked and clean:
+    - Keyboard: the Tab order is button, slider, three switches, link, the same as the screen order. There is no `tabindex`, and the hidden slider is also disabled. Every control is native and named by its visible label.
+    - Focus: every focus outline is 2 px in the focus-ring colour with a dark outer ring, above 3:1 contrast. The switch draws its ring on the track.
+    - Signal text: the signal is shown as "Signal N of 100" in text, and the meter canvas is `aria-hidden`.
+    - Live regions: there are exactly two, the Status_Line and the Live_Region. The Live_Region changes at most once every 5000 ms.
+    - Motion and sound: there are no keyframes and no blinking, no sound API is used, and both `.calm` and `prefers-reduced-motion` turn transitions and animations off.
+    - Manifest V3: the permissions are still exactly `storage` and `alarms`. There is no inline script or handler, no `eval` or `new Function`, no network API and no `url(`.
+    - Product principles: there is no remote code, and the lettering and mast are our own.
+    - `focusAbandonedBy`: the reason is set only when a session is abandoned, cleared when one starts, kept unchanged by `settle`, and repaired to `null` beside any focus that is not abandoned.
+    - Build and Dist_Check: both are as the spec asks.
+- Decisions beyond the spec: Labels (the Stage_Name, legends and slider label) are held to the same 12 px minimum as body text, so that no text in the popup is smaller than 12 px. The scanlines were made lighter rather than moved under the text, so the text still reads as being on the glass.
+- Counterexamples and bugs: none from tests, because none were run. The two violations above were found by measurement and calculation. `tests/popup/static-files.test.ts` and `tests/popup/popup-scan.test.ts` do not check font sizes or scanline strength, and the edits add no colour literal, variable, `url(` or animation, so both should still pass. The operator still needs to run `npm test`, `npm run lint` and `npm run build` (tasks 17 to 19).
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent; the reviewer agent was unavailable, so the review was done by the task agent).
+
+## 2026-12-03
+
+- Spec and task: `popup`, task 16 (Record the work). This entry summarises tasks 1 to 15 of the `popup` spec. Tasks 17 to 20 are left for the operator.
+- Built:
+  - Lint: two blocks at the end of `eslint.config.js`. One covers `src/popup/**/*.ts` and bans the HTML-writing members, `eval`, `new Function` and `chrome`. The other covers the pure modules (`view-model.ts`, `text.ts`, `announcer.ts`, `palette.ts`) and also bans the DOM, timers, clocks, random sources, and imports from `platform/` or the DOM-using popup modules.
+  - Pure modules in `src/popup/`: `text.ts` (the text helpers), `view-model.ts` (`buildView`), `announcer.ts`, `palette.ts` and `try-it.ts` (`TRY_IT_URL`, still `''`).
+  - DOM side: `meter.ts` (Bitmap_Meter and bitmap title), `page.ts`, `controller.ts`, `main.ts`, `popup.html` and `popup.css`.
+  - Wiring: `action.default_popup` is `popup.html` in `public/manifest.json`, and the permissions are still exactly `storage` and `alarms`. `scripts/dist-check.mjs` has popup checks. `scripts/build.mjs` has a fourth pass that writes `popup.js`, `popup.html` and `popup.css`.
+  - Tests in `tests/popup/`: Properties 1 to 10 in `view-model.property.test.ts`, 11 in `announcer.property.test.ts`, 12 in `palette.property.test.ts`, and 13 to 15 in `focus-abandoned-by.property.test.ts`. Example tests cover text, view-model, announcer, palette, try-it, meter, page and controller. `static-files.test.ts` checks the HTML and CSS, `purity.test.ts` checks the pure modules, and `popup-scan.test.ts` scans the whole folder. Outside that folder: `FakeRuntime.respondWith` tests in `tests/platform/runtime.test.ts`, and popup cases in `tests/scripts/dist-check.test.ts`.
+  - Cross-spec change to extension-shell: `StoredState` gains `focusAbandonedBy` (`'cancel' | 'tracked-site' | null`), with `version` still 1. `freshState` sets it to `null`. `repairState` keeps a reason only beside an abandoned session. `settle` passes the field through unchanged. `reduceEvent` sets `cancel` when `cancel-focus` abandons a session, `tracked-site` when a Viewing report abandons one, and `null` when `start-focus` starts one. `FocusAbandonedBy` is exported from `src/engine/state.ts` and `src/engine/index.ts`.
+  - Existing tests updated for the field: `STATE_KEYS` in `tests/background/events.property.test.ts` and `tests/background/messages.property.test.ts`; the fresh-state and `VALID` expectations in `tests/engine/state.test.ts`; the `StoredState` literals in `tests/engine/settle.test.ts`, `tests/background/worker.test.ts`, `tests/content/shared/reading.test.ts` and `tests/content/shared/reading-source.test.ts`; `storedStateArb` and `junkValueArb` in `tests/engine/arbitraries.ts`; `runningStateArb` and `signalWithoutSession` in `tests/background/events.property.test.ts`; `readingAtSignal` in `tests/content/shared/reading.property.test.ts`; and the two-step check in `tests/engine/settle.property.test.ts`, which now compares the field too. New example tests went into `tests/engine/state.test.ts` and `tests/background/events.test.ts`. `tests/public/manifest.test.ts` now asserts `default_popup`.
+- Decisions beyond the spec:
+  - The design was extended with several pure helpers, so the DOM side can be tested without a DOM library:
+    - `pageUpdate(model)` returns what to write to each node. `apply` writes only nodes whose value changed, and redraws the meter only when `barCount` or `displayedSignal` changes.
+    - `PAGE_ORDER` lists the nodes in screen order. `PAGE_IDS`, `SWITCHES`, `sliderValueText` and `tryItHref` are also exported from `page.ts`.
+    - `meterPlan` and `titlePlan` return lists of whole-pixel rectangles, which the draw functions paint with `clearRect` and `fillRect` only. The scale is `round(cssScale × devicePixelRatio)`, and the canvas width is fixed to the width of "100".
+  - Palette: `palette.ts` exports `POPUP_TEXT_PAIRS`, `POPUP_FOCUS_PAIRS`, `paletteCssVariables()` and `contrastRatio`. The focus ring reuses the TV's #F2F5DC and adds a dark outer ring.
+  - CSS colours: every colour in `popup.css` is a `var(--br-…)` set on `main`. `color-mix` may mix only palette variables and `transparent`. `color-scheme: dark` paints the page dark before the script runs.
+  - `FakeRuntime.respondWith(responder)` lets tests answer messages. `respondWith(undefined)` clears the responder, and a set rejection still wins.
+  - The popup pass in the Build uses a small emit plugin, `popupStaticFiles()`. It calls `addWatchFile` in `buildStart`, and reads and emits `popup.html` and `popup.css` in `generateBundle`.
+  - Properties 13 to 15 live in `tests/popup/`, not in the engine or background test folders.
+  - No automated test runs the full Build. The Dist_Check cases cover the files it writes.
+  - Switch hold: a toggled switch shows its new value until its message settles or the next read is applied, whichever comes first. This is done in an `adjust(model)` step, and a token per toggle stops a late answer from releasing a newer hold.
+  - Slider throttle: the 100 ms limit is a window timed by a PageEnv interval, not by the clock. The window ends with a trailing send, and `change` sends the final value. The slider guard uses the `onSliderFocus` and `onSliderPointer` handlers and `apply(model, { keepSliderValue })`, and holds for 1000 ms after the last input.
+  - Page: `buildPage` takes an `HTMLElement` root instead of a `ParentNode`. The Status_Line is never `hidden` and uses an `is-empty` class instead. The Try_It_Link is created only for an absolute `https:` address. The panels have "Focus" and "Settings" `h2` legends. The not-loaded view is applied as soon as the controller starts.
+  - Engine and text: `reduceEvent` ends with a guard that sets the reason to `null` unless `focus` is abandoned. The Announcer lets its first change through at any clock reading. The text helpers clamp bad input instead of throwing. The start length is computed by multiplying first and then dividing.
+  - Tests:
+    - `configArb` varies only `focusSessionMinutes`, `demoMultiplier` and `focusBonus`.
+    - The purity scan blanks strings, and its threshold regex does not match `60_000`.
+    - `popup-scan.test.ts` allows `storage` only before `.get` or `.onChanged`.
+  - Dist_Check: the HTML is read with a regex scanner, not a parser. A remote or empty `script src` is reported, and so is a `default_popup` that is not a file name.
+  - From the review: no text is smaller than 12 px, and the scanlines darken by 18%.
+- Reviewer findings: the reviewer agent was unavailable because its permission request failed. The task agent did the review itself.
+  - VIOLATION, fixed in `popup.css`: several text styles were 11 or 11.5 px. They are now 12 px with a 15 px line height.
+  - VIOLATION, fixed in `popup.css`: the scanlines lowered the Stage_Name to about 3.6:1 contrast. They now darken by 18%, which gives about 4.8:1.
+  - Notes, not fixed:
+    - At device pixel ratios of 1.25 and 1.5 the meter is wider, so "Signal 100 of 100" may wrap. Task 20 should include a screenshot at that scale.
+    - Only about 16 px of height is spare in the worst case.
+    - Disabled controls are about 4.4:1 before the first read. WCAG exempts inactive controls.
+    - The switches show unchecked, and are disabled, until the first read lands.
+    - In demo mode the meter's number can change up to 4 times a second.
+    - The Focus_Control switches between a light and a dark key, but only on a user action or when a session ends.
+    - Three short transitions run while the Calm_Flag is off.
+    - The Announcer never changes again if its first clock reading is NaN.
+    - The Dist_Check does not check that `popup.css` is in `dist/`.
+    - The "Focus" and "Settings" legends are not listed in Requirement 1.4.
+    - `TRY_IT_URL` is `''`, so the popup has no try-it link yet.
+- Counterexamples and bugs:
+  - fast-check found no counterexamples, because no tests, lint or build were run in this session (file tools only). Every test is unverified until the operator runs tasks 17 to 19.
+  - Re-reading the files found these bugs, all in tests, and fixed them:
+    - Task 4.5: a duplicate import in `tests/popup/view-model.property.test.ts`.
+    - Task 9: two floating-point errors. The 9.6 example in Property 7 now uses a whole-number start, and the "eventually settles" clause of Property 11 now uses the Announcer's own subtraction.
+  - Task 2.1 expected the repair fixed-point and replay checks in `tests/background/events.property.test.ts` to fail until task 2.4. Task 2.4 should fix them.
+  - The fixed-seed coverage samples in that same file now draw different cases, and are still unchecked.
+- Other deviations:
+  - Checkpoints 9, 12 and 14 were re-reads of the files, not test runs.
+  - `src/popup/main.ts` has no test of its own.
+  - The README step of the manifest-save hook was skipped, because no README exists.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, hooks (the PostTaskExec build-log hook and the PostFileSave manifest check), sub-agents (spec task execution sub-agents; the reviewer agent was unavailable).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 1 (Add lint rules and ignores for the try-it page).
+- Built: `dist-demo/**` added to the top-level `ignores` in `eslint.config.js` (the list is now one entry per line, because it no longer fits in 100 columns), and `dist-demo/` added to `.gitignore`. Two flat-config blocks were added at the end of `eslint.config.js`. No existing block changed.
+  - The `src/demo/**/*.ts` block: `@typescript-eslint/no-restricted-imports` forbids the `chrome` module and `**/platform`, `**/background`, `**/intent`, `**/popup` (each with its `/**`) and `**/shared/selectors`. `no-restricted-globals` forbids `chrome` (kept, because this rule replaces the `src/**` block's rule for these files) and `eval`. `no-restricted-properties` forbids `innerHTML`, `outerHTML` and `insertAdjacentHTML` on any object, and `document.write`. `no-restricted-syntax` forbids assignments to `innerHTML` and `outerHTML` (dotted and string-keyed), `new Function(...)` and `Function(...)`, as in the popup block.
+  - The Pure_Demo_Modules block (the fourteen files named in the task): the same import list, plus the DOM-using content modules and the DOM demo modules (`painter`, `broadcast`, `feed`, `page`, `devices`, `page-controller`, `main`) by glob and by the sibling regex `^\./(painter|broadcast|feed|page|devices|page-controller|main)$`. `no-restricted-globals` forbids `chrome`, `eval`, `window`, `document`, `location`, `navigator`, `matchMedia`, `crypto`, `requestAnimationFrame`, `setTimeout`, `setInterval` and `performance`. `no-restricted-properties` forbids `Date.now`, `performance.now`, `Math.random` and the four HTML members. It does not set `no-restricted-syntax`, so the first block's rule still applies.
+- Decisions beyond the spec:
+  - The content-module list also forbids `**/shared/reading-source`, `**/shared/report`, `**/shared/page` and `**/shared/start`, the other DOM- or Chrome-facing shared modules that the effects lint block already treats as not pure. It also lists `**/content/tv` and `**/content/phone` without `/**`. None of the allowed pure shared modules (`stages`, `reading`, `effects-model`, `calm`, `hiss-gain`, `bitmap-font`, `colour`, `layout`) is matched.
+  - Member access to the HTML members is reported by `no-restricted-properties` only (which also covers string keys and destructuring), and `no-restricted-syntax` names only the assignments, as in the popup block, so no use is reported twice.
+  - The sibling regex is anchored at both ends, so `./feed-data` and `./page-model` stay allowed.
+- Counterexamples and bugs: None. I have not run lint or tests in this session (file tools only); `npm run lint` still needs to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 2.1 (Implement the page options and the demo test arbitraries).
+- Built: `src/demo/options.ts` with `DisplayMode`, `PageOptions`, `OPENING_SIGNAL` (45), `SIGNAL_GRAMMAR`, `parseOptions` and `formatOptions` as in the design. `tests/demo/arbitraries.ts` re-exports `PROPERTY_RUNS`, `validConfigArb` and `anySignalArb` from the engine arbitraries and `signalArb` from the content arbitraries, and adds `queryStringArb` and `pageOptionsArb`. `tests/demo/options.test.ts` holds the example tests from the task, including the 24-address screenshot list (signals 90, 70, 50, 30, 10 and 0, in `tv` and `phone`, with and without `calm`).
+- Decisions beyond the spec:
+  - The parser and the formatter share one private `sanitiseOptionSignal` (NaN as null, clamp, `Math.floor(x + 0.5)`, -0 as 0), so the two cannot round differently.
+  - `formatOptions` writes `mode` only for exactly `tv` or `phone`, so a mode outside the type at run time is treated as `both` and the output still parses back.
+  - `queryStringArb` also generates percent-encoded names (`%73ignal`, which decodes to `signal`), entries with no `=` and entries with a second `=`, signs with long digit runs of up to 400 digits (overflow to Infinity), `String` of any double (exponent forms), and calm and mode near misses (`true`, `01`, `%31`, `TV`, `tv `).
+  - The screenshot list takes its signals from `STAGE_MIDPOINTS` in `tests/content/arbitraries.ts`.
+- Counterexamples and bugs: None. I have not run lint or tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 2.2 (Write property test for URL option parsing (Property 1)).
+- Built: `tests/demo/options.property.test.ts`, tagged "Feature: try-it-page, Property 1: URL option parsing is total and bounded", with `numRuns: PROPERTY_RUNS` over `queryStringArb`. It holds a reference model of the Options_Parser written in the test, and three checks: `parseOptions` equals the model (and never gives -0); `signal` is null or a whole number 0..100, with `calm` a boolean and `mode` one of the three Display_Modes; and adding one leading `?` to a string that has none gives the same Page_Options.
+- Decisions beyond the spec:
+  - The model shares no code with `src/demo/options.ts`. It checks the Signal_Grammar with a hand-written character scanner instead of `SIGNAL_GRAMMAR`, splits on `&` with a manual scan, clamps with comparisons instead of `Math.min`/`Math.max`, and records the first value per name in a `Map`. Percent-decoding still uses `decodeURIComponent`, because the requirement names URL percent-decoding.
+  - The leading-`?` check uses `fc.pre` to skip strings that already start with `?`, because stripping one `?` from `??x` changes the meaning.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 6.1 (Implement the Rule_Texts).
+- Built: `src/demo/rules.ts` with `decimalText`, `ruleTexts`, `decayNote` and the frozen `HOW_IT_WORKS_FACTS`, using the design's exact sentences. `decimalText` returns `String(n)` when it has no exponent and otherwise moves the decimal point of the shortest round-trip mantissa, so 1e21 gives 22 digits and 1.5e-7 gives "0.00000015". It writes -0 and non-finite inputs as "0". `tests/demo/rules.test.ts` holds the task's example tests: the four DEFAULT_CONFIG sentences, the required phrases of each rule, `decayNote` with "60 times faster", `decimalText` of 1e21, 1.5e-7, -1.5e-7, 2.50, -0 and non-finite inputs, and the three fixed sentences.
+- Decisions beyond the spec:
+  - "point" is singular exactly when the number is 1 in every rule (passive, intentional, away and the focus bonus), not only in the away rule. The design names the away rule because it is the only one that reads 1 with DEFAULT_CONFIG, and "1 points" would be wrong English in the others. The DEFAULT_CONFIG sentences are unchanged.
+  - `decayNote` uses curly quotes around "Watch it decay", as written in the design's doc comment.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 3.1 (Implement the playback).
+- Built: `src/demo/playback.ts` with `PlaybackPhase`, `HOLD_MS` (8000), `MAX_CLOCK_STEP_MS` (250), `PlaybackTimes`, `playbackTimes`, `PlaybackSample`, `playbackAt`, `PlaybackClock`, `startPlaybackClock` and `stepPlaybackClock`, as in the design. Each sample is one `advanceSignal` call from the start of its phase with `demoMode: true`. `tests/demo/arbitraries.ts` gains `clockArb(config)`, `FrameCall` and `frameSequenceArb`; the existing exports are unchanged. `tests/demo/playback.test.ts` holds the example tests. I checked the DEFAULT_CONFIG numbers by hand: passive 4/min × 60 is 240 points a minute, so 100 points take 25 000 ms; away 1/min × 60 is 60 points a minute, so 100 points take 100 000 ms; with the 8000 ms hold the totals are 25 000, 33 000 and 133 000 ms.
+- Decisions beyond the spec:
+  - `clockArb` is a function of the configuration (`clockArb(config)`), because its phase boundaries depend on the config. Task 3.2 uses it as `validConfigArb.chain((config) => clockArb(config)...)`.
+  - The `done` check comes first in `playbackAt`, so +Infinity is `done` even when totalMs is Infinity (a refill rate of 0). Any finite reading in that case stays in `refill`.
+  - A non-finite frame time adds nothing and clears `lastFrameMs`, so the next visible frame adds nothing too, as Property 5 asks. A backwards finite time adds nothing and records the time, as the design says. A stored `lastFrameMs` that is not finite counts as no frame.
+  - The task's example "a clock stepped 0 → 16 → 32 ms visible gives 16 ms" is read as a fresh clock (at 0) stepped to frames at 16 and 32 ms. The first frame only records its time, so the total is 16 ms. The test also checks that frames at 0, 16 and 32 ms give 32 ms.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 7.1 (Implement the Page_Palette and the shape types).
+- Built: `src/demo/palette.ts` with the frozen `PAGE_PALETTE` (declared `as const satisfies Record<string, Rgb>`, 84 kebab-case names, each parsed with `rgbFromHex`), `PageColourName`, `AvatarColourName`, `PAGE_COLOURS`, `TEXT_PAIRS` (15 pairs, 5.4:1 or more by hand), `FOCUS_PAIRS` (6 pairs, 5.2:1 or more) and `AVATAR_PAIRS` (12 pairs, 4.4:1 or more). The groups are the night page and controls, the walnut TV cabinet with brass knobs and grille, the slate phone with a pale LCD screen and feed inks, the Broadcast (five indigo-to-violet sky bands, stars, moon with shade and halo, silvery-blue clouds, teal hills with a sea-green ridge line, town and lit windows, ghost with glow and eyes, deep blue caption bar with teal stripe and cream text, pumpkin), ten `avatar-` colours and twenty `photo-` colours. `src/demo/shapes.ts` holds the `ShapeColour` and `Shape` types only. `tests/demo/palette.test.ts` checks that `PAGE_COLOURS` holds every palette value and nothing else, that no two names share a value, that every pair names palette colours, that amber is drawn against the page and the panel, and that every Avatar pair is two different `avatar-` colours.
+- Decisions beyond the spec:
+  - Names are kebab-case (`page-bg`, `avatar-teal`) so `styles.css` can use the same names as custom properties and the Avatar colours carry the `avatar-` prefix.
+  - The amber focus ring is too light for the pale LCD (about 1.2:1), so the palette adds `focus-ring-lcd` (#6B4A0E, a dark amber at hue 39°) for any ring drawn on the LCD. The phone bezel is kept dark (#3E4652, lighter than the body) so the Sample_Feed's amber outline, which sits outside the feed on the bezel, has 5.2:1.
+  - Every warm colour, including the walnut woods, sits at a hue of 35° to 50°. Walnut is usually nearer 25°, but the task asks for 35° to 50°, and at low lightness these still read as dark walnut.
+  - `AVATAR_PAIRS` (pre-checked background and figure pairs) is exported from the palette so task 9.2 picks from it. Pairs under 3.8:1 by hand (teal with sky, moss with sky, gold or lilac) were left out to keep a margin.
+  - The design's prose names a violet caption bar and navy sky; the caption bar is deep blue (#123C8C) and the sky runs from indigo to violet, as the task brief asks. Four saturated scene colours at least 30° apart: moon 46°, hill-line 172°, caption-bar 219°, sky-5 271°.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 2.3 (Write property test for the options round trip (Property 2)).
+- Built: a `Property 2: Formatting options round-trips` block at the end of `tests/demo/options.property.test.ts`, tagged "Feature: try-it-page, Property 2: Formatting options round-trips", with `numRuns: PROPERTY_RUNS`. Three checks: over `pageOptionsArb`, `formatOptions` gives `''` for the default options and otherwise starts with `?` and holds `signal=`, `calm=1` and `mode=` exactly when signal is not null, calm is true and mode is not `both` (6.8); over `pageOptionsArb`, `parseOptions(formatOptions(o))` deep-equals `o` (6.9); over `queryStringArb`, `parseOptions(formatOptions(parseOptions(s)))` deep-equals `parseOptions(s)` (6.10). The Property 1 tests are unchanged; only the imports gained `formatOptions` and `pageOptionsArb`.
+- Decisions beyond the spec: the design's single Property 2 is split into three `it` blocks, one per requirement, so a failure names the clause that broke.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 3.2 (Write property test for the playback following the engine (Property 3)).
+- Built: `tests/demo/playback.property.test.ts` with a `describe('playback properties')` block that tasks 3.3 and 3.4 can extend. The Property 3 test is tagged "Feature: try-it-page, Property 3: Decay playback follows the engine and is total", runs `numRuns: PROPERTY_RUNS` over `validConfigArb.chain((c) => clockArb(c).map((t) => [c, t]))`, and checks: the signal is finite in 0..100; `playbackAt` deep-equals an expected sample built in the test from the four phase rules and `advanceSignal`; a negative or NaN reading gives the same sample as 0; `playbackAt(config, 0)` is signal 100 in `drain`; `drainMs` is finite and above 0; `holdEndMs − drainMs` is `HOLD_MS` (8000); and `totalMs` is Infinity when the refill rate is 0.
+- Decisions beyond the spec:
+  - The expected sample treats +Infinity as `done` even when `totalMs` is Infinity (refill rate 0), as `playbackAt` documents; `Infinity >= Infinity` gives this without a special case. Finite readings past the Hold_Phase then stay in `refill` at signal 0.
+  - The 8000 ms Hold_Duration is checked within `holdEndMs × Number.EPSILON`, because `drainMs + 8000` is rounded when `drainMs` is not a whole number (it reaches 6e9 ms with a 0.001 drain rate).
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 9.1 (Implement the Sample_Post data).
+- Built: `src/demo/feed-data.ts` with `PhotoKind` (`moon-over-roofs`, `loaf`, `kite`, `cat-on-sill`), the `SamplePost` interface (`name`, `handle`, `age`, `text`, `photo`, `photoAlt`) and `SAMPLE_POSTS`: the nine Hollowmere posts of the design's table with their texts unchanged, ages from "2m" to "8h" newest first, and an `alt` description for each of the five photos. `tests/demo/feed-data.test.ts` checks nine posts with five photos covering all four kinds; every text non-empty and at most 140 characters; every handle unique, lower case and starting with `@`; every age of the form digits plus `m` or `h`; `photoAlt` non-empty exactly when there is a photo and `null` otherwise; no URL, digit, like-count word or heart in any text; and none of 29 real broadcaster, phone maker, carrier, social network and video site names (the task 14.2 list plus YouTube, Instagram, Reddit, WhatsApp, Google and Android) as a whole word, in any case, in any name, handle, text or alt.
+- Decisions beyond the spec:
+  - `PhotoKind` lives in `feed-data.ts`, as tasks 9.1 and 9.2 say; the design's code sketch puts it in `photo.ts`, which will import it from here.
+  - `photoAlt` is `string | null`, `null` exactly for text-only posts, matching the design's data-model table.
+  - The two `moon-over-roofs` posts get different `alt` texts, both describing a moon over roofs.
+  - The like-count check rejects any digit in a post text, which the design's texts already avoid (numbers are written as words).
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 4.1 (Implement the Page_Model).
+- Built: `src/demo/page-model.ts` with `STAGE_NAMES`, `PictureKind`, `PageState`, `PageView`, `shownSignal`, `stageName` and `pageModel`, as in the design, plus the six fixed sentences as exported constants (`DRAIN_STATUS`, `HOLD_STATUS`, `REFILL_STATUS`, `IDLE_STATUS`, `REDUCED_MOTION_NOTE`, `CANVAS_SOUND_NOTE`). `shownSignal` sanitises with the engine's `sanitiseSignal`, then gives 0 at exactly 0, 1 above 0 and below 1, and `Math.floor` otherwise. Stages come only from `stageForSignal`, the Live_Reading only from `readingForSignal` and the Calm_Flag only from `calmFlag`. The module holds no threshold literal. `tests/demo/arbitraries.ts` gains `pageStateArb`, and the existing exports are unchanged. `tests/demo/page-model.test.ts` holds the task's example tests: 45 gives "Signal 45 of 100, Poor", 0.4 gives 1 and Failing, 0 gives Off-air, NaN gives 100 and Clear, `pending` disables the Sound_Switch with no note, and `phone` mode hides the TV and the Sound_Switch. It also checks each Playback phase, the canvas note, the calm flag and that the input is not mutated. The comparison test against the popup's `displayedSignal` runs on `signalArb` samples when `src/popup/text.ts` exists, which it now does.
+- Decisions beyond the spec:
+  - The six sentences are exported, so the example tests and the later property tests can compare against one copy.
+  - `liveReading` is a frozen copy of `readingForSignal(shown)`, as the design's invariant says. It still deep-equals `readingForSignal(shown)`.
+  - While the picture is `pending` with the Sound_Switch on, `videoMuted` is false and `muteSound` is true, following the design's formulas (`videoMuted = !soundSwitch`, `muteSound = !soundSwitch || picture !== 'video'`).
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 8.1 (Implement the Scene_Model).
+- Built: `src/demo/scene.ts` with `BROADCAST_SIZE` (640 × 480), `BROADCAST_LOOP_MS` (24 000), `CALM_SCENE_MS` (12 000), `CAPTION`, `SceneElement` and `sceneAt`. The scene, back to front: `sky` (five stepped bands `sky-1` to `sky-5`, each reaching into the band above in two dithered strips at alpha 0.25 and 0.5); `stars` (52 fixed stars from a fixed `Math.imul` generator run once at load, 1 × 1 and 2 × 2 pixels plus a few four-point sparkles, none inside the moon); `moon` (a 46 px warm disc at (488, 108) with four concentric `moon-halo` ellipses at alpha 0.04 to 0.11 and five `moon-shade` craters); `hills` (far `hill-far` and near `hill-near` ridges, each with a `hill-line` ridge band, and the town of Hollowmere: six crooked houses, a church with a steeple, a chimney, a lone farmhouse, thirteen `window-glow` windows and three pumpkins); `cloud-a` (a faint far streak, 24 000 ms), `cloud-b` (a cumulus at the moon's height that passes in front of it, 24 000 ms) and `cloud-c` (a bigger mirrored cumulus, 12 000 ms), each made of overlapping `cloud-shadow`, `cloud` and `cloud-light` ellipses; `ghost` (two low-alpha `ghost-glow` ellipses, one polygon body with a domed head and a four-scallop hem, two eyes and a small round mouth); and `caption` (drop shadow, `caption-stripe` top stripe and left tab, `caption-bar`, "CH 13 HOLLOWMERE" at scale 3 in amber, "Moon Watch, live till dawn" at scale 2 in `caption-text`, and a crescent mark cut from a moon disc). `tests/demo/scene.test.ts` checks the size and loop length, the element order, that every caption character has a glyph and the caption shapes draw both lines, that four saturated scene colours (saturation above 0.25) differ pairwise in hue by at least 30°, that the ghost is fully inside and under 6% of the picture at `CALM_SCENE_MS`, and that NaN and Infinity count as 0 and the scene repeats after one loop.
+- Decisions beyond the spec:
+  - The ghost crosses every 12 000 ms, twice per Broadcast_Loop, instead of once as the design's prose says. With one crossing per 24 000 ms period, a loop window that starts mid-crossing sees the ghost wholly right and then wholly left, never left then right, so Property 12 ("wholly left at some time in [s, s + L) and wholly right at a later time") would fail for those starts. With a 12 000 ms crossing every 24 000 ms window holds one whole crossing. The crossing is offset by 6000 ms so the ghost is centred at phase 0 and at `CALM_SCENE_MS`. Requirement 10.4 asks for at least one crossing, so it still holds.
+  - The bob and the alpha share one 6000 ms sine, so the ghost is brightest at the top of its bob.
+  - The channel line is amber and the programme line cream, following the palette's note and `TEXT_PAIRS` (amber on caption-bar 5.6:1, caption-text on caption-bar 9.3:1).
+  - The Bitmap_Font has lower case and the comma, so the design's programme line is used as written.
+  - Worst-case change per 333 ms, worked by hand: clouds keep one colour and alpha, so their composited luminance never changes (the fastest moves about 26 px); the ghost moves about 23 px and bobs at most 2.8 px, and its alpha changes by at most 0.1 × 2π × 333 / 6000 ≈ 0.035, which moves its luminance over the sky by about 0.045, under 0.1. The ghost's shapes fit a 96 × 108 px box, 3.4% of the picture.
+  - Every position is a function of the whole-number phase alone (`((floor(t) mod L) + L) mod L`, giving 0 rather than −0), so the loop equality is exact.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 7.2 (Write property test for the palette (Property 16)).
+- Built: `tests/demo/palette.property.test.ts`, tagged "Feature: try-it-page, Property 16: The Page_Palette is safe to look at and legible", with `numRuns: PROPERTY_RUNS`. Over `fc.constantFrom(...PAGE_COLOURS)`, no colour is Saturated_Red (18.3). Over `fc.constantFrom(...TEXT_PAIRS)`, the WCAG 2 contrast ratio, computed in the test as (lighter + 0.05) / (darker + 0.05) from `relativeLuminance`, is at least 4.5:1 (16.7). Over `fc.constantFrom(...FOCUS_PAIRS)` it is at least 3:1 (16.2). A fourth check pins the two tightest pairs to their hand-worked ratios.
+- Decisions beyond the spec:
+  - I recomputed the tightest ratios by hand from the hex values. feed-ink-muted #435238 has L 0.0751 and phone-screen #C9D6AE has L 0.6357, giving 5.48:1. amber #F2B54A has L 0.5242 and phone-bezel #3E4652 has L 0.0601, giving 5.21:1. amber on caption-bar #123C8C (L 0.0525) gives 5.60:1. All three pass with a margin. The warm colours closest to the red range (pumpkin, photo-crust and tv-wood-dark) all sit at about 36°, outside 330° to 30°.
+  - `AVATAR_PAIRS` is not checked here. Property 16 covers only PAGE_COLOURS, TEXT_PAIRS and FOCUS_PAIRS, and Property 15 (task 9.3) covers Avatar contrast.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only). `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 6.2 (Write property test for the rule texts (Property 10)).
+- Built: `tests/demo/rules.property.test.ts`, tagged "Feature: try-it-page, Property 10: The rule texts carry the configured numbers", with `numRuns: PROPERTY_RUNS`. The first check runs over `validConfigArb`: `ruleTexts` gives four sentences in the order passive, intentional, away, focus (each checked by its opening words); rules 0 to 2 contain `decimalText` of their rate followed by " point"; rule 3 contains `decimalText(focusSessionMinutes)` followed by "-minute" and `decimalText(focusBonus)` followed by " point"; and `decayNote` contains "runs N times" with `decimalText(demoMultiplier)`. The second check runs over finite doubles (any double in ±`Number.MAX_VALUE`; fixed edges with their negatives: 0, -0, 1e-7, 1.5e-7, 1.5e-300, 5e-324, the smallest normal, 5e20, the largest double below 1e21, 1e21, 1.2345e21, 1.7976931348623157e308 and others; and `De` for digits 1 to 9 and exponents -323 to 307): `decimalText(n)` matches `/^-?\d+(\.\d*[1-9])?$/`, `Number(decimalText(n)) === n`, and -0 gives "0".
+- Decisions beyond the spec:
+  - The rule checks look for "N point", which covers both "1 point" and "N points", so they do not depend on the singular rule.
+  - The generated `De` values stop at exponent 307, because 2e308 and above overflow to Infinity and are not finite.
+  - `src/demo/rules.ts` is unchanged. Re-reading `decimalText`: `String(n)` uses an exponent only when the decimal exponent is at least 21 or at most -7, so the shortest digits (at most 17, never ending in 0) always land wholly left of the point (padding zeros on the right, giving an integer) or wholly right of it (`0.` plus zeros plus the digits, ending in a non-zero digit); the middle branch is never reached from exponent form. `Number("+21")` reads the exponent sign correctly. `Number` parses long decimal strings with correct rounding, so 5e-324 (324 fraction digits) and 1.7976931348623157e308 (309 integer digits) read back exactly.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 4.2 (Write property test for the Decay_Button and Playback_Status (Property 7)).
+- Built: `tests/demo/page-model.property.test.ts` with one `describe('Page_Model properties')` and shared imports (`fast-check`, `vitest`, `pageModel`, `PROPERTY_RUNS` and `pageStateArb`), so tasks 4.3 and 4.5 can add Properties 8 and 6 inside it. Property 7 is tagged "Feature: try-it-page, Property 7: The Decay_Button and the Playback_Status follow the Playback" and runs `numRuns: PROPERTY_RUNS` over `pageStateArb`. `decayLabel` must be "Stop" exactly in `drain`, `hold` and `refill`, and "Watch it decay" for `null` and `done`. `playbackStatus` must be the drain, hold or refill sentence for those phases and "Drag the signal, or watch it decay." otherwise.
+- Decisions beyond the spec:
+  - The four sentences and both labels are written literally in the test, not imported from `page-model.ts`, so a wrong constant in the source would be caught.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 3.3 (Write property test for playback monotonicity (Property 4)).
+- Built: a Property 4 test inside the existing `describe('playback properties')` in `tests/demo/playback.property.test.ts`, tagged "Feature: try-it-page, Property 4: Decay playback never runs backwards and ends within its duration", with `numRuns: PROPERTY_RUNS`. For each `validConfigArb` configuration it draws two readings from `clockArb(config)`, keeps only finite readings of at least 0, and orders them so t1 ≤ t2. It checks that the phase at t2 is the same as or later than at t1 (drain, hold, refill, done); that the signal does not rise between two drain samples or fall between two refill samples; that `totalMs` equals `drainMs + HOLD_MS + Refill_Duration` (Refill_Duration recomputed in the test, Infinity at a refill rate of 0); and, when `totalMs` is finite, that a reading of `totalMs + d` (d = 0, tiny, any finite double or Infinity) is `done` with signal 100. Property 3 is unchanged; the import gained `type PlaybackPhase`.
+- Decisions beyond the spec:
+  - I checked by reading that the property holds exactly in floating point, with no tolerance. `advanceSignal` is built only from monotone, correctly rounded steps: `sanitiseElapsedMs` (`v > 0 ? v : 0`), multiplying by a demo multiplier of at least 1, `Math.min` with the 365-day cap, dividing by 60000, multiplying by a non-negative rate, adding to a fixed start signal, then clamping to 0..100. `t − holdEndMs` is monotone in t too. So drain samples never rise and refill samples never fall as t rises.
+  - The `totalMs` equality is exact because the test repeats `rangeDurationMs`'s operations in the same order. When `totalMs` is Infinity, the after-the-end reading is skipped, since no finite reading reaches it. Property 3 already covers +Infinity being `done`.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 5.1 (Implement the Stage_Announcer).
+- Built: `src/demo/announcer.ts` with `STAGE_ANNOUNCE_INTERVAL_MS` (1000), `StageAnnouncerState`, `StageAnnounceResult`, `startStageAnnouncer()` (`text` "" and `changedAtMs` -Infinity) and `announceStage(state, want, nowMs)`, which changes exactly when `want` differs from the held text, `nowMs` is finite and at least 1000 ms have passed since the last change; otherwise it returns the same state object. `tests/demo/arbitraries.ts` gains `AnnounceCall` and `announceSequenceArb`: a first call with a stage text, then up to 60 calls whose time grows by 0, by under 1000 ms, by exactly 16.7, 999, 999.999, 1000, 1000.001 or 1001 ms, or by 1000 to 600 000 ms, each keeping the previous text or picking any of the six "Stage: <Stage_Name>" texts (built from `STAGE_NAMES`). The existing exports are unchanged. `tests/demo/announcer.test.ts` holds the task's example tests: the first call changes, the same text never changes, a new text 999 ms after the last change is held and goes through at 1000 ms, and a NaN time never changes after the first call.
+- Decisions beyond the spec:
+  - The rule has no first-call special case, unlike the popup's `announce`. A finite `nowMs` minus -Infinity is +Infinity, which passes the interval, so the first finite call always changes. A NaN or ±Infinity time never changes, even on the first call, so a stored `changedAtMs` is always finite (or the starting -Infinity). This follows the design's "nowMs is finite" clause.
+  - The first call changes only for a non-empty text, since "" equals the starting text; the page only ever announces "Stage: <Stage_Name>".
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 8.4 (Implement the Broadcast draw gate and the picture decision).
+- Built: `src/demo/draw-gate.ts` with `BROADCAST_MIN_INTERVAL_MS` (1000 / 30), `STILL_REFRESH_MS` (1000), `PICTURE_WAIT_MS` (2000), `shouldDrawBroadcast(lastDrawMs, nowMs, calm)`, the `PictureFacts` interface (`captureOk`, `playing`, `readyState`, `waitedMs`) and `pictureKindAt(facts)`, which returns the Page_Model's `PictureKind`. `shouldDrawBroadcast` returns false for any non-finite `nowMs`, true for the first finite frame, and otherwise true exactly when `nowMs - lastDrawMs` reaches the interval (1000 ms when calm), so repeated and backwards times never draw. `pictureKindAt` gives `canvas` for a failed capture, then `video` for `playing` with `readyState` at least 2, then `canvas` once `waitedMs` reaches 2000 ms, else `pending`. `tests/demo/draw-gate.test.ts` holds the task's example tests plus non-finite, repeated and backwards frames and `readyState` 1.
+- Decisions beyond the spec:
+  - A non-finite `lastDrawMs` counts as no previous draw. The caller only ever records accepted, finite times, so Property 14 still holds, and the function stays total.
+  - The video check comes before the timeout check, so a video that is already playing at the moment the wait ends is still chosen. The caller (`broadcast.ts`) keeps the first non-`pending` answer, as the doc comment says.
+  - `HAVE_CURRENT_DATA` is a module constant (2), because the pure module may not read `HTMLMediaElement`.
+  - The 1000/30 ms example uses a last draw at 0, so the subtraction is exact; with a non-zero last draw, `(a + 1000/30) - a` can round below 1000/30.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 8.2 (Write property test for the Broadcast loop (Property 12)).
+- Built: `tests/demo/scene.property.test.ts` with three Property 12 tests at `PROPERTY_RUNS`. For any number (any double, NaN, ±Infinity, -0, `MAX_VALUE`, safe integers), `sceneAt` returns, every element colour is a `PAGE_COLOURS` value, every shape colour is a `PAGE_PALETTE` name, and a second call deep-equals the first. For whole-number `t` with `|t| + L <= MAX_SAFE_INTEGER` (small, full safe range and edge values), `sceneAt(t + L)` deep-equals `sceneAt(t)`. For any such whole-number loop start `s`, sampling the ghost's horizontal bounding box every 100 ms across `[s, s + L)` finds a time where it is wholly left of the picture (right edge <= 0) and a later time where it is wholly right (left edge >= 640). The test also checks `BROADCAST_LOOP_MS` is a whole number from 10 000 to 60 000.
+- Decisions beyond the spec:
+  - The crossing check samples instead of solving. Worked from `scene.ts`: the ghost is wholly left for phases 0 to 742 ms and wholly right for 11 258 to 11 999 ms of each 12 000 ms crossing, so a 100 ms step cannot miss either run, and a crossing that starts in `[s, s + 12 000)` always ends inside the window.
+  - A throw from `sceneAt` fails the property directly, with no separate `not.toThrow` wrapper.
+  - The file is left ready for task 8.3 to add a Property 13 `describe` block.
+- Counterexamples and bugs: None found by reading. `src/demo/scene.ts` meets the property as written and was not changed. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the design's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 4.3 (Write property test for the calm, sound and mode settings (Property 8)).
+- Built: a Property 8 test inside the existing `describe('Page_Model properties')` in `tests/demo/page-model.property.test.ts`, tagged "Feature: try-it-page, Property 8: Calm, sound and Display_Mode settings are applied as stated", with `numRuns: PROPERTY_RUNS` over `pageStateArb`, any `hissLevel` (0..1, its ends, out of range, NaN, ±Infinity, any double) and any muted, paused, mute-setting and visibility flags. It checks `calm` against `calmFlag`, the reduced-motion note and the canvas note (both written literally), `videoMuted`, `muteSound`, `soundDisabled`, `showTv`, `showPhone` and `showSound`. For the Hiss it checks that `hissGain` at volume 0.5 with any flags is finite, at least 0 and at most 0.15, and that with `muted` set to the view's `videoMuted` and `muteSetting` set to the view's `muteSound` it is 0 whenever either is true. Property 7 is unchanged; the imports gained `calmFlag` and `hissGain`.
+- Decisions beyond the spec:
+  - The "0 whenever muteSound or videoMuted" half feeds `videoMuted` in as the video's `muted` flag and `muteSound` in as the mute setting, which is how the page passes them; `paused` and `visible` stay arbitrary.
+  - I checked the 0.15 bound by reading `hissGain`: the gain is `HISS_MAX (0.3) × clamp01(hissLevel) × clamp01(volume)`, with non-finite values as 0. At volume 0.5 the largest value is 0.3 × 1 × 0.5. Halving a double is exact, and half of the double 0.3 is the same double as 0.15, so the bound holds in floating point with no tolerance.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 4.4 (Implement `deviceFrame`).
+- Built: `src/demo/device-frame.ts` with `deviceFrame(model, view, nowMs)` and its result type `DeviceFrame`. It calls `modelFrame(model, view.liveReading, nowMs)` once and returns `out.model` with the FrameInput `{ reading, showControl, idle }` from `modelFrame` plus `calm` and `muteSound` from the PageView. It imports only `effects-model.ts`, the `FrameInput` type from `renderer-types.ts` and the `PageView` type, which the pure demo lint block allows. `tests/demo/device-frame.test.ts` holds the task's example tests: two fresh models given one view (four page states, including calm, sound on, the canvas picture and signals 0 and 100) get equal `reading.stage`, `calm` and `muteSound`, matching the view; for a fresh, a framed and a used model, the result deep-equals what a direct `modelFrame` call gives and keeps the model's `antenna` object. It also checks that a fresh model at signal 100 gives an idle input with no control, and that frozen inputs are not changed.
+- Decisions beyond the spec:
+  - The return type is a named, exported `DeviceFrame` interface instead of the design's inline object type, so `devices.ts` can name it. The shape is the same.
+  - "The returned model is the one `modelFrame` returned" is checked with deep equality, since `modelFrame` builds a new model object on each call and the function is pure.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 3.4 (Write property test for the Playback_Clock (Property 5)).
+- Built: a Property 5 test inside the existing `describe('playback properties')` in `tests/demo/playback.property.test.ts`, tagged "Feature: try-it-page, Property 5: The Playback_Clock counts only visible time", with `numRuns: PROPERTY_RUNS` over `frameSequenceArb`. Starting from `startPlaybackClock()` (checked to be elapsed 0 with no frame), it applies `stepPlaybackClock` to each call in order and checks: the input clock is not mutated; `elapsedMs` is finite, at least 0, never decreases and grows by at most `MAX_CLOCK_STEP_MS`; a hidden call or a non-finite `nowMs` adds nothing; the first visible call at the start, after a hidden call or after a non-finite time adds nothing, and so does a backwards time; any other visible call adds exactly `min(nowMs − previous nowMs, MAX_CLOCK_STEP_MS)`. Properties 3 and 4 are unchanged; the imports gained `MAX_CLOCK_STEP_MS`, `startPlaybackClock`, `stepPlaybackClock`, `type PlaybackClock` and `frameSequenceArb`.
+- Decisions beyond the spec:
+  - The step bound is checked as `next ≤ previous + MAX_CLOCK_STEP_MS` and `next ≥ previous`, not on the difference `next − previous`, because that subtraction can round to slightly above 250. Floating-point addition is monotone, so the sum form holds exactly.
+  - The test adds the exact amount for an ordinary visible step, so a Playback resumes from where it paused (the design's closing sentence) and visible time is not dropped. A huge finite gap whose difference overflows to Infinity still gives 250.
+- Counterexamples and bugs: None found by reading. `src/demo/playback.ts` was not changed. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 8.3 (Write property test for the Broadcast never flashing (Property 13)).
+- Built: a Property 13 `describe` block at the end of `tests/demo/scene.property.test.ts`, tagged "Feature: try-it-page, Property 13: The Broadcast never flashes", with two tests at `PROPERTY_RUNS`. For any whole-number `t`, every element of `sceneAt(t)` is matched by name with the same element in `sceneAt(t + 333)`; its colour composited over the sky colour (`sky-3`, the sky element's colour) at its alpha must change Relative_Luminance by at most 0.1, and so must every shape, matched by index (same colour name), composited over the sky at the shape's own alpha. The ghost's bounding box over all its shapes, glow included and not clipped to the picture, must be at most 6% of 640 × 480 at `t` and `t + 333`. The Property 12 tests and the shared helpers (`ghostOf`, `L`, `wholeTimeArb`) are unchanged; the import of `Rgb` now also brings in `relativeLuminance`.
+- Decisions beyond the spec:
+  - Compositing is the sRGB "over" mix per channel, as the canvas draws it, then `relativeLuminance`.
+  - Element names and order are checked equal in both frames, so a missing or renamed element fails instead of being skipped.
+  - The time generator adds whole-number times at phases L − 333 to L − 1 of loops −1000 to 1000, so the second frame always crosses the loop wrap in those cases. Only the ghost's alpha changes over time, and it depends on sin(2πp / 6000) with 6000 dividing L, so it is continuous across the wrap. The ghost's jump from right to left at the end of each crossing happens off-screen and changes position only, not luminance, which is all this property checks.
+  - Worked by hand: the ghost's alpha changes by at most about 0.035 per 333 ms, and the ghost over `sky-3` changes luminance by about 1.3 per unit of alpha, so about 0.045. The glow shapes change less, and the eyes, clouds and fixed elements do not change. The ghost box is 96 × 108 = 10 368 px², 3.4% of the picture against a limit of 18 432 px².
+- Counterexamples and bugs: None found by reading. `src/demo/scene.ts` meets the property and was not changed. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the design's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 9.2 (Implement the Avatar and Feed_Photo geometry).
+- Built: `src/demo/avatar.ts` with `hashHandle` (FNV-1a 32-bit over UTF-16 code units, `Math.imul`) and `avatarShapes(handle)`. The hash is split by successive division into a pair from `AVATAR_PAIRS` (12), a main figure (10: circle, ring with a centre dot, diamond, triangle, three slanted stripes, half-moon, quartered square, plus, four dots, hourglass), a quarter turn (4), a size (0.88, 0.94, 1 or 1.06) and a corner accent (6, two of them "none": two corner dots, four corner dots, two corner wedges, an edge bar). The accent colour is another figure colour paired with the same background, or the main one. `src/demo/photo.ts` with `PHOTO_SIZE` (480 × 360) and `photoShapes(kind)` returning a frozen list per kind: moon over roofs (stars, a haloed moon with craters, a far roof row, four crooked houses with moonlit roof edges, chimneys with caps and lit windows with glazing bars), loaf (gingham cloth, napkin, plate with shadow and well, crusty loaf with three score marks showing crumb, pumpkin seeds and crumbs), kites (day sky, clouds, hill and common, three kites with spars, shine, tails with bows and strings to one stake, a tree with a fourth kite stuck in it, flowers), cat on a sill (striped wall, window with night sky, moon behind the cat's head, reflections, glazing bars, curtains with folds and tie-backs, sill, a small pumpkin, a cat with ears, tail, paws, yellow slit eyes, nose and whiskers). `tests/demo/arbitraries.ts` gains `handleArb` (the nine handles, handle-like strings, any string, binary strings and any UTF-16 code units); the existing exports are unchanged. `tests/demo/pictures.test.ts` checks FNV-1a test vectors ("" , "a", "foobar"), a non-empty Avatar starting with the background tile for each of the nine handles, the first two handles differing, all nine Avatars differing, all nine Avatars and every photo shape inside the unit box, alphas 0..1, and `PHOTO_SIZE`.
+- Decisions beyond the spec:
+  - Nothing is ever painted in the background colour over a figure: the ring is one polygon with a hole (outer circle one way, inner circle back), and the half-moon is a polygon. So every Avatar shape after the tile is in a colour that `AVATAR_PAIRS` pairs with the background, at 4.4:1 or more, which keeps Property 15's contrast check simple.
+  - Main figures stay inside 0.14..0.86 at every size and accents sit in the corners clear of them; scaling and quarter turns about the centre keep every point in the box (a turn maps (x, y) to (1 − y, x)).
+  - Photo circles use `rx = 0.75 × ry`, since the units stretch to 4:3. Shapes that reach an edge are polygons with literal 0 and 1 corners, so no floating-point sum steps past the box.
+  - The cat sits in front of a large moon so its dark silhouette reads against the night window. Photos also use Broadcast colours (`star`, `moon`, `window-glow`, `pumpkin`, `sky-*`, `brass`, `tv-wood*`, `hill-line`), all Page_Palette names, so Property 15 holds.
+  - The "nine different Avatars" test goes beyond the task's "two different handles" check. It could fail only if two handles agree on every hash choice, which is unlikely across 34 560 combinations.
+- Counterexamples and bugs: None found by reading. I checked every coordinate against 0..1 by hand. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 5.2 (Write property test for the Stage_Announcer (Property 9)).
+- Built: `tests/demo/announcer.property.test.ts` with three tests tagged "Feature: try-it-page, Property 9: The Stage_Announcer is throttled and ends on the current stage", each at `numRuns: PROPERTY_RUNS`. The first runs over any state (the fresh one, or any text with a change time of -Infinity, NaN or any finite double), any text and any frame time (NaN, ±Infinity, any double, or the change time plus an offset near 1000 ms). It checks that `announceStage` changes exactly when the text differs, the time is finite and the interval has passed (a never-changed state counts as passed), that a change stores the wanted text and the exact time, that no change returns the same state object, that the call is repeatable, does not mutate its frozen input and reads no `Date.now`, `performance.now` or `Math.random`. The second checks that the first call from `startStageAnnouncer()` with any non-empty text and any finite time changes. The third replays `announceSequenceArb` from the start state and checks that the first call changes, the region mirrors the state, successive changes are at least 1000 ms apart, and, by call index, the region holds the final wanted text T at every call j at or after i with `time(j) − c >= 1000`, where i is any call in the final run of T and c the time of the last change before i; once T is in place no further change happens.
+- Decisions beyond the spec:
+  - The "ends on the current stage" clause uses the subtraction `time(j) − c >= 1000` that `announceStage` makes, not `time(j) >= c + 1000`, following the fix made earlier to the popup's Property 11. The sequence starts at up to ±1e9 ms with fractional gaps, where `c + 1000` can round below the exact sum.
+  - The property is split into three `it` blocks (one call, the first call, sequences), as the popup's Property 11 is.
+- Counterexamples and bugs: None found by reading. `src/demo/announcer.ts` was not changed. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 8.5 (Write property test for the draw cap (Property 14)).
+- Built: `tests/demo/draw-gate.property.test.ts` with one test tagged "Feature: try-it-page, Property 14: The Broadcast is drawn at most 30 times a second", at `numRuns: PROPERTY_RUNS`. Frame sequences come from two generators. The mixed one starts near zero, at large values or at any double, then takes up to 240 moves: realistic 60, 120 and 144 Hz steps, small doubles, steps at and 1e-12 either side of `BROADCAST_MIN_INTERVAL_MS`, steps near 1000 ms, repeats, backwards jumps, long gaps, NaN, ±Infinity and any double. The steady one adds one refresh step up to 400 times, as rAF times do. The Calm_Flag is any boolean. The gate runs over the sequence, and each accepted time becomes the new last draw. The test checks that there is at most one draw per finite frame, that every draw time is finite and strictly increasing, and that each gap is at least `BROADCAST_MIN_INTERVAL_MS`, or at least `STILL_REFRESH_MS` when calm. The gap is computed as `next - prev`, the same subtraction as the gate. For the window clause, every draw and the draw 30 after it must be at least 1000 ms apart, which is the same as "no half-open 1000 ms window holds 31 draws".
+- Decisions beyond the spec:
+  - The window check allows a slack of 1e-9 ms. The gate tests the rounded `now - last`, so a true gap can be up to half an ulp (about 3.6e-15 ms) below the interval when the subtraction is inexact, which happens only near zero. The span subtraction rounds by up to about 1.1e-13 ms more. fl(1000 / 30) is about 2.4e-15 ms above 100 / 3, and away from zero the gaps are exact (Sterbenz), so the span should reach 1000 ms. I did not rely on that argument without a tolerance. A real 31st draw would need about 33 ms to go missing, so the slack cannot hide one. The reasoning is in the comment on `WINDOW_TOLERANCE_MS`.
+  - The Calm_Flag is fixed for each sequence, as in the property's wording ("any Calm_Flag").
+- Counterexamples and bugs: None found by reading. `src/demo/draw-gate.ts` was not changed. I have not run the test in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 10.2 (Export the Dist_Check's forbidden-code list).
+- Built: `scripts/dist-check.mjs` now exports `FORBIDDEN_CODE`; the `export` keyword is the only change. `scripts/dist-check.d.mts` declares `export const FORBIDDEN_CODE: readonly { readonly label: string; readonly pattern: RegExp }[];` with a short doc comment. `tests/scripts/dist-check.test.ts` imports it and gains one `describe('FORBIDDEN_CODE')` test that the labels include `eval(`, `new Function`, `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` and `sendBeacon`. The existing `checkDist` cases are unchanged.
+- Decisions beyond the spec:
+  - The actual list holds exactly these seven labels, worded as the task names them (popup task 13.3 did not add or rename any), so no label difference needed recording.
+  - The test checks each label with `toContain` rather than an exact list, so a later addition to the list does not break it. `expect.arrayContaining` was avoided because it returns `any`, which the type-checked lint rules may flag.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 4.5 (Write property test for one shared reading (Property 6)).
+- Built: a Property 6 test at the top of the existing `describe('Page_Model properties')` in `tests/demo/page-model.property.test.ts`, tagged "Feature: try-it-page, Property 6: The slider, the stage name and both renderers' reading always agree", with `numRuns: PROPERTY_RUNS` over `pageStateArb`, an Effects_Model built from `startModel()` by up to 20 generated `modelUse` and `modelFrame` steps (each frame at any `anySignalArb` live signal), and any frame time (realistic, large, negative, ±0, NaN, ±Infinity, any double). It checks that a second `pageModel` call deep-equals the first; that `shownSignal` matches the rule written out in the test (sanitise with the engine's `sanitiseSignal`, then 0 at 0, 1 below 1, otherwise the floor), is a whole number 0..100 and keeps the stage of the sanitised Demo_Signal; that `sliderValue`, `stage`, `stageName`, `liveReading` and `valueText` follow from it; and that for both a fresh and the used model `deviceFrame` returns the model and the FrameInput (`reading`, `showControl`, `idle`, plus the view's `calm` and `muteSound`) that a direct `modelFrame(model, view.liveReading, nowMs)` gives. Properties 7 and 8 are unchanged; the imports were merged with no duplicates.
+- Decisions beyond the spec:
+  - The expected rule reuses `sanitiseSignal` for the sanitising step, since Requirement 7.9 names the engine's signal rules; only the 0 / 1 / floor step is written out in the test.
+  - The "same Live_Reading for both devices" clause is checked through `deviceFrame` against `modelFrame` with `view.liveReading`, with no spies, since `deviceFrame` is pure.
+  - `liveReading` being frozen is not checked, as Property 6 asks only for deep equality.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 9.3 (Write property test for Avatars and photos (Property 15)).
+- Built: `tests/demo/pictures.property.test.ts` with two tests tagged "Feature: try-it-page, Property 15: Avatars and photos are deterministic, in bounds and in palette", at `numRuns: PROPERTY_RUNS`. Over `handleArb`, `avatarShapes` deep-equals a second call and a call on a copy of the handle rebuilt from its UTF-16 code units; the first shape is the background rect (0, 0, 1, 1) at alpha 1 and at least one figure shape follows; every shape is inside the unit box (rect corners, ellipse centre plus and minus each radius, every polygon point, a text anchor with a positive scale), every colour starts with `avatar-` and is a Page_Palette name, every alpha is 0..1; every shape after the tile is in a colour other than the tile's with a WCAG 2 contrast ratio of at least 3:1, computed in the test from `relativeLuminance`. Over `fc.constantFrom` of the four PhotoKinds, `photoShapes` deep-equals a second call, starts with a rect filling the unit box, and every shape is inside the box, in a Page_Palette name, with alpha 0..1.
+- Decisions beyond the spec:
+  - Bounds allow a slack of 1e-9, since the Avatar's scale-and-turn arithmetic (`0.5 + (x − 0.5) × s`) could land a hair outside an exact edge. A real overshoot would be far larger.
+  - A text shape's full extent depends on the Bitmap_Font, so only its anchor and scale are checked. Neither generator makes text shapes today.
+  - Palette membership uses an own-key check on `PAGE_PALETTE`, so an inherited name such as `toString` would not pass.
+- Counterexamples and bugs: None found by reading. I checked the tightest photo shapes by hand (the far cloud reaches x 0.981, the rod finials reach y 0.0125, the plate shadow reaches y 0.96) and the largest Avatar ring (radius 0.3286 at size 1.06, so x from 0.171). `src/demo/avatar.ts` and `src/demo/photo.ts` were not changed. I have not run the tests in this session (file tools only); `npm test` still needs to be run by the operator, and the PBT status is not recorded yet.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 10.1 (Implement the repository links and coordinate TRY_IT_URL).
+- Built: `src/demo/links.ts` with `REPO_URL` (`''`), `isRepoUrl` and `pagesUrlFor`, as in the design. A non-empty address must start with exactly `https://github.com/` and hold two `/`-separated parts: an owner of 1 to 39 letters and digits with single inner hyphens, and a repository of 1 to 100 letters, digits, `.`, `_` and `-` that is not `.`, `..` or `<owner>.github.io` in any case. Query, fragment and trailing slash fail because `?`, `#` and an empty third part are not allowed. `pagesUrlFor` gives `https://<owner in lower case>.github.io/<repo>/` for a valid address and `''` otherwise. `tests/demo/arbitraries.ts` gains `ownerArb`, `repoArb` and `badRepoUrlArb`, and the existing exports are unchanged. `tests/demo/links.test.ts` checks REPO_URL, `TRY_IT_URL === pagesUrlFor(REPO_URL)` (importing `src/popup/try-it.ts`), the `Ghost-Owner` and `SaumoPal97` Pages addresses, the rejection of `https://github.com/a/a.github.io` and a mixed-case user-site name, and the trailing slash, query, fragment, `http:` and another-host cases.
+- Decisions beyond the spec:
+  - `src/popup/try-it.ts` already existed from popup task 7 (`TRY_IT_URL: string = ''`), so it was not changed.
+  - The design says `isRepoUrl` is true for `''`, so the task's `isRepoUrl(REPO_URL)` check holds now and after task 19 sets the address. The test asserts both `REPO_URL === '' || isRepoUrl(REPO_URL)` and `isRepoUrl(REPO_URL)`. `pagesUrlFor('')` is `''`, so `TRY_IT_URL === pagesUrlFor(REPO_URL)` holds now, and it will hold after task 19 sets both constants together.
+  - The scheme and host are matched exactly in lower case. `https://GitHub.com/...` is rejected, and `badRepoUrlArb` generates it as a near miss. The Demo_Check's `isValidRepoUrl` (task 10.3) must use the same rule.
+  - `repoArb` leaves out names ending in `.github.io` in any case, so every `ownerArb` and `repoArb` pair is a valid address. `badRepoUrlArb` covers user-site names separately. Its junk strings are filtered to non-empty strings that do not start with `https://github.com/`, so they are invalid without calling the code under test.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 10.3 (Implement the Demo_Check).
+- Built: `scripts/demo-check.mjs` with `readRepoUrl(source)`, `isValidRepoUrl(url)` and `checkDemo(dir, repo)`, using only Node built-ins. `checkDemo` never throws (a final catch turns any surprise into one problem line) and reports each case in the design's list, with `FORBIDDEN_CODE` imported from `dist-check.mjs`. `scripts/demo-check.d.mts` declares the three functions and a `RepoRead` type. `tests/scripts/demo-check.test.ts` writes sample folders shaped like Vite's output (`./assets/` paths, `crossorigin`, hashed icon under `assets/`) to a temporary directory and covers the clean case, each fault in the task list, REPO_URL-prefixed addresses and the SVG namespace passing, and `readRepoUrl` on the real `src/demo/links.ts` (accepting `''` or `https://github.com/SaumoPal97/bad-reception`, so it keeps passing after task 19).
+- Decisions beyond the spec:
+  - `isValidRepoUrl` copies `isRepoUrl` line for line, including `true` for `''`, so Property 11 can check agreement on every string. `checkDemo` reports the empty value separately.
+  - Policy check: each required directive must hold exactly its source list (`'self'` or `'none'`, case-insensitive), using the first occurrence of a directive as browsers do. A missing directive is reported as "lacks", any extra source as "weakens", and an extra source in `script-src` as "allows more than 'self'". Every policy meta tag on the page is checked.
+  - `readRepoUrl` counts every line starting `export const|let|var REPO_URL`; exactly one is allowed and it must match the strict line. Doc-comment lines start with `*` and never count. It accepts a string or a `Uint8Array` (`readFileSync` without encoding).
+  - The Chrome patterns also catch `chrome?.api` and `chrome["api"]`. Attribute values have common character references decoded before checking. "Starts with REPO_URL" is a plain prefix test, as the design words it. While REPO_URL is unusable, no address counts as a REPO_URL address.
+  - Font file names are looked for in the built `.html`, `.js` and `.css` files only, not in images.
+- Counterexamples and bugs: None found by reading. I have not run the tests in this session (file tools only); `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 10.4 (Write property test for the repository and try-it addresses (Property 11)).
+- Built: `tests/demo/links.property.test.ts`, tagged "Feature: try-it-page, Property 11: The repository address and the try-it address agree", at `numRuns: PROPERTY_RUNS`. It checks that every `https://github.com/<owner>/<repo>` built from `ownerArb` and `repoArb` is accepted by `isRepoUrl` and maps to `https://<owner in lower case>.github.io/<repo>/`; that every `badRepoUrlArb` string is rejected with `pagesUrlFor` `''`; that `''` is accepted with `pagesUrlFor('')` `''`; and that `isValidRepoUrl` from `scripts/demo-check.mjs` agrees with `isRepoUrl` on `''`, valid addresses, `badRepoUrlArb`, `fc.string()` and `fc.string({ unit: 'binary' })`.
+- Decisions beyond the spec:
+  - The agreement test also asserts `pagesUrlFor(url) !== ''` exactly when the address is valid and not empty. This covers the rare `fc.string()` sample that happens to be a valid address, without assuming every random string is invalid.
+  - The empty-address case is a plain example test inside the same `describe`, since it has one input.
+- Counterexamples and bugs: None found by reading. The tests were not run in this session because only file tools were allowed; `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, property-based testing from the spec's correctness properties, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 11 (Check purity and portability of the Pure_Demo_Modules).
+- Built: `tests/demo/purity.test.ts`, written in the same style as `tests/popup/purity.test.ts` and `tests/content/purity.test.ts`. It checks that the test runs in Node with no `window`, `document` or `chrome`. It then makes one call or constant read into each of the 14 Pure_Demo_Modules: options, playback, page-model, announcer, device-frame, rules, scene, draw-gate, shapes, feed-data, avatar, photo, palette and links. Each module is scanned with `stripComments(source, true)` for `chrome.`, `window`, `document`, `location`, `matchMedia`, `requestAnimationFrame`, `setTimeout`, `setInterval`, `performance`, `crypto`, `Date.now`, `Math.random`, `export default` and `any` used as a type. The test fails on any forbidden import: `platform/`, `background/`, `intent/`, `popup/`, `shared/selectors`, `shared/dom`, a renderer, a Look_Function, the Schedule, `displayed.ts`/slew or an antenna module. A second list allows only other Pure_Demo_Modules, the engine, and the shared modules stages, reading, effects-model, calm, hiss-gain, bitmap-font, colour, layout and renderer-types. `renderer-types` must be imported with `import type`. `page-model.ts` is also scanned for the stage-threshold regex `(?<![\w.])(?:20|40|60|80)(?:\.0+)?(?![\w.])`. Two self-tests make sure the scans still catch forbidden code hidden near comments and strings. They also make sure that identifiers such as `windowMs`, `allocation`, `locationSearch` and `cryptoKey` and numbers such as `600`, `0.40` and `60_000` do not match.
+- Decisions beyond the spec:
+  - The threshold scan covers only `page-model.ts`, as the task states. The Scene_Model, Avatars and Feed_Photos use 60 and 80 as coordinates.
+  - `shapes.ts` holds only types. Its "call" checks that the loaded module has no runtime keys and builds one `Shape` value.
+  - Added an allow-list on top of the task's deny-list, so a new import from anywhere else in `src/` also fails. `renderer-types` is allowed as a type-only import.
+  - All 14 modules were checked by hand against every scan, and none needed a change. Every match of a forbidden word sits in a comment or a string (`'window-glow'`, doc comments naming `location`). `litWindow` does not match because the word boundary is case-sensitive.
+- Counterexamples and bugs: None found by reading. The tests were not run in this session because only file tools were allowed. `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 12 (Checkpoint - Ensure all tests pass).
+- Built: no new code. This checkpoint was a re-read, because the session had file tools only and no shell. I re-read the files from tasks 1 to 11 and checked them against each other, against their tests, and against `tsconfig.json` (strict, `noUncheckedIndexedAccess`) and `eslint.config.js`:
+  - the 14 Pure_Demo_Modules in `src/demo/` (options, playback, page-model, device-frame, announcer, rules, palette, shapes, scene, draw-gate, feed-data, avatar, photo, links);
+  - `scripts/dist-check.mjs` (the `FORBIDDEN_CODE` export), `scripts/dist-check.d.mts`, `scripts/demo-check.mjs` and `scripts/demo-check.d.mts`;
+  - every file in `tests/demo/`, plus `tests/scripts/dist-check.test.ts` and `tests/scripts/demo-check.test.ts`;
+  - the two demo blocks in `eslint.config.js` and `.gitignore`.
+- What was checked:
+  - Imports and exports: every import path and named export exists, including `modelUse`, `toHsl`, `isSaturatedRed`, `rgbFromHex`, `displayedSignal` in `src/popup/text.ts`, `STAGE_MIDPOINTS`, `importSpecifiers` and `stripComments`.
+  - Contracts between files: `clockArb(config)`; `pageStateArb` against `PageState`; `PictureKind` shared by page-model and draw-gate; `PhotoKind` from feed-data; the `AVATAR_PAIRS` names; every Scene and Feed_Photo colour name against `PAGE_PALETTE`; the caption characters against `GLYPHS`.
+  - Text: test strings match the source and design sentences character for character, including all Demo_Check problem messages.
+  - Edge inputs: NaN, ±Infinity, −0, values near `Number.MAX_VALUE` and lone surrogates.
+  - Library use: fast-check v4 (`unit: 'binary'`, `fc.double` options, weighted `fc.oneof`, non-empty `fc.constantFrom` lists) and vitest (`it.skipIf`, typed dynamic import).
+  - Purity: what the source scan in `purity.test.ts` would see after comments and strings are removed.
+- Decisions beyond the spec:
+  - `tests/demo/scene.property.test.ts` calls `fc.integer` with bounds up to ±`Number.MAX_SAFE_INTEGER`. I left this unchanged. fast-check only requires `fc.integer` bounds to be integers, and `fc.maxSafeInteger()` is built on the same arbitrary.
+  - I checked by hand the contrast ratios with the least margin: feed-ink-muted on phone-screen is 5.48, amber on phone-bezel 5.21, amber on caption-bar 5.6, focus-ring-lcd on phone-screen 5.25 and avatar-teal on avatar-mint 4.41. I also checked the hues of the warm Page_Palette colours; all sit from 35° to 46°. They all pass their limits.
+- Counterexamples and bugs:
+  - `finiteDoubleIn` in `tests/demo/arbitraries.ts` clamped only the lower end from below. A `+Infinity` lower bound would have stayed `+Infinity`, and `fc.double` would then throw because min > max. No `validConfigArb` configuration reaches this, because the drain duration is always finite. Fixed by clamping the lower end to at most `Number.MAX_VALUE`, as the doc comment already said.
+  - No other problems found by reading. The tests and lint were not run, because only file tools were allowed. `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `try-it-page`, task 13.1 (Implement the shape painter).
+- Built: `src/demo/painter.ts` with `paintShapes(ctx, shapes, scaleX, scaleY)`, as in the design. It sets `imageSmoothingEnabled` to false, then fills each shape back to front with `cssColour(PAGE_PALETTE[colour], alpha)`: rectangles with `fillRect`, ellipses with `ctx.ellipse`, polygons as one closed path, and text through a new pure helper `textRects(shape, scaleX, scaleY)`. `textRects` turns `textBitmap(text)` into whole-number boxes, one per run of neighbouring lit pixels in a row. Each font pixel is `max(1, round(scale × scaleX))` by `max(1, round(scale × scaleY))` and starts at `round(x × scaleX)`, `round(y × scaleY)`. `tests/demo/painter.test.ts` checks that the boxes cover exactly the lit cells of "CH 13" at whole-number positions, that fractional positions and scales round as stated, and that bad scales or positions give no boxes.
+- Decisions beyond the spec:
+  - Polygons are filled with the nonzero rule. The Avatar ring is one point list: the outer circle runs from 0 to 1 turn, the inner circle runs back from 1 to 0, and the two are joined by a zero-width bridge. The windings are opposite, so the hole stays empty under nonzero (evenodd would also work). Nonzero also keeps any overlapping parts of a single polygon filled.
+  - Lit pixels in one row are merged into a single box, so the Broadcast caption needs fewer `fillRect` calls per frame. The pixels covered are the same.
+  - The painter skips bad data instead of throwing: any non-finite number, an unknown colour, a negative radius (which would make `ellipse` throw) or a polygon with fewer than 3 points. A non-finite or non-positive scale paints nothing. It never changes `globalAlpha` or the transform.
+- Counterexamples and bugs: None found by reading. The tests were not run in this session because only file tools were allowed. `npm test` and `npm run lint` still need to be run by the operator.
+- Kiro features used: specs (requirements, design, tasks), steering files, sub-agents (task run by a spec task execution sub-agent).
