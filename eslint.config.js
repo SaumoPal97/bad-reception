@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**'] },
+  { ignores: ['dist/**', 'release/**', 'node_modules/**', 'coverage/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -16,6 +16,26 @@ export default [
     files: ['.kiro/hooks/scripts/**/*.mjs'],
     languageOptions: {
       globals: { process: 'readonly' },
+    },
+  },
+  {
+    // Build, icon and zip scripts are Node programs run by npm scripts. They use
+    // only Node built-ins, so they get just the Node globals they use.
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: { process: 'readonly', console: 'readonly', URL: 'readonly' },
+    },
+  },
+  {
+    // Chrome is reached only through the adapters in src/platform/. The engine and
+    // intent blocks below replace this rule with longer lists that still include chrome.
+    files: ['src/**/*.ts'],
+    ignores: ['src/platform/**'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'chrome', message: 'Use the adapters in src/platform/ to reach Chrome.' },
+      ],
     },
   },
   {
@@ -101,6 +121,50 @@ export default [
           object: 'performance',
           property: 'now',
           message: 'Intent detection must not read a clock.',
+        },
+      ],
+    },
+  },
+  {
+    // The Event_Reducer and Message_Validator are pure: no adapters, content or popup
+    // code, and no extension APIs, DOM, timers or clock. The worker wires them to Chrome.
+    files: ['src/background/events.ts', 'src/background/messages.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'chrome', message: 'Background logic must not use extension APIs.' }],
+          patterns: [
+            {
+              group: [
+                '**/platform',
+                '**/platform/**',
+                '**/content',
+                '**/content/**',
+                '**/popup',
+                '**/popup/**',
+              ],
+              message: 'Background logic must not import adapters, content or popup code.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'chrome',
+        'window',
+        'document',
+        'setTimeout',
+        'setInterval',
+        'performance',
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'Date', property: 'now', message: 'Background logic must not read a clock.' },
+        {
+          object: 'performance',
+          property: 'now',
+          message: 'Background logic must not read a clock.',
         },
       ],
     },
