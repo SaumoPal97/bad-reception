@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Bad Reception is a Chrome extension that makes YouTube fade like an old TV and social feeds fade like an old phone the longer you watch."
+    />
+    <title>Bad Reception · try it</title>
+    <link rel="icon" type="image/png" href="../../public/icons/icon-32.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="masthead">
+      <h1 class="visually-hidden headline-text">Bad Reception</h1>
+      <div class="headline-art" id="headline-slot" aria-hidden="true"></div>
+      <p class="lede">
+        <span class="lede-main">A Chrome extension that makes YouTube fade like an old TV and social feeds fade like an old phone the longer you watch.</span>
+        <span class="lede-rest">At zero the site is off the air and blocked until signal returns.</span>
+      </p>
+    </header>
+
+    <main>
+      <noscript><p class="noscript-line">The demonstration needs JavaScript.</p></noscript>
+      <section id="demo" class="demo" aria-label="Demonstration"></section>
+
+      <section class="how" aria-labelledby="how">
+        <h2 id="how">How it works</h2>
+        <ul class="rules">
+          <li class="rule rule-passive">
+            <h3 class="rule-title">Feeds and Shorts</h3>
+            <p id="rule-0">Scrolling a feed, watching YouTube Shorts, letting autoplay pick the next video or browsing the YouTube home feed drains the signal by 4 points a minute.</p>
+          </li>
+          <li class="rule rule-intentional">
+            <h3 class="rule-title">Videos you chose</h3>
+            <p id="rule-1">Watching a YouTube video you reached from search, a direct link or a subscription drains it by 1.5 points a minute.</p>
+          </li>
+          <li class="rule rule-away">
+            <h3 class="rule-title">Time away</h3>
+            <p id="rule-2">While no tracked site is in the active tab, the signal refills by 1 point a minute.</p>
+          </li>
+          <li class="rule rule-focus">
+            <h3 class="rule-title">Focus sessions</h3>
+            <p id="rule-3">Completing a 25-minute focus session adds 40 points once, on completion. An abandoned session adds nothing.</p>
+          </li>
+        </ul>
+        <ul class="facts">
+          <li>The signal is one number from 0 to 100, shared by YouTube, x.com and instagram.com.</li>
+          <li>At 0 the site is off the air and blocked until signal returns, but you can always close or leave the tab. This page only shows the effect and blocks nothing.</li>
+          <li>This page and the extension send nothing anywhere. There are no accounts and no analytics.</li>
+        </ul>
+      </section>
+
+      <section class="install" id="install-section" aria-labelledby="install">
+        <h2 id="install">Install it</h2>
+        <ol class="steps">
+          <li>Get the source code from the repository (link below).</li>
+          <li>In the folder, run <code>npm install</code> and then <code>npm run build</code>.</li>
+          <li>Open <code>chrome://extensions</code> in Chrome, turn on Developer mode, choose Load unpacked and pick the <code>dist</code> folder.</li>
+        </ol>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <p>All artwork on this page is drawn in code.</p>
+    </footer>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

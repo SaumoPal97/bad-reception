@@ -1,0 +1,1205 @@
+/*
+ * The try-it page: layout, the television and the handset drawn in CSS, the Signal_Panel,
+ * the switches and the text sections.
+ *
+ * Colours: every colour literal below sits in :root and is a Page_Palette colour
+ * (src/demo/palette.ts); every other colour is a var() of one of them, or a color-mix() of
+ * one with `transparent`. No @font-face, no @keyframes, no remote url().
+ *
+ * Containing blocks: the phone renderer's Shadow_Host is `position: fixed` inside the
+ * Phone_Screen and both renderers use backdrop layers, so no ancestor of a Mount_Point
+ * (html, body, main, #demo, .devices, .device, .tv, .tv-face, .tv-bezel, .tv-screen,
+ * .phone, .phone-face, .phone-glass, .phone-screen) sets transform, filter, perspective,
+ * contain, will-change, backdrop-filter, mask, mix-blend-mode or an opacity below 1.
+ * Pseudo-elements and leaf decorations may.
+ */
+
+:root {
+  /* Page and controls */
+  --page-bg: #0b0e1a;
+  --panel: #151a2c;
+  --panel-edge: #2a3352;
+  --text: #ede6d3;
+  --text-muted: #a9afc2;
+  --accent: #94f0a2;
+  --accent-deep: #2f6b3c;
+  --amber: #f2b54a;
+  --focus-ring-lcd: #6b4a0e;
+  --sky-1: #141a4a;
+  --sky-2: #22225e;
+  --sky-5: #5e3a80;
+  --caption-stripe: #36c2b0;
+
+  /* TV_Set */
+  --tv-wood-dark: #3a2b14;
+  --tv-wood: #5a4322;
+  --tv-wood-grain: #6a512b;
+  --tv-wood-light: #7a5e34;
+  --tv-bevel: #1c1810;
+  --tv-glass: #0b120e;
+  --tv-grille: #1a1712;
+  --tv-grille-slot: #0e0c09;
+  --brass-light: #e8c770;
+  --brass: #b8913e;
+  --brass-shadow: #6e5424;
+
+  /* Phone_Handset and Sample_Feed */
+  --phone-body: #2b3139;
+  --phone-bezel: #3e4652;
+  --phone-key: #4a5360;
+  --phone-key-edge: #1f242b;
+  --phone-earpiece: #15191f;
+  --phone-screen: #c9d6ae;
+  --feed-card: #d9e3c3;
+  --feed-divider: #a3b38a;
+  --feed-ink: #1e2a1c;
+  --feed-ink-muted: #435238;
+
+  /* Shadows, all mixed from palette colours */
+  --shade: color-mix(in srgb, var(--page-bg) 70%, transparent);
+  --shade-soft: color-mix(in srgb, var(--page-bg) 40%, transparent);
+
+  --font: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Device size. --h is the cabinet height, --ph the handset height. Wide layout below. */
+  --h: 300px;
+  --ph: min(560px, calc((100vw - 2rem) / 0.6));
+  --panel-height: 0px;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page-bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 100%;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+  transition: color 120ms ease;
+}
+
+a:hover {
+  color: var(--text);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--panel-edge);
+  border-radius: 6px;
+  padding: 0.05em 0.35em;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Column ---------------------------------------------------------------------- */
+
+.masthead,
+main,
+.colophon {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+/* ---- Header ---------------------------------------------------------------------- */
+
+.masthead {
+  padding-top: 1.25rem;
+  padding-bottom: 0.75rem;
+  text-align: center;
+}
+
+.headline-art {
+  display: flex;
+  justify-content: center;
+  min-height: 1.5rem;
+}
+
+.headline-art canvas {
+  display: block;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 40%, transparent));
+}
+
+.lede {
+  margin: 0.6rem auto 0;
+  max-width: 62rem;
+  font-size: clamp(1rem, 0.94rem + 0.3vw, 1.125rem);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.lede-main {
+  color: var(--text);
+}
+
+.lede-rest {
+  color: var(--text-muted);
+}
+
+.noscript-line {
+  text-align: center;
+  color: var(--amber);
+}
+
+/* ---- Devices row ----------------------------------------------------------------- */
+
+.demo {
+  min-width: 0;
+}
+
+.devices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: end;
+  gap: 1.75rem;
+  padding: 0.5rem 0 1.25rem;
+  background: radial-gradient(
+    ellipse 60% 70% at 50% 55%,
+    color-mix(in srgb, var(--sky-2) 55%, transparent),
+    transparent 75%
+  );
+}
+
+.device {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.device-failure {
+  margin: 0;
+  max-width: 32rem;
+  color: var(--amber);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* ---- TV_Set ---------------------------------------------------------------------- */
+
+.tv {
+  position: relative;
+  width: 100%;
+  padding: 10px 10px 12px;
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(
+      91deg,
+      transparent 0 7px,
+      color-mix(in srgb, var(--tv-wood-grain) 75%, transparent) 7px 9px,
+      transparent 9px 17px,
+      color-mix(in srgb, var(--tv-wood-dark) 40%, transparent) 17px 18px,
+      transparent 18px 31px
+    ),
+    linear-gradient(
+      180deg,
+      var(--tv-wood-light) 0,
+      var(--tv-wood) 14%,
+      var(--tv-wood) 82%,
+      var(--tv-wood-dark) 100%
+    );
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--brass-light) 30%, transparent),
+    inset 2px 0 0 color-mix(in srgb, var(--tv-wood-light) 60%, transparent),
+    inset -2px 0 0 color-mix(in srgb, var(--tv-wood-dark) 80%, transparent),
+    inset 0 -5px 10px color-mix(in srgb, var(--tv-bevel) 70%, transparent),
+    0 0 0 1px var(--tv-wood-dark),
+    0 26px 40px -14px var(--shade);
+}
+
+/* The two feet under the cabinet. */
+.tv::before,
+.tv::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  width: 14%;
+  height: 10px;
+  background: linear-gradient(180deg, var(--tv-wood-dark), var(--tv-bevel));
+  border-radius: 0 0 6px 6px;
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
+}
+
+.tv::before {
+  left: 9%;
+}
+
+.tv::after {
+  right: 9%;
+}
+
+.tv-face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.tv-bezel {
+  min-width: 0;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--tv-bevel);
+  box-shadow:
+    inset 0 0 0 2px var(--tv-wood-dark),
+    inset 0 6px 14px var(--shade),
+    0 1px 0 color-mix(in srgb, var(--tv-wood-light) 80%, transparent),
+    0 -1px 0 color-mix(in srgb, var(--tv-wood-dark) 90%, transparent);
+}
+
+.tv-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 7% / 9%;
+  background: var(--tv-glass);
+  box-shadow: 0 0 0 2px var(--tv-grille-slot);
+}
+
+.tv-picture,
+.tv-picture > video,
+.tv-picture > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tv-picture > video,
+.tv-picture > canvas {
+  object-fit: fill;
+}
+
+/* The Screen_Label: names the picture for screen readers and adds a faint curved-glass
+   highlight under the renderer's layers. It takes no pointer events. */
+.tv-screen-label {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--text) 9%, transparent) 0,
+      transparent 32%
+    ),
+    radial-gradient(ellipse 85% 80% at 50% 50%, transparent 70%, var(--shade-soft) 100%);
+}
+
+/* Control column (wide) or strip (narrow): badge, lamp, two knobs and the grille. */
+.tv-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tv-wood-dark) 55%, transparent);
+  box-shadow:
+    inset 0 1px 3px var(--shade),
+    0 1px 0 color-mix(in srgb, var(--tv-wood-light) 60%, transparent);
+}
+
+.tv-badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--brass-light), var(--brass));
+  color: var(--tv-wood-dark);
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px var(--shade);
+}
+
+.tv-lamp {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow:
+    0 0 6px 1px color-mix(in srgb, var(--accent) 65%, transparent),
+    inset 0 -1px 1px var(--accent-deep);
+}
+
+.tv-knobs {
+  display: flex;
+  gap: 10px;
+}
+
+.tv-knob {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 30%, var(--brass-light) 0 18%, transparent 46%),
+    radial-gradient(circle at 50% 50%, var(--brass) 0 58%, var(--brass-shadow) 72%, var(--tv-bevel) 74%);
+  box-shadow:
+    0 3px 5px var(--shade),
+    0 0 0 3px color-mix(in srgb, var(--tv-bevel) 80%, transparent);
+}
+
+/* Tick ring round each knob. */
+.tv-knob::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -4deg,
+    color-mix(in srgb, var(--brass-light) 55%, transparent) 0 3deg,
+    transparent 3deg 30deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 0 76%, var(--page-bg) 77%);
+  mask: radial-gradient(circle, transparent 0 76%, var(--page-bg) 77%);
+}
+
+/* The pointer notch. */
+.tv-knob::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 2px);
+  top: 4px;
+  width: 4px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--tv-wood-dark);
+}
+
+.tv-knob-b::after {
+  left: auto;
+  right: 6px;
+  top: calc(50% - 2px);
+  width: 11px;
+  height: 4px;
+}
+
+.tv-grille {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 36px;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      var(--tv-grille-slot) 0 3px,
+      var(--tv-grille) 3px 6px
+    );
+  box-shadow:
+    inset 0 0 0 2px var(--tv-wood-dark),
+    inset 0 2px 4px var(--shade);
+}
+
+/* ---- Phone_Handset --------------------------------------------------------------- */
+
+.phone {
+  position: relative;
+  width: min(100%, calc(var(--ph) * 0.6));
+  padding: calc(var(--ph) * 0.035) calc(var(--ph) * 0.04) calc(var(--ph) * 0.045);
+  border-radius: calc(var(--ph) * 0.09) calc(var(--ph) * 0.09) calc(var(--ph) * 0.13)
+    calc(var(--ph) * 0.13);
+  background: linear-gradient(
+    100deg,
+    var(--phone-key-edge) 0,
+    var(--phone-body) 9%,
+    var(--phone-bezel) 46%,
+    var(--phone-body) 88%,
+    var(--phone-key-edge) 100%
+  );
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--text-muted) 35%, transparent),
+    inset 0 -4px 8px var(--shade),
+    0 0 0 1px var(--phone-key-edge),
+    0 26px 40px -14px var(--shade);
+}
+
+.phone-face {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--ph) * 0.022);
+}
+
+.phone-top {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: calc(var(--ph) * 0.05);
+}
+
+.phone-earpiece {
+  width: 30%;
+  height: 7px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, var(--phone-earpiece) 0 3px, var(--phone-key-edge) 3px 5px);
+  box-shadow:
+    inset 0 1px 2px var(--shade),
+    0 1px 0 color-mix(in srgb, var(--text-muted) 25%, transparent);
+}
+
+.phone-glass {
+  padding: 7px;
+  border-radius: 12px 12px 18px 18px;
+  background: var(--phone-earpiece);
+  box-shadow:
+    inset 0 0 0 1px var(--phone-key-edge),
+    inset 0 3px 8px var(--shade),
+    0 1px 0 color-mix(in srgb, var(--text-muted) 30%, transparent);
+}
+
+.phone-screen {
+  position: relative;
+  height: calc(var(--ph) * 0.53);
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--phone-screen);
+  box-shadow: inset 0 0 0 2px var(--feed-divider);
+}
+
+.phone-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4%;
+}
+
+.phone-softkey {
+  height: calc(var(--ph) * 0.03);
+  min-height: 10px;
+  border-radius: 999px;
+  background: var(--phone-key);
+  box-shadow:
+    0 2px 0 var(--phone-key-edge),
+    inset 0 1px 0 color-mix(in srgb, var(--text-muted) 35%, transparent);
+}
+
+.phone-dpad {
+  width: calc(var(--ph) * 0.085);
+  height: calc(var(--ph) * 0.055);
+  min-width: 34px;
+  min-height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, var(--phone-bezel), var(--phone-key) 60%, var(--phone-key-edge));
+  box-shadow:
+    0 2px 0 var(--phone-key-edge),
+    0 0 0 2px var(--phone-body);
+}
+
+.phone-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(var(--ph) * 0.013) calc(var(--ph) * 0.025);
+  padding: 0 3%;
+}
+
+.phone-key {
+  display: grid;
+  place-items: center;
+  height: calc(var(--ph) * 0.042);
+  min-height: 16px;
+  border-radius: 40% 40% 48% 48% / 50% 50% 60% 60%;
+  background: linear-gradient(180deg, var(--phone-bezel), var(--phone-key) 40%);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: clamp(0.6rem, calc(var(--ph) * 0.024), 0.85rem);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow:
+    0 2px 0 var(--phone-key-edge),
+    inset 0 1px 0 color-mix(in srgb, var(--text-muted) 40%, transparent);
+}
+
+/* ---- Sample_Feed (inside the Phone_Screen) ---------------------------------------- */
+
+.feed {
+  position: absolute;
+  inset: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--feed-divider) transparent;
+  padding: 6px;
+  color: var(--feed-ink);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.feed:focus-visible {
+  outline: 3px solid var(--focus-ring-lcd);
+  outline-offset: -4px;
+}
+
+.post {
+  margin: 0 0 6px;
+  padding: 8px;
+  border-radius: 3px;
+  background: var(--feed-card);
+  box-shadow: 0 1px 0 var(--feed-divider);
+  min-width: 0;
+}
+
+.post-head {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.post-avatar {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  image-rendering: pixelated;
+}
+
+.post-who {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.post-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.post-handle,
+.post-age {
+  color: var(--feed-ink-muted);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.post-text {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.feed-photo {
+  display: block;
+  width: 100%;
+  min-width: 64px;
+  min-height: 64px;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  margin-top: 6px;
+  border-radius: 2px;
+}
+
+/* ---- Signal_Panel ---------------------------------------------------------------- */
+
+.signal-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'readout decay'
+    'tuner tuner'
+    'status status';
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  border-top: 1px solid var(--panel-edge);
+  box-shadow: 0 -10px 24px var(--shade);
+  /* Narrow layout: fixed to the bottom of the viewport. */
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+}
+
+.tuner {
+  grid-area: tuner;
+  min-width: 0;
+}
+
+.tuner-label {
+  display: inline-block;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.signal-slider {
+  --fill: 45%;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.signal-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, var(--accent-deep) 0 var(--fill), transparent var(--fill) 100%),
+    repeating-linear-gradient(90deg, var(--panel-edge) 0 calc(10% - 2px), var(--page-bg) calc(10% - 2px) 10%);
+  box-shadow: inset 0 1px 2px var(--shade);
+}
+
+.signal-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, var(--text) 0 12%, var(--accent) 40%, var(--accent-deep) 100%);
+  border: 3px solid var(--page-bg);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.signal-slider::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--panel-edge);
+}
+
+.signal-slider::-moz-range-progress {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--accent-deep);
+}
+
+.signal-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid var(--page-bg);
+}
+
+.readout {
+  grid-area: readout;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.readout-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 26px;
+  flex: none;
+}
+
+.readout-bar {
+  width: 6px;
+  background: var(--panel-edge);
+}
+
+.readout-bar:nth-child(1) { height: 20%; }
+.readout-bar:nth-child(2) { height: 40%; }
+.readout-bar:nth-child(3) { height: 60%; }
+.readout-bar:nth-child(4) { height: 80%; }
+.readout-bar:nth-child(5) { height: 100%; }
+
+.readout-bar.lit {
+  background: var(--accent);
+}
+
+.readout-number {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 3ch;
+  text-align: right;
+}
+
+.stage-name {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 35%, transparent);
+  white-space: nowrap;
+}
+
+.decay {
+  grid-area: decay;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
+}
+
+.decay-button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.55rem 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--page-bg);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--accent-deep), 0 6px 16px -6px color-mix(in srgb, var(--accent) 60%, transparent);
+  transition: background-color 120ms ease;
+}
+
+.decay-button:hover {
+  background: var(--text);
+}
+
+.decay-note {
+  margin: 0;
+  max-width: 22rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  text-align: right;
+}
+
+.playback-status {
+  grid-area: status;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* ---- Switches -------------------------------------------------------------------- */
+
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 1.25rem 0 0;
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.25rem 0.85rem;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+}
+
+.setting-text {
+  min-width: 0;
+}
+
+.setting-label {
+  display: block;
+  min-height: 24px;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.setting-desc {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.setting-note {
+  margin: 0.3rem 0 0;
+  color: var(--amber);
+  font-size: 0.88rem;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--panel-edge);
+  background: var(--page-bg);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background-color 120ms ease;
+}
+
+/* A 44 × 44 hit area round the 52 × 30 track. */
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.switch:checked {
+  background: var(--accent-deep);
+  border-color: var(--accent);
+}
+
+.switch:checked::before {
+  left: 25px;
+  background: var(--accent);
+}
+
+.switch:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.switch:disabled + .setting-text .setting-label {
+  cursor: not-allowed;
+  color: var(--text-muted);
+}
+
+/* ---- How it works and install ---------------------------------------------------- */
+
+.how,
+.install {
+  margin: 2.25rem 0 0;
+}
+
+h2 {
+  margin: 0 0 0.9rem;
+  font-size: 1.4rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule {
+  min-width: 0;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-top: 3px solid var(--accent);
+}
+
+.rule-passive {
+  border-top-color: var(--amber);
+}
+
+.rule-intentional {
+  border-top-color: var(--caption-stripe);
+}
+
+.rule-away {
+  border-top-color: var(--accent);
+}
+
+.rule-focus {
+  border-top-color: var(--sky-5);
+}
+
+.rule-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.rule p {
+  margin: 0;
+}
+
+.facts {
+  margin: 1rem 0 0;
+  padding: 0 0 0 1.2rem;
+  color: var(--text);
+}
+
+.facts li + li {
+  margin-top: 0.35rem;
+}
+
+.steps {
+  margin: 0;
+  padding: 0 0 0 1.4rem;
+}
+
+.steps li + li {
+  margin-top: 0.45rem;
+}
+
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 1rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.source-link:hover {
+  border-color: var(--text);
+}
+
+.colophon {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  padding-bottom: 1.5rem;
+  border-top: 1px solid var(--panel-edge);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.colophon p {
+  margin: 0;
+}
+
+/* ---- Narrow layout (below 720 px): stacked, panel fixed at the bottom -------------- */
+
+@media (max-width: 719.98px) {
+  main {
+    padding-bottom: var(--panel-height);
+  }
+
+  .colophon {
+    padding-bottom: calc(1.5rem + var(--panel-height));
+  }
+
+  .device-tv {
+    width: 100%;
+  }
+
+  .tv-panel {
+    justify-content: space-between;
+  }
+}
+
+/* ---- Wide layout (720 px and up): side by side, panel in the flow ----------------- */
+
+@media (min-width: 720px) {
+  :root {
+    --h: min(clamp(260px, calc(100vh - 330px), 460px), calc((min(100vw, 1200px) - 6rem) / 2.3));
+    --ph: var(--h);
+  }
+
+  .devices {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: calc(var(--h) * 0.12);
+    padding-top: 0.75rem;
+  }
+
+  .devices.single {
+    grid-template-columns: auto;
+  }
+
+  .device {
+    width: auto;
+  }
+
+  .tv {
+    width: auto;
+    padding: calc(var(--h) * 0.06) calc(var(--h) * 0.05) calc(var(--h) * 0.06) calc(var(--h) * 0.06);
+    border-radius: calc(var(--h) * 0.07);
+  }
+
+  .tv-face {
+    grid-template-columns: auto auto;
+    gap: calc(var(--h) * 0.05);
+  }
+
+  .tv-bezel {
+    padding: calc(var(--h) * 0.045);
+    border-radius: calc(var(--h) * 0.06);
+  }
+
+  .tv-screen {
+    width: calc(var(--h) * 0.79 * 4 / 3);
+    height: calc(var(--h) * 0.79);
+  }
+
+  .tv-panel {
+    flex-direction: column;
+    justify-content: space-between;
+    width: calc(var(--h) * 0.26);
+    padding: calc(var(--h) * 0.04) 8px;
+  }
+
+  .tv-badge {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    letter-spacing: 0.08em;
+  }
+
+  .tv-knobs {
+    flex-direction: column;
+    gap: calc(var(--h) * 0.06);
+  }
+
+  .tv-knob {
+    width: calc(var(--h) * 0.13);
+    height: calc(var(--h) * 0.13);
+  }
+
+  .tv-grille {
+    flex: none;
+    width: 100%;
+    height: calc(var(--h) * 0.2);
+  }
+
+  .phone {
+    width: calc(var(--ph) * 0.6);
+  }
+
+  .signal-panel {
+    position: static;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'tuner readout decay'
+      'status status decay';
+    gap: 0.1rem 1.5rem;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0.75rem 1.25rem;
+    border: 1px solid var(--panel-edge);
+    border-radius: 16px;
+    box-shadow: 0 10px 30px -12px var(--shade);
+  }
+
+  .settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 960px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .rules {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ---- No scripts: plain headline, no demonstration area ---------------------------- */
+
+@media (scripting: none) {
+  .headline-text.visually-hidden {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    clip-path: none !important;
+    white-space: normal !important;
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 2.5rem;
+  }
+
+  .headline-art,
+  #demo {
+    display: none;
+  }
+}
+
+/* ---- Calm effects: no transition, animation or smooth scrolling ------------------- */
+
+html.calm *,
+html.calm *::before,
+html.calm *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+
+html.calm {
+  scroll-behavior: auto !important;
+}

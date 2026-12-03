@@ -249,6 +249,8 @@ export const TEXT_PAIRS: readonly (readonly [PageColourName, PageColourName])[] 
   ['feed-ink-muted', 'feed-card'], // 6.3: handles and ages on a card
   ['caption-text', 'caption-bar'], // 9.3: the Broadcast's programme line
   ['amber', 'caption-bar'], // 5.6: the Broadcast's channel line
+  ['tv-wood-dark', 'brass'], // 4.7: the maker's badge on the TV_Set (decorative, aria-hidden)
+  ['text', 'phone-key'], // 6.2: the digits on the handset's key caps (decorative, aria-hidden)
 ] as const);
 
 /**
