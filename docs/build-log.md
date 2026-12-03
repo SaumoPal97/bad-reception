@@ -2401,3 +2401,12 @@
 - Decisions beyond the spec: the brand list leaves out carrier and app names that are also common English words ("Orange", "Sprint", "Threads"), because the scan reads comments too and would flag ordinary prose such as "pumpkin orange" in `palette.ts`.
 - Counterexamples and bugs: None found by reading. Not run (file tools only). The brand scan reads comments in modules this session did not reread in full (`scene.ts`, `photo.ts`, `avatar.ts`), so a whole-word "Fox" or "ABC" in prose there would fail it; none is expected.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 14.3 (Add the Pages_Workflow).
+- Built: `.github/workflows/pages.yml` as in the design: `push` to `main` and `workflow_dispatch`; `permissions: {}` at the top; `concurrency` group `pages` with `cancel-in-progress: false`; a `build` job with `contents: read` running checkout, setup-node (Node 22, npm cache), `npm ci`, `npm test`, `npm run lint`, `npm run build:demo` and the Pages artifact upload of `dist-demo`; a `deploy` job with `needs: build`, only `pages: write` and `id-token: write`, the `github-pages` environment and `deploy-pages` with `id: deployment`. No secret and no third-party action. `tests/scripts/pages-workflow.test.ts` checks each of these as text.
+- Action versions: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-pages-artifact@v5` and `actions/deploy-pages@v5`, the majors the operator checked for this run. I could not look them up myself (no web access).
+- Decisions beyond the spec: `actions/configure-pages` (operator-checked at `@v6`) is not used, as the design says: it only reports the base path to site generators, and the page uses relative paths. Adding it would also need `pages: read` on the build job.
+- Counterexamples and bugs: None found by reading. The workflow has not run.
+- Kiro features used: specs, steering files, hooks.
