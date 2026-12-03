@@ -26,7 +26,8 @@ docs/
 ## Conventions
 
 - One responsibility per module. `engine/` and `intent/` must stay importable from the demo page and from tests without any browser extension APIs.
-- The effects read one input: the current stage (derived from signal). They never read storage or time directly.
+- The effects read one input: the current signal reading (its stage, and how far through that stage it is). They never read storage or the wall clock to decide how degraded to be.
+- How degraded a stage looks is decided by pure functions of the signal reading, so it can be property-tested without a browser. Drawing code only renders what those functions return.
 - Stage thresholds live in one place, `src/content/shared/stages.ts`, and are used by TV mode, phone mode and the demo page.
 - File names are kebab-case. Types and classes are PascalCase. Functions and variables are camelCase.
 - Named exports only.
