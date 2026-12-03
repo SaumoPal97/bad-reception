@@ -228,3 +228,370 @@
 - Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook), sub-agents (tasks run by spec task execution sub-agents), property-based testing from the spec's correctness properties.
 
 - Operator check for `intent-detection`: `npm test` passes 246 tests in 24 files and `npm run lint` exits clean on the first run, with no changes needed.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 1 (Prepare tooling, types and lint rules).
+- Built: added `vite` ^6.3.0 and `@types/chrome` ^0.1.0 as dev dependencies, and the `DOM` lib and `chrome` types in `tsconfig.json`. New ESLint blocks restrict the `chrome` global everywhere in `src/` outside `src/platform/`; keep `src/background/events.ts` and `src/background/messages.ts` free of platform, content and popup imports and of the `chrome`, DOM, timer and clock globals; and give `scripts/**/*.mjs` the Node globals it uses. `release/` is ignored in the ESLint config and `.gitignore`.
+- Counterexamples and bugs: None. Lint and type-check have not yet been run in this session.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 2.1 (Implement the platform adapters and fakes).
+- Built: `src/platform/storage.ts`, `alarms.ts`, `runtime.ts` and `index.ts` with the `StorageArea`, `Alarms`, `Runtime`, `Clock` and `Platform` interfaces, real adapters that reach `chrome` only when a member is used (so the modules import cleanly in Node), a structural `Sender` type, and the `chromePlatform()` and `fakePlatform()` builders. The Fakes are `FakeStorage` (structured clones, synchronous `onChanged` with `local` and old and new values on every `set`, one-shot read and write failures), `FakeAlarms` (records info, `fire(name)`, one-shot alarms removed on firing), `FakeRuntime` (fixed `id`, `deliver` with Chrome's first-response and `return true` rules, records `sent`, `rejectSendMessage`, `fireInstalled` and `fireStartup`) and `FakeClock` (`set` and `advance`).
+- Decisions: the real storage adapter's `onChanged` listens on `chrome.storage.onChanged` and forwards the area name, so readers filter on `local` themselves. The alarms interface's `get` returns `{ name }` or `null`, as in the design; tests read an alarm's info through `FakeAlarms.info(name)`.
+- Counterexamples and bugs: None. Lint, type-check and tests have not yet been run in this session.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 3 (Implement the stored state and its repair).
+- Built: `src/engine/state.ts` with `TabEntry`, `RateOverrides`, `Settings`, `StoredState`, `STATE_VERSION`, `freshState`, `repairState` (total: each field is read once inside a try/catch, so throwing getters and revoked proxies count as missing fields) and `activeConfig`, re-exported from `src/engine/index.ts`. Example tests are in `tests/engine/state.test.ts`. `tests/engine/arbitraries.ts` gained `storedStateArb`, `junkValueArb`, `clockArb`, plus the helpers `timeMsArb`, `settingsArb`, `validRateOverridesArb` and `clockNearArb` (readings relative to a base time, with backward jumps).
+- Decisions: a non-finite clock reading becomes 0 (the epoch), the same choice `startFocusSession` makes. A tab key must be a canonical decimal safe integer, so `"07"` and `"9007199254740993"` are dropped. Every `-0` is stored as `0`, so a repaired state survives a JSON round trip unchanged. A plain object here is one whose prototype is `Object.prototype` or `null`.
+- Counterexamples and bugs: None. Tests, lint and type-check have not yet been run in this session.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 2.2 (Write example tests for the fakes).
+- Built: example tests in `tests/platform/` for `FakeStorage`, `FakeAlarms`, `FakeRuntime`, `FakeClock` and `fakePlatform()`. They cover missing keys, round trips, change events with old and new values, one-shot forced read and write failures, creating, getting, clearing and firing alarms by name, and message delivery with synchronous and delayed responses.
+- Counterexamples and bugs: None.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 4.1 (Implement the Settler).
+- Built: the pure `src/engine/settle.ts`. It splits the settled interval at every stale-limit end and at the Session_End, applies the focus bonus there (at `settledAtMs` if the session ended earlier, or at the settle time if it ends exactly then), and prunes stale tabs.
+- Counterexamples and bugs: while reasoning about two-step settling, the implementer found that `advanceSignal` caps each call at 365 days. A long gap split in two therefore refilled more than the same gap settled whole. Fixed by extending a step past the cap linearly from the capped step. This departs slightly from "`advanceSignal` once per part" (Requirement 3.2). Found by reasoning, not by a fast-check run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 4.2 (Write property test for two-step settling (Property 2)).
+- Built: `tests/engine/settle.property.test.ts` with two Property 2 tests, 200 runs each. The first draws a state from `storedStateArb` with `settledAtMs` from 1.6e12 to 2e12 ms, and finite clocks `t1 <= t2` around it. The clocks can be exactly at a stale-limit end, at the Session_End or at `settledAtMs`, up to two weeks later, or up to a week earlier (backward). It checks that `settle(settle(s, t1), t2)` has a signal within 1e-9 of `settle(s, t2)` and every other field exactly equal. The second test draws any `storedStateArb` state and any finite clocks, including `clockArb`, and checks only the exact equality of every field other than the signal.
+- Counterexamples and bugs: none found by reasoning; the tests have not yet been run. A spec issue was found by reasoning: Requirement 3.7 promises the 1e-9 Tolerance for all valid states and clock readings, but it cannot hold for arbitrary doubles.
+  - Cause: settling to `t1` adds a split there. When the clock values differ greatly in size (for example `settledAtMs` 0.1 and `t1` 5e12), a subtraction can round by about 5e-4 ms. The demo multiplier and the rate turn that into more than 1e-9 of signal.
+  - Test domain: the signal is therefore compared only where every time lies in [2^40, 2^41) ms, roughly 2004 to 2039, where every difference is exact. Real clock readings are integer milliseconds in that range. The rounding is not a fault in `settle`, and `settle.ts` was not changed.
+  - Non-finite clocks are excluded. A NaN or infinite reading counts as no time under Effective_Time, so with a finite `t1` later than `settledAtMs` and `t2` = +Infinity, one step stays at `settledAtMs` and two steps stay at `t1`.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 5.1 (Implement the Event_Reducer).
+- Built: the pure `src/background/events.ts`. `reduceEvent` settles first, then applies one event. Reports manage Tab_Entries and abandon a running session. Demo mode shortens a focus session when it starts. Settings changes are all-or-nothing on `rateOverrides`. `set-signal` works only in demo mode. Added `PartialSettingsMessage`, which the design names but does not define. The reducer also guards bad tab ids and non-finite or unknown override fields itself. Added example tests in `tests/background/events.test.ts` and the `eventArb` and `eventSequenceArb` generators in `tests/background/arbitraries.ts`.
+- Counterexamples and bugs: None. Tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 6.1 (Implement the Message_Validator).
+- Built: the pure `src/background/messages.ts` with its own structural `Sender` interface and `validateMessage(message, sender, extensionId)`, which returns an `Event` or `null`. It imports only types from `./events`, `../engine` and `../intent`; the EngineConfig field list is a local object whose mapped type makes the compiler reject a missing or extra field. The whole check runs inside a try/catch, so throwing getters and revoked proxies give `null`. Example tests are in `tests/background/messages.test.ts`. `tests/background/arbitraries.ts` gained `messageArb` (well-formed, extra-field and junk messages), `senderArb` (top-frame tabs, extension pages, wrong senders and junk), their parts, `acceptedMessageArb` and `TEST_EXTENSION_ID`.
+- Decisions:
+  - A plain object has prototype `Object.prototype` or `null`, as in `repairState`. A message is also rejected when it has a symbol key, a non-enumerable field or an accessor. The validator reads property descriptors and never runs a getter.
+  - A report's tab id must be a safe integer of 0 or more, the same test the reducer uses. Requirement 9.1 says only "integer". The validator does not check the sender's `id` on a report.
+  - A Control_Message's sender must have no `tab` field, or `tab` equal to `undefined`. `tab: null` is rejected. An empty `extensionId` accepts nothing.
+  - `update-settings` accepts an empty `rateOverrides` object, which resets the overrides. Whether the overrides pass `validateConfig` is left to the reducer.
+  - `-0` becomes `0` in `tabId` and `signal`, and the Event holds fresh copies of every value.
+- Counterexamples and bugs: None. Tests, lint and type-check have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 4.3 (Write property test for stale tabs (Property 3)).
+- Built: Property 3 tests in `tests/engine/settle.property.test.ts`. They check that a tab that stops reporting drains the signal only until 25 s of real time after its last report, and that the rest of the interval refills as away time. Gaps run up to ten years, with demo mode on and off.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 5.2 (Write property test for the signal staying in range (Property 1)).
+- Built: `tests/background/events.property.test.ts` with Property 1. For any valid starting state and any event sequence, every state `reduceEvent` returns has a finite signal from 0 to 100 and satisfies the stored-state shape of Requirement 1. The sequences include NaN, infinite and backward clock readings and set-signal messages with any number.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 6.2 (Write property test for total repair and validation (Property 8)).
+- Built: `tests/background/messages.property.test.ts` with seven Property 8 tests, 200 runs each.
+  - `repairState` on `junkValueArb` and any `clockArb` reading returns a state that satisfies Requirement 1, and repairing that result again at another clock reading gives an equal new object.
+  - The same holds for valid states where the whole state, `settings`, `rateOverrides`, `tabs`, one Tab_Entry or `focus` is replaced by a hostile object: a throwing getter, a proxy whose every trap throws, a revoked proxy, a transparent proxy, a symbol key, a non-enumerable field or a foreign prototype.
+  - Repairing a state from `storedStateArb` returns an equal new object (Requirement 2.12).
+  - `validateMessage` on `messageArb`, with any sender (including hostile senders) and any extension id value, returns `null` or a well-formed Event: exact fields per kind, never `tick` or `focus-end`, a safe non-negative `tabId`, a known intent, a boolean `visible`, one or more known settings of the right types, and a finite `signal` from 0 to 100 that is never `-0`. The message is left unchanged.
+  - Hostile well-formed messages, with the hostile part at the top or in `settings`, give `null` and no getter on the message runs. A transparent proxy is the only hostile kind allowed to pass, since it cannot be told apart from a plain object.
+  - Extra-field and junk messages give `null` from any sender, and a well-formed message from a sender that may not send it gives `null`.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run. Requirement 9.6 (a rejected message leaves the stored state unchanged) is a service-worker rule. This file checks only the pure part: the validator returns `null` and does not mutate the message. Task 8.2 covers the write.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 4.4 (Write property test for no viewing tabs (Property 4)).
+- Built: Property 4 tests in `tests/engine/settle.property.test.ts`. They check that the settled signal never falls when every tab is stale or there are no tabs (with any clock reading, demo mode, gaps past the 365-day cap and focus completion), and when the clock reading lets no time pass, whatever the tabs (200 runs each).
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 5.3 (Write property test for the focus bonus (Property 6)).
+- Built: Property 6 tests in `tests/background/events.property.test.ts`. They generate event sequences that hit each session's end exactly and check three things: the focus bonus is applied only on the step that completes a running session (compared against a run without the session), a Viewing report before the end leaves the session abandoned, and each session completes at most once. A fixed-seed coverage check confirms the generator reaches these cases (200 runs each).
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 4.5 (Write property test for an added passive viewer (Property 5)).
+- Built: two Property 5 tests in `tests/engine/settle.property.test.ts`, 200 runs each:
+  - Added viewer: a state and the same state with one extra `passive` Tab_Entry. The new tab id can be small, any 31-bit number or above 2^32, and its `lastReportMs` is 0 to a week before `settledAtMs`, including the stale-limit edges. Settling both to the same clock reading gives a signal with the viewer no higher than without it, within the 1e-9 Tolerance, and the same focus session. The clock readings include the split points, the Session_End, short and two-week gaps, backward jumps, NaN and infinities.
+  - Tab order: a state is padded with tabs whose ids are above 2^32 and then rebuilt with its tabs in a shuffled order. Both orders settle to exactly equal states for any clock reading.
+- Design reading: Property 5 is stated over `settle` alone, not over event histories, so no `reduceEvent` test was needed. Adding a Tab_Entry directly is not a report event, so a running session is not abandoned, and both runs get the bonus at the same Session_End.
+- Why the property holds: the Session_End is a split point in both runs, and the extra split at the viewer's window end does not change the result within one context. Within one context, two clamped steps equal one step, and the cap extension is linear. On each part, the passive step is no higher than the intentional or away step from the same signal. Each step and the bonus `min(100, s + focusBonus)` never decrease when the starting signal rises, so by induction over the parts the run with the viewer ends no higher.
+- Test domain: the extra split changes how part lengths round, so, as in Property 2, the signal comparison runs only when every time involved is in [2^40, 2^41) ms. In that range the subtractions are exact. Non-finite clock readings are kept. Outside the range, the differences in rounding can be larger than the Tolerance at the 10000x demo multiplier. That comes from floating point, not from a fault in the Settler.
+- Tab order note: tab ids below 2^32 - 1 are array-index keys, which JavaScript always lists in ascending order. Reordering only those ids would test nothing, so the order test adds ids above 2^32, which keep their insertion order.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 5.4 (Write property test for hidden reports (Property 11)).
+- Built: Property 11 in `tests/background/events.property.test.ts`. It checks that handling a hidden or untracked report and then settling to any later time never gives a lower signal than settling the same state to that time without the report. The states include running focus sessions, and every clock time is kept in [2^40, 2^41) ms, where the subtractions are exact. A seeded check confirms that some generated reports remove a tab that would have drained, so the signal comes out higher (200 runs each).
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 5.5 (Write property test for per-tab reports (Property 12)).
+- Built: Property 12 in `tests/background/events.property.test.ts`, 200 runs each.
+  - The generator draws any valid state, often with a running session. Three in four reports are Viewing reports; the rest are hidden or untracked. Tab ids are mostly the state's own tabs, plus the shared few ids and the invalid ids -1, 1.5 and NaN. Clock readings are a step after `settledAtMs`, or a backward, NaN or infinite reading.
+  - Each result is compared with `settle(state, nowMs)`. Version, `settledAtMs`, signal (exactly) and settings must equal the settled state's. Every Tab_Entry other than the sender tab's must equal the settled state's, so only the Settler's pruning can remove one.
+  - A Viewing report must set the sender tab's entry to its intent and the Effective_Time. It abandons the session when that is still running after settling, and otherwise leaves the settled session unchanged.
+  - Any other report must remove the sender tab's entry and leave the settled session unchanged. A report with an invalid tab id must give exactly the settled state.
+  - A seeded check confirms the generator reaches cases that keep another tab, replace the sender's existing entry and abandon a session.
+- Design reading: the design states Property 12 for Viewing reports only. Requirement 10.3 covers every Page_Report, so hidden and untracked reports are included too.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 5.6 (Write property test for settings changes (Property 13)).
+- Built: Property 13 in `tests/background/events.property.test.ts`, three tests at 200 runs each.
+  - Single change: any valid state (often with a running session), a change from `settingsChangeArb` or one that only toggles demo mode, handled a clock step after `settledAtMs` or at a backward, NaN or infinite reading. Each result is compared with `settle(state, nowMs)`, which settles with the old settings. When the message's `rateOverrides` fail `validateConfig` after `createConfig`, the result must equal the settled state exactly. Otherwise it must equal the settled state with every field the message holds set, every omitted field kept, and the overrides replaced as a whole.
+  - Sequence: a running session and up to 20 settings changes, half of them demo-mode toggles, a clock step apart. After every change, the session's `startedAtMs` and `lengthMs` equal the starting ones, whether it is still running or settling has completed it.
+  - A seeded check confirms the generators reach rejected overrides, accepted override replacements and demo-mode toggles while a session is still running.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 5.7 (Write property test for set-signal (Property 14)).
+- Built: Property 14 in `tests/background/events.property.test.ts`, two tests at 200 runs each.
+  - The generator draws any valid state (often with a running session) with demo mode forced on or off, a finite signal from 0 to 100 from `signalArb` (stage boundaries over-represented), and a clock reading a step after `settledAtMs` or a backward, NaN or infinite one.
+  - Each result is compared with `settle(state, nowMs)`. With demo mode on it must equal the settled state with only the signal set to the message's value, so tabs, focus, settings, version and `settledAtMs` are the settled ones (Requirement 11.5). With demo mode off it must equal the settled state exactly, signal included (Requirement 11.6). The response is `{ ok: true }` with the same state.
+  - A seeded check confirms the generator reaches demo-on cases where the new value differs from the settled signal, and demo-off cases where the ignored value differs from it.
+- Design reading: the property covers only in-range values, as the design states and as the Message_Validator enforces. Out-of-range and non-finite values in demo mode are already covered by Property 1.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 6.3 (Write property test for deterministic replay (Property 7)).
+- Built: three Property 7 tests in `tests/background/events.property.test.ts`, 200 runs each.
+  - Worker path: a valid state and up to 30 inputs with non-decreasing clock readings, sometimes starting up to a week before `settledAtMs`. Most inputs are well-formed messages from a sender allowed to send them (`acceptedMessageArb`); the rest are any message from any sender (`messageArb`, `senderArb`) or a `tick` or `focus-end` alarm. Each input is handled as the worker does: `validateMessage`, then `repairState` of the stored JSON, then `reduceEvent`, and the result is written back through a JSON round trip. A rejected message writes nothing. Replaying the same scenario twice, with an unrelated replay in between, and interleaved step by step with that unrelated replay, must give strictly equal storage and per-input results. The final stored state must also equal reducing the accepted Events in memory with no storage in between. The starting state and the inputs must be unchanged afterwards.
+  - Reducer path: the same checks for `reduceEvent` alone over `eventSequenceArb`. Along the sequence, settling a structured clone equals settling the state, and repairing the state's JSON round trip gives the state back.
+  - A seeded check confirms the generated replays both accept and reject messages and move the signal.
+- Design reading: "computes its result from its arguments only" was tested as observable behaviour: equal arguments give equal results, whatever ran before or in between. A hidden dependency on the real clock or `Math.random` would only show up if it changed a result. The lint rules from task 1 forbid those globals in these modules.
+- Counterexamples and bugs: None found by reasoning. The tests have not yet been run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 7 (Checkpoint - Ensure all tests pass). The agent could not run commands, so the checkpoint was done as a static review. The operator still has to run `npm install`, `npm test` and `npm run lint`.
+- Built: no new code. Reviewed `src/platform/*.ts`, `src/engine/state.ts`, `src/engine/settle.ts`, `src/engine/index.ts`, `src/background/events.ts`, `src/background/messages.ts`, every test and arbitraries file under `tests/platform/`, `tests/engine/` (state, settle, arbitraries, index) and `tests/background/`, plus `package.json`, `tsconfig.json`, `eslint.config.js`, `.prettierrc`, `vitest.config.ts` and the engine and intent modules they import. The checks covered:
+  - strict TypeScript, including `noUncheckedIndexedAccess`;
+  - import paths and exported names;
+  - unused imports and variables;
+  - the ESLint restrictions on `src/engine/` and `src/background/events.ts` and `messages.ts`;
+  - fast-check 4.11 API use;
+  - lines longer than Prettier's 100-character limit;
+  - every example test in these files, worked through by hand against the code.
+- Counterexamples and bugs:
+  - `parseOverrides` in `src/background/messages.ts` copied override values unchanged. `validateMessage`'s doc comment says `-0` becomes `0` in an accepted Event. It now applies `noNegativeZero`, as the `tabId` and `signal` paths already did. The reducer already removed `-0`, so the stored state was never affected.
+  - Not fixed, environment only: `@types/chrome` is not in `node_modules` and `package-lock.json` does not list it. `tsc` fails with "Cannot find type definition file for 'chrome'" until `npm install` runs. The Chrome signatures that `src/platform/` relies on could not be checked against the installed `.d.ts`.
+  - No other problems found. The only lines over 100 characters are comments, which Prettier does not wrap.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 8.1 (Implement the service worker wiring).
+- Built: `src/background/worker.ts` with `startWorker(platform)`, which registers all four listeners synchronously and runs every event through one promise queue (read, repair, validate, reduce, write, update the `focus-end` alarm, respond). Storage and alarm failures are contained, and nothing is kept in memory between events. `src/background/service-worker.ts` is the build entry and calls `startWorker(chromePlatform())`.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 9.1 (Implement the Signal_Reading builder).
+- Built: `src/content/shared/reading.ts`, whose pure `buildReading` settles the stored state and returns the signal, its stage and a 0..1 progress through that stage from `STAGE_THRESHOLDS`, with example tests.
+- Counterexamples and bugs: the task's example "80 gives stage 1 progress 0" contradicted `stageForSignal` (80 is stage 0, progress 1). The test follows the real thresholds and checks that 79.999 gives stage 1 with progress near 0 instead.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 10.2 (Write the manifest and its test).
+- Built: `public/manifest.json` (Manifest V3, permissions `storage` and `alarms` only, module service worker `service-worker.js`, `content/tv.js` for the YouTube hosts and `content/phone.js` for the x.com, twitter.com and instagram.com hosts in `TRACKED_HOSTS`, top frame only, `document_idle`, icons at 16, 32, 48 and 128 px), and `tests/public/manifest.test.ts`, which checks it against `package.json` and `TRACKED_HOSTS`.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 11.1 (Implement the icon script).
+- Built: `scripts/icons.mjs` (only `node:zlib`, `node:fs`, `node:path` and `node:url`; run with `npm run icons`), which draws four rising green reception bars and writes reproducible RGBA PNGs at 16, 32, 48 and 128 px to `public/icons/`. Also `scripts/icons.d.mts` and a test that checks PNG structure, CRCs, transparency and byte-identical output.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 11.2 (Implement the dist check).
+- Built: `scripts/dist-check.mjs` (Node built-ins only). It reports content bundles that contain `import`/`export` or `import(`; any bundle that contains `eval(`, `new Function`, `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon`; missing files named in the manifest; and permissions other than exactly `storage` and `alarms`. Also `scripts/dist-check.d.mts` and fixture-folder tests.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 8.2 (Write integration tests for the service worker with the fakes).
+- Built: `tests/background/worker.test.ts`, 13 example tests that drive `startWorker(fakePlatform())`. They cover:
+  - each listener working when fired right after `startWorker` returns;
+  - install with empty storage writing the fresh state and creating `tick` at 0.5 minutes;
+  - startup keeping a stored state's signal, tabs, focus and settings, dropping an unknown field and leaving an existing `tick` alarm alone;
+  - two reports delivered without awaiting both reaching storage;
+  - rejected messages (a control message from a tab, a report from a sub-frame, `null`) getting `{ ok: false }` with no write and no alarm change;
+  - an accepted message's state equalling the stored state;
+  - `start-focus` setting `focus-end` at the Session_End, and `cancel-focus` clearing it;
+  - `focus-end` after the Session_End applying the bonus once (30 + 25 refill + 40 = 95), with no second bonus from a repeated `focus-end` or a later `tick`;
+  - an unknown alarm changing nothing;
+  - forced read and write failures giving `{ ok: false }` (no `focus-end` after a failed write) and the next event succeeding;
+  - a failed install read still creating `tick`;
+  - `runtime.sent` staying empty;
+  - a second worker over the same `FakeStorage` continuing from storage alone.
+- Queue draining: install, startup and alarm events have no response, so the tests await a `flush()` helper (`setTimeout(resolve, 0)`). The Fakes and the worker use only promises, so one macrotask turn runs every queued job. A trailing `get-state` message would also work, but it writes, which would break the "no write" checks.
+- Counterexamples and bugs: None found by mentally running each test against `worker.ts` and the Fakes. `worker.ts` was not changed. Not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 9.4 (Implement the page environment and the Reading_Source).
+- Built: `src/content/shared/page.ts` with the `PageEnv` interface. `browserPage()` is the only content code that touches `document`, `window` and `location`. It replaces `setInterval` and `clearInterval` with `repeat()`, which returns a cancel function, so the DOM and Node timer handle types never clash. Also `src/content/shared/reading-source.ts`: it reads and repairs `state` on start and on local `state` changes, recomputes every 250 ms only while visible, and takes the Classification as a getter. Tests use a reusable `FakePage` and fake timers.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 11.4 (Implement the release zip script).
+- Built: `scripts/zip.mjs`, a dependency-free zip writer behind `npm run zip`. It packs `dist/` into `release/bad-reception-<version>.zip` with sorted root-level entries and a fixed timestamp, so the output is reproducible. Also `scripts/zip.d.mts` and a test that reads the archive back and checks names, contents and CRCs.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 9.2 (Write property test for content and stored projections agreeing (Property 9)).
+- Built: `tests/content/shared/reading.property.test.ts`, which checks that `buildReading`'s signal and stage equal what the service worker stores on a tick (and settle) at the same moment. This holds for any stored state read back through JSON and `repairState`, and after any event sequence.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 9.5 (Implement the reporter).
+- Built: `src/content/shared/report.ts` with `startReporter(platform, page, onContextInvalidated)`, returning a `Reporter` with `classification()` and `stop()`, plus `URL_POLL_MS` (250) and the `ReportMessage` type. It keeps one `TabState` fed through `reduceTab` and sends `{ type: 'report', intent, visible }` at these points:
+  - on start;
+  - when the 250 ms URL poll (visible only) sees the `TabState` change;
+  - on `visibilitychange`, after re-checking the URL;
+  - on `pagehide`, with `visible` false and both timers stopped;
+  - on `pageshow` with `persisted` true;
+  - every `HEARTBEAT_MS` while visible.
+- Context invalidation: a missing `runtime.id`, or a sync throw or rejection whose message matches "Extension context invalidated" (any case), stops every timer and listener and calls the callback once. Any other failure drops that one report. Tests are in `tests/content/shared/report.test.ts`.
+- Decisions: a synchronous throw from `sendMessage` is classified by its message, the same as a rejection, so only an invalidated-context throw stops the reporter. An error thrown by `onContextInvalidated` is swallowed so it cannot become an uncaught error. Running the Effects_Hook cleanup (Requirement 12.10) is left to the callback that task 9.6 passes in.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 9.3 (Write property test for stage progress (Property 10)).
+- Built: Property 10 tests in `tests/content/shared/reading.property.test.ts`. They check that `stageProgress` is in 0..1, matches the stage-bounds formula (0 at stage 5), and never goes back as the signal falls. The states have no tabs and are read at `settledAtMs`.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 9.6 (Implement the effects hook and the content-script start function).
+- Built: `src/content/shared/mount.ts` with `Mode` (re-exported from `src/intent/`, so there is one definition), the `EffectsHook` interface from the design and `mountEffects`, which touches nothing and returns a no-op cleanup. Also `src/content/shared/start.ts` with `startContentScript(mode, platform, page, hook = mountEffects)`. It starts the reporter, then the Reading_Source with the reporter's `classification` getter, then calls the hook once. It returns a `ContentScript` handle whose `stop()` does the same teardown as invalidation. Tests are in `tests/content/shared/start.test.ts`.
+- Decisions:
+  - The reporter can report a dead context while `startReporter` is still running (for example, `runtime.id` is already missing). In that case neither the Reading_Source nor the hook is started, so there is nothing to clean up and nothing throws.
+  - Teardown runs once, on whichever of invalidation and `stop()` comes first. It stops the reporter and the Reading_Source and runs the hook's cleanup at most once, and an error thrown by the cleanup is swallowed. A cleanup returned after the end came while the hook was running still runs once.
+  - The optional `hook` parameter lets tests pass a spy; the entries use the default.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 10.1 (Create the two content-script entries).
+- Built: `src/content/tv/index.ts`, which calls `startContentScript('tv', chromePlatform(), browserPage())`, and `src/content/phone/index.ts`, which makes the same call with `'phone'`. Each entry has a one-line comment, three imports and the single call, with no exports and no other logic. The design does not ask for a double-injection guard, so none was added.
+- Counterexamples and bugs: None. Lint, type-check and the build have not yet been run in this session.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 11.3 (Implement the Vite build).
+- Built: `scripts/build.mjs`, which calls Vite's `build()` three times with `configFile: false` into `dist/`: the service worker as one ES module (`service-worker.js`, this pass empties `dist/` and copies `public/`), then `content/tv.js` and `content/phone.js` as self-contained IIFE bundles with `inlineDynamicImports`. All passes target `chrome120`, with no minify, no source maps and no modulepreload polyfill, and define `process.env.NODE_ENV` as `"production"`. Without `--watch` the passes run in order, then `checkDist(dist)` runs and any build error or problem sets exit code 1. With `--watch`, `dist/` is deleted once and the three passes run concurrently in Vite watch mode with `emptyOutDir: false`, so one pass's rebuild cannot wipe the others' bundles. Added `build` and `dev` scripts to `package.json`. The `vite` devDependency stays at `^6.3.0`: the installed vite is 6.4.6 (the only copy in the lockfile), and vitest 3.2.7 accepts `^5 || ^6 || ^7`.
+- Counterexamples and bugs: None; not yet run.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook asked for this entry), sub-agents (task run by a spec task execution sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 12 (Check purity and portability).
+- Built:
+  - `tests/source-scan.ts`: `stripComments(source, blankStrings)`, which removes `//` and block comments while respecting string and template literals (optionally blanking their contents), and `importSpecifiers(source)`. Doc comments in `src/` name the APIs a module avoids (for example `chrome.runtime.id` in `src/content/shared/report.ts`), so a raw-text scan would give false positives.
+  - `tests/background/portability.test.ts`: scans the code of `src/background/events.ts` and `src/background/messages.ts` for `chrome`, `document`, `window`, `setTimeout`, `setInterval`, `performance`, `Date.now`, `export default` and `any` in a type position, and checks every import specifier against `platform/`, `content/` and `popup/`. A self-check confirms the stripper hides comment text but still finds real code.
+  - `tests/platform/chrome-boundary.test.ts`: lists every `.ts` file under `src/` recursively and fails if any file outside `src/platform/` uses `chrome.`, `chrome?.` or `chrome[` in code. It also checks that the pattern does find the use in `src/platform/storage.ts`, so the scan is not vacuous.
+  - `tests/content/shared/index.test.ts`: asserts `globalThis` has no `chrome`, `document` or `window`, then calls `repairState`, `settle`, `validateMessage`, `reduceEvent` and `buildReading` once each.
+  - `tests/engine/index.test.ts` was not changed: its scan uses `readdirSync` on `src/engine/`, so `state.ts` and `settle.ts` are already covered, and a search found none of its forbidden patterns in either file.
+- Counterexamples and bugs: none found by reading. No `src/` file violates the new scans; the only `chrome.` text outside `src/platform/` is a comment in `report.ts`. The tests were written without running them (file tools only), so they still need `npm test` and `npm run lint`.
+- Kiro features used: specs (`extension-shell` tasks, requirements 15.8 and 19), steering (tech, structure, product, accessibility), hooks (PostTaskExec build-log hook), sub-agents (task run by a spec-task sub-agent).
+
+## 2026-12-03
+
+- Spec and tasks: `extension-shell`, tasks 1 to 12 (summary entry for task 13).
+- Built:
+  - `src/platform/`: `storage.ts`, `alarms.ts`, `runtime.ts` and `index.ts`, with the real adapters, the Fakes (`FakeStorage`, `FakeAlarms`, `FakeRuntime`, `FakeClock`), `chromePlatform()` and `fakePlatform()`.
+  - `src/engine/state.ts`: the Stored_State types, `freshState`, `repairState` and `activeConfig`.
+  - `src/engine/settle.ts`: the Settler.
+  - `src/background/`: `events.ts` (Event_Reducer), `messages.ts` (Message_Validator), `worker.ts` (`startWorker`) and `service-worker.ts` (build entry).
+  - `src/content/shared/`: `page.ts`, `reading.ts`, `reading-source.ts`, `report.ts`, `mount.ts` and `start.ts`. Entries `src/content/tv/index.ts` and `src/content/phone/index.ts`.
+  - `public/manifest.json`.
+  - `scripts/`: `icons.mjs`, `dist-check.mjs`, `build.mjs` and `zip.mjs`, with `.d.mts` declarations for the scripts the tests import.
+  - Tests: example and integration tests under `tests/platform/`, `tests/engine/`, `tests/background/`, `tests/content/shared/`, `tests/public/` and for the scripts, purity and portability scans, and property tests for all 14 design properties.
+- Decisions:
+  - Effective_Time is the later of the clock reading and `settledAtMs`. A non-finite clock reading means no time passes.
+  - The Stale_Limit is 25 s of real time and is not scaled by demo mode.
+  - Focus completion is applied at the Session_End when it falls inside the settled interval, at `settledAtMs` when the session ended earlier, and at the settle time when it ends exactly then.
+- Deviations from the design and spec:
+  - Content code takes a `PageEnv` argument (`src/content/shared/page.ts`). Its `repeat()` returns a cancel function in place of `setInterval` and `clearInterval`.
+  - `src/background/service-worker.ts` and `src/content/shared/start.ts` are separate entry modules; the design put the wiring in the entries.
+  - The structural `Sender` type is declared in `src/background/messages.ts` and kept out of `src/platform/`, so the validator imports nothing from the platform.
+  - `tsconfig.json` gained the `DOM` lib and the `chrome` types.
+  - `settle` extends a step past `advanceSignal`'s 365-day cap linearly from the capped step, a departure from "`advanceSignal` once per part" (Requirement 3.2).
+  - The Reading_Source takes the Classification as a getter.
+  - When the extension context is already dead at start, `startContentScript` does not call the Effects_Hook. This is an edge case of Requirement 14.2, which says the hook is called once on start.
+  - The task 9.1 example "80 gives stage 1 progress 0" was wrong: 80 is stage 0 with progress 1. The test follows the real thresholds.
+  - Property 2 and several other property tests that compare split and unsplit settling restrict clock times to [2^40, 2^41) ms. Requirement 3.7's 1e-9 Tolerance cannot hold for arbitrary float clock values of very different sizes. Spec follow-up: Requirement 3.7 should bound the clock range or use a tolerance relative to the magnitudes.
+  - The task 7 static review fixed one bug: `-0` in override values in `src/background/messages.ts`.
+- Counterexamples and bugs: no fast-check runs happened in this session, because the agents could not run commands, so fast-check found no counterexamples. Two bugs were found by reasoning: the 365-day cap making split settling differ from whole settling, and the `-0` override values.
+- Verification status: `npm install`, `npm run icons`, `npm test`, `npm run lint`, `npm run build` and `npm run zip` have not been run yet. Operator tasks 14 to 18 remain open.
+- Kiro features used: specs (requirements, design, tasks), steering files, hooks (the PostTaskExec build-log hook), sub-agents (orchestrated spec task execution), property-based testing from the spec's correctness properties.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell`, task 11.2 (fix after operator test run).
+- Built: corrected the expected message in the dist-check module-construct test.
+- Counterexamples and bugs: the test expected "contains import or export statement" while the script reports "contains an import or export statement"; the test's wording was wrong and was fixed, the script is unchanged.
+- Kiro features used: specs, steering, hooks (PostTaskExec build-log hook), sub-agents.
+
+## 2026-12-03
+
+- Spec and task: `extension-shell` task 6.2 (fix after operator test run).
+- Built: hostile senders are now generated as plain recipes and built inside each property. In `tests/background/messages.property.test.ts`, `hostileSenderArb` and `anySenderArb` were replaced by `senderSpecArb` (a tagged union of a plain `Sender` or a `HostileRecipe`, weights 3:1 as before) and `buildSender`, which each predicate calls. A comment above the recipe types states the rule: hostile objects are built inside the predicate, never returned from an arbitrary.
+- Counterexamples and bugs: three Property 8 tests threw during generation because `hostileSenderArb` returned revoked and throwing proxies from a `.map()`, and fast-check's `cloneMethod` `in` check on every generated value hit their traps ("Cannot perform 'has' on a proxy that has been revoked" and "hostile trap"). Fixed in the test generator. `validateMessage` is unchanged, all seven hostile sender modes are kept at the top level and in the nested `tab`, and no assertion was weakened. Counterexamples are now plain recipes, so fast-check can also stringify them safely in failure reports.
+- Kiro features used: specs, steering, hooks (PostTaskExec build-log hook), sub-agents.

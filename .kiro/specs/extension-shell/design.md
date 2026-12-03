@@ -12,7 +12,7 @@ Design decisions, following the reasoning already recorded in `requirements.md`:
 - **Effective_Time makes time monotone.** Every event and projection uses `max(nowMs, settledAtMs)` (a non-finite `nowMs` counts as `settledAtMs`). Time never runs backwards in the stored state, so a backward system clock stalls the signal rather than corrupting it (Requirement 3.1, the Effective_Time glossary entry).
 - **Settle, then reduce.** The Event_Reducer always settles to the Effective_Time first, then applies the one event. This keeps "what the signal is now" separate from "what this event changes" (Requirement 7.2).
 - **Rates are positive magnitudes, reused.** The Settler converts a Combined_Context to a `ViewingContext` and calls the engine's `advanceSignal`, so "away never lowers" and "viewing never raises" stay structural (inherited from the signal-engine spec).
-- **Split at every change.** Within the settled interval the Combined_Context is piecewise constant and changes only at a Viewing_Window boundary or a Session_End. The Settler splits the interval at those points and calls `advanceSignal` once per part, so the result is independent of how the interval is divided, up to the engine's 1e-9 Tolerance (Requirement 3.2, 3.7).
+- **Split at every change.** Within the settled interval the Combined_Context is piecewise constant and changes only at a Viewing_Window boundary or a Session_End. The Settler splits the interval at those points and calls `advanceSignal` once per part. For finite clock readings, how the interval is divided never changes any field except `signal`; `signal` agrees within the engine's 1e-9 Tolerance when every time the Settler subtracts lies in the Exact_Clock_Range, [2^40, 2^41) ms, where those subtractions are exact, and only approximately outside it (Requirement 3.2, 3.7).
 - **Repair, do not throw.** Any value read from storage is mapped to a valid Stored_State by the State_Repairer; any message is mapped to an Event or rejected by the Message_Validator. Neither throws (Requirement 2.11, 9.7).
 - **Chrome behind adapters with fakes.** Each `chrome.*` API used is wrapped in a small interface in `src/platform/`, with an in-memory Fake. The service-worker and content-script logic receive adapters as arguments, so the same code runs under Vitest in Node with the Fakes (Requirement 15).
 - **Two separate content builds.** Each content script must be one self-contained classic script with no `import`/`export` (Requirement 17.3). Vite builds the service worker as an ES module and each content script as its own IIFE bundle in separate build passes, and a dependency-free `Dist_Check` enforces the rule on the output (Requirement 17.6).
@@ -400,7 +400,7 @@ No pure function here throws: `repairState`, `settle`, `reduceEvent`, `validateM
 
 A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.
 
-Unless stated otherwise, "valid Stored_State" means a value that satisfies Requirement 1 (as produced by `repairState` or the `storedStateArb`), "clock reading" means any number including NaN and infinities, and "event sequence" means a list of Events applied in order with non-decreasing clock readings. The Tolerance is the engine's 1e-9.
+Unless stated otherwise, "valid Stored_State" means a value that satisfies Requirement 1 (as produced by `repairState` or the `storedStateArb`), "clock reading" means any number including NaN and infinities, and "event sequence" means a list of Events applied in order with non-decreasing clock readings. The Tolerance is the engine's 1e-9. The Exact_Clock_Range is [2^40, 2^41) ms (Requirements glossary); a property that compares signals from differently split histories within the Tolerance holds only when the times it lists lie in that range, because only there are the Settler's subtractions exact.
 
 ### Property 1: The stored signal stays in range after any events
 
@@ -410,7 +410,7 @@ For any valid Stored_State and any event sequence with any clock readings, every
 
 ### Property 2: Settling in two steps equals settling in one
 
-For any valid Stored_State and any clock readings `t1 <= t2`, settling to `t1` and then settling the result to `t2` gives a Stored_State whose `signal` equals settling the original to `t2` within the Tolerance, and whose every other field is exactly equal.
+For any valid Stored_State and any finite clock readings `t1 <= t2`, settling to `t1` and then settling the result to `t2` gives a Stored_State whose every field other than `signal` exactly equals the same field of the original settled to `t2`. When `settledAtMs`, every Tab_Entry's `lastReportMs + STALE_LIMIT_MS`, the Session_End of a running session, `t1` and `t2` all lie in the Exact_Clock_Range, the two `signal` values are also equal within the Tolerance. Outside that range they agree only approximately. Non-finite readings are excluded because they let no time pass: with `t1` finite and later than `settledAtMs` and `t2 = +Infinity`, one step stays at `settledAtMs` while two steps stay at `t1`.
 
 **Validates: Requirements 3.1, 3.2, 3.7**
 
@@ -428,7 +428,7 @@ For any valid Stored_State that has no Tab_Entry whose Viewing_Window is non-emp
 
 ### Property 5: Adding a passive viewer never leaves more signal
 
-For any valid Stored_State and any clock reading, adding one `passive` Tab_Entry (for a tab id the state does not have, with any `lastReportMs` no greater than `settledAtMs`) gives a settled `signal` less than or equal to the settled `signal` of the state without that entry. The result is also independent of the order in which tabs are listed.
+For any valid Stored_State and any clock reading, adding one `passive` Tab_Entry (for a tab id the state does not have, with any `lastReportMs` no greater than `settledAtMs`) gives a settled `signal` no greater than the settled `signal` of the state without that entry plus the Tolerance, when `settledAtMs`, every Tab_Entry's `lastReportMs + STALE_LIMIT_MS` (including the added one), the Session_End of a running session and the clock reading (if finite) all lie in the Exact_Clock_Range. The result is also independent of the order in which tabs are listed, exactly, for any clock reading.
 
 **Validates: Requirements 4.1, 4.2, 4.5, 4.6**
 
@@ -464,7 +464,7 @@ For any valid Stored_State and any clock reading, the `stageProgress` of the res
 
 ### Property 11: A hidden or untracked report never lowers the signal later
 
-For any valid Stored_State and any later clock reading `t`, handling a Page_Report with `visible` false (or intent `untracked`) and then settling to `t` gives a `signal` greater than or equal to settling the same Stored_State to `t` without that report.
+For any valid Stored_State and any later clock reading `t`, handling a Page_Report with `visible` false (or intent `untracked`) and then settling to `t` gives a `signal` no lower than settling the same Stored_State to `t` without that report minus the Tolerance, when `settledAtMs`, the report's Effective_Time, `t`, every Tab_Entry's `lastReportMs` and `lastReportMs + STALE_LIMIT_MS`, and the running session's `startedAtMs` and Session_End all lie in the Exact_Clock_Range.
 
 **Validates: Requirements 10.2, 10.4**
 

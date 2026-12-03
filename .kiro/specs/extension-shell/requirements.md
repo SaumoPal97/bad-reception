@@ -37,6 +37,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Release zip.** `npm run zip` writes `release/bad-reception-<version>.zip` with a dependency-free Node script. `release/` is git-ignored.
 - **Build check.** `npm run build` ends with a dependency-free Node check of `dist/` (Requirement 17.6), so a bad bundle fails the build instead of failing in Chrome.
 - **Chrome access only in `src/platform/`.** The lint step fails if any module outside `src/platform/` uses the `chrome` global, so background and content code reach Chrome only through adapters.
+- **Two-step settling (correction).** Requirement 3.7 is limited to finite clock readings, because a non-finite reading lets no time pass, and requires the Tolerance for `signal` only inside the Exact_Clock_Range, because elsewhere the extra split's subtractions can round by more than the Tolerance once scaled by the demo multiplier.
 
 ## Glossary
 
@@ -68,6 +69,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Reading_Source**: the object in `src/content/shared/` that holds the Content_Script's current Signal_Reading and notifies subscribers.
 - **Effects_Hook**: the function `mountEffects` that each Content_Script calls once with the Reading_Source. Empty in this spec.
 - **Tolerance**: the engine's absolute floating-point tolerance, 1e-9.
+- **Exact_Clock_Range**: times from 2^40 ms (1 099 511 627 776 ms, about November 2004) up to but not including 2^41 ms (about September 2039), which contains every real `Date.now()` reading of this era. The doubles in this one binade all have the same spacing, 2^-12 ms, so the difference of any two of them is computed exactly; outside the range, subtracting times of very different size can round.
 - **Build**: `npm run build`, producing `dist/`.
 - **Icon_Script**: the dependency-free Node script that draws the icon PNGs into `public/icons/`.
 - **Zip_Script**: the dependency-free Node script behind `npm run zip`.
@@ -118,7 +120,7 @@ Decisions taken where the notes were silent (reviewable):
 4. THE Settler SHALL remove every Tab_Entry whose `lastReportMs + Stale_Limit` is at or before the Effective_Time, and SHALL keep the others unchanged.
 5. THE Settler SHALL leave `settings` unchanged.
 6. THE Settler SHALL return a Stored_State whose `signal` is a finite number from 0 to 100.
-7. FOR ALL valid Stored_States S and clock readings t1 ≤ t2, settling S to t1 and then the result to t2 SHALL give the same Stored_State as settling S to t2, with `signal` equal within the Tolerance and every other field exactly equal.
+7. FOR ALL valid Stored_States S and finite clock readings t1 ≤ t2, settling S to t1 and then the result to t2 SHALL give a Stored_State whose every field other than `signal` exactly equals the same field of S settled to t2, and WHEN the input `settledAtMs`, every Tab_Entry's `lastReportMs + Stale_Limit`, the Session_End of a running session, t1 and t2 all lie in the Exact_Clock_Range, the two `signal` values SHALL be equal within the Tolerance. Outside the Exact_Clock_Range the two `signal` values agree only approximately, and agreement within the Tolerance is not guaranteed.
 8. THE Settler SHALL compute its result from its arguments only, SHALL keep no state between calls, and SHALL use no Chrome API, DOM, storage, timer or clock.
 9. THE Settler SHALL never throw for any valid Stored_State and any number, including NaN and infinities, as the clock reading.
 

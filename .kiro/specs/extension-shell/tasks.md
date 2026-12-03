@@ -6,7 +6,7 @@ Build the extension shell in the design's dependency order: tooling and lint fir
 
 ## Tasks
 
-- [ ] 1. Prepare tooling, types and lint rules
+- [x] 1. Prepare tooling, types and lint rules
   - Add `vite` and `@types/chrome` to `devDependencies` in `package.json`. Add no runtime dependencies.
   - In `tsconfig.json`, add `"DOM"` to `lib` and `"chrome"` to `types`, so content scripts type-check against the DOM and `src/platform/` against `chrome.*`. Keep `include` as `src` and `tests`. The lint rules below, not the compiler, keep DOM and Chrome out of the pure modules.
   - In `eslint.config.js`, add a block for `src/**/*.ts` with `ignores: ['src/platform/**']` that sets `no-restricted-globals` for `chrome`, placed before the existing `src/engine/**` and `src/intent/**` blocks (both already list `chrome`, so their later overrides keep the restriction).
@@ -16,9 +16,9 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Do not change the existing `src/engine/**` or `src/intent/**` rules, and do not change the Vitest Node environment.
   - _Requirements: 15.8, 17.7, 17.8, 19.3_
 
-- [ ] 2. Platform adapters and fakes
+- [x] 2. Platform adapters and fakes
 
-- [ ] 2.1 Implement the platform adapters and fakes
+- [x] 2.1 Implement the platform adapters and fakes
   - Create `src/platform/storage.ts`, `src/platform/alarms.ts`, `src/platform/runtime.ts` and `src/platform/index.ts` with the `StorageArea`, `Alarms`, `Runtime`, `Clock` and `Platform` interfaces from the design.
   - Real adapters wrap exactly `chrome.storage.local` get/set/`onChanged`, `chrome.alarms` create/get/clear/`onAlarm`, `chrome.runtime` `id`/`sendMessage`/`onMessage`/`onInstalled`/`onStartup`, and `Date.now` for the clock. Export a `chromePlatform()` builder.
   - Define the message sender type structurally in `runtime.ts` (`id?`, `tab?: { id? }`, `frameId?`). `src/background/messages.ts` declares its own matching `Sender` interface, so the validator imports nothing from `src/platform/` (Requirement 19.2).
@@ -26,14 +26,14 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Doc comment on every public function and class stating its invariants. Named exports only.
   - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
 
-- [ ] 2.2 Write example tests for the fakes
+- [x] 2.2 Write example tests for the fakes
   - Create `tests/platform/storage.test.ts`, `tests/platform/alarms.test.ts` and `tests/platform/runtime.test.ts`.
   - `FakeStorage`: `get` of a missing key gives `undefined`; `set` then `get` round-trips; `onChanged` receives the old and new value; a forced read or write failure rejects once and the next call succeeds.
   - `FakeAlarms`: `create`, `get`, `clear`, and `fire` reaching `onAlarm` listeners by name.
   - `FakeRuntime`: `deliver` passes the message and sender to the listener and resolves with what it responds, including an asynchronous response after the listener returns `true`.
   - _Requirements: 15.2, 15.3, 15.4, 15.5, 15.6_
 
-- [ ] 3. Implement the stored state and its repair
+- [x] 3. Implement the stored state and its repair
   - Create `src/engine/state.ts` with `TabEntry`, `RateOverrides`, `Settings`, `StoredState`, `STATE_VERSION`, `freshState`, `repairState` and `activeConfig`, as in the design. `repairState` never throws, drops unknown fields and bad Tab_Entries, clamps `lastReportMs` to `settledAtMs`, validates `focus` and `rateOverrides`, and is idempotent. A non-finite clock reading given to `freshState` or `repairState` is sanitised to a finite value (document the choice in the doc comment).
   - Add the new names to `src/engine/index.ts` as named re-exports.
   - Doc comment on each public function stating its invariants.
@@ -41,35 +41,35 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Extend `tests/engine/arbitraries.ts` with `storedStateArb` (empty and many-tab maps, running/completed/abandoned/`null` focus, demo on and off, valid and empty overrides), `junkValueArb` (non-objects, wrong-typed fields, bad tab keys, out-of-range numbers, NaN, infinities) and `clockArb` (finite readings, backward jumps, NaN and infinities).
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 2.12, 19.1, 19.4, 19.5_
 
-- [ ] 4. Settler
+- [x] 4. Settler
 
-- [ ] 4.1 Implement the Settler
+- [x] 4.1 Implement the Settler
   - Create `src/engine/settle.ts` with `STALE_LIMIT_MS` (25000), `HEARTBEAT_MS` (10000), `effectiveTime`, `combinedContextAt` and `settle`, following the design's algorithm: split the interval at every Viewing_Window end and at a running session's Session_End, call `advanceSignal` once per part with the part's Combined_Context, `settings.demoMode` and the Active_Config, complete the session with `completeFocusSession` at its Session_End (or at the input `settledAtMs` when the end is earlier), prune stale Tab_Entries, and leave `settings` unchanged.
   - Add the new names to `src/engine/index.ts`.
   - Doc comment on each public function stating its invariants.
   - Add example tests in `tests/engine/settle.test.ts`: a one-week gap with one passive tab reported at `settledAtMs` drains for exactly 25 s and refills for the rest; a passive and an intentional tab together drain at the passive rate; a NaN or backward clock leaves the state unchanged apart from pruning; a session whose end lies inside the interval gets viewing before and away after the bonus in that order; a session that ended before `settledAtMs` completes at `settledAtMs`; demo mode does not change the 25 s stale limit; a stale tab is pruned and a live one kept.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.8, 3.9, 4.1, 4.2, 4.3, 5.1, 5.2, 5.4, 6.7, 6.8, 19.1, 19.4, 19.5_
 
-- [ ] 4.2 Write property test for two-step settling (Property 2)
+- [x] 4.2 Write property test for two-step settling (Property 2)
   - Create `tests/engine/settle.property.test.ts` and add this property.
   - **Property 2: Settling in two steps equals settling in one**
   - **Validates: Requirements 3.1, 3.2, 3.7**
 
-- [ ] 4.3 Write property test for the stale limit (Property 3)
+- [x] 4.3 Write property test for the stale limit (Property 3)
   - **Property 3: A silent tab drains for at most the stale limit**
   - **Validates: Requirements 5.1, 5.2, 5.3, 5.4**
 
-- [ ] 4.4 Write property test for no viewing tabs (Property 4)
+- [x] 4.4 Write property test for no viewing tabs (Property 4)
   - **Property 4: With no viewing tabs the signal never falls**
   - **Validates: Requirements 3.3, 4.3, 4.4**
 
-- [ ] 4.5 Write property test for an added passive viewer (Property 5)
+- [x] 4.5 Write property test for an added passive viewer (Property 5)
   - **Property 5: Adding a passive viewer never leaves more signal**
   - **Validates: Requirements 4.1, 4.2, 4.5, 4.6**
 
-- [ ] 5. Event reducer
+- [x] 5. Event reducer
 
-- [ ] 5.1 Implement the Event_Reducer
+- [x] 5.1 Implement the Event_Reducer
   - Create `src/background/events.ts` with the `Event` union, `ReduceResult` and `reduceEvent`, as in the design. Settle first, then apply the one event: Viewing reports set the tab's entry and abandon a running session; hidden or untracked reports remove the entry; `start-focus` uses an Active_Config whose `focusSessionMinutes` is divided by `demoMultiplier` when demo mode is on; `cancel-focus` abandons; `update-settings` is all-or-nothing on `rateOverrides` and keeps a running session's `lengthMs`; `set-signal` applies only with demo mode on; `get-state`, `tick` and `focus-end` only settle.
   - Import only from `src/engine/` and `src/intent/`. No platform, DOM, timer or clock.
   - Doc comment on `reduceEvent` stating its invariants.
@@ -77,34 +77,34 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Create `tests/background/arbitraries.ts` with `eventArb` and `eventSequenceArb` (ordered events with non-decreasing clock readings, including Viewing, hidden and untracked reports for a few tab ids).
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9, 7.2, 7.6, 10.1, 10.2, 10.3, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 8.4, 8.5, 19.2, 19.4, 19.5_
 
-- [ ] 5.2 Write property test for the signal range (Property 1)
+- [x] 5.2 Write property test for the signal range (Property 1)
   - Create `tests/background/events.property.test.ts` and add this property.
   - **Property 1: The stored signal stays in range after any events**
   - **Validates: Requirements 3.6, 7.8, 1.1, 1.4**
 
-- [ ] 5.3 Write property test for the focus bonus (Property 6)
+- [x] 5.3 Write property test for the focus bonus (Property 6)
   - **Property 6: The focus bonus applies at most once and never after viewing**
   - **Validates: Requirements 6.6, 6.7, 6.8, 6.9, 6.10**
 
-- [ ] 5.4 Write property test for hidden and untracked reports (Property 11)
+- [x] 5.4 Write property test for hidden and untracked reports (Property 11)
   - **Property 11: A hidden or untracked report never lowers the signal later**
   - **Validates: Requirements 10.2, 10.4**
 
-- [ ] 5.5 Write property test for per-tab reports (Property 12)
+- [x] 5.5 Write property test for per-tab reports (Property 12)
   - **Property 12: A report changes only its own tab**
   - **Validates: Requirements 10.1, 10.3**
 
-- [ ] 5.6 Write property test for settings changes (Property 13)
+- [x] 5.6 Write property test for settings changes (Property 13)
   - **Property 13: Settings changes are all-or-nothing and keep a running session**
   - **Validates: Requirements 11.2, 11.3, 11.4, 11.7**
 
-- [ ] 5.7 Write property test for set-signal (Property 14)
+- [x] 5.7 Write property test for set-signal (Property 14)
   - **Property 14: set-signal obeys demo mode**
   - **Validates: Requirements 11.5, 11.6**
 
-- [ ] 6. Message validator
+- [x] 6. Message validator
 
-- [ ] 6.1 Implement the Message_Validator
+- [x] 6.1 Implement the Message_Validator
   - Create `src/background/messages.ts` with its own `Sender` interface and `validateMessage(message, sender, extensionId)`, as in the design. Exact field sets per `type`; reports only from a top-frame tab with an integer id of 0 or more; control messages only from the extension's own pages with no tab; `update-settings` needs one or more known settings with the right types; `set-signal` needs a finite number from 0 to 100. Never throws, including for getters that throw or proxies (wrap the inspection so any failure returns `null`).
   - Import only types from `./events` and the engine. No platform, DOM, timer or clock.
   - Doc comment on `validateMessage` stating its invariants.
@@ -112,22 +112,22 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Extend `tests/background/arbitraries.ts` with `messageArb` and `senderArb` (well-formed, extra-field, wrong-sender and junk cases).
   - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.7, 19.2, 19.4, 19.5_
 
-- [ ] 6.2 Write property test for total repair and validation (Property 8)
+- [x] 6.2 Write property test for total repair and validation (Property 8)
   - Create `tests/background/messages.property.test.ts`. This property tests `repairState` (task 3) as well as `validateMessage`, so it is placed after task 6.1.
   - **Property 8: Repair and validation never throw**
   - **Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7**
 
-- [ ] 6.3 Write property test for deterministic replay (Property 7)
+- [x] 6.3 Write property test for deterministic replay (Property 7)
   - Add to `tests/background/events.property.test.ts`. This property tests `reduceEvent` (task 5.1) but also `validateMessage`, so it is placed after task 6.1.
   - **Property 7: Replay is deterministic**
   - **Validates: Requirements 3.8, 7.3, 7.6, 7.7**
 
-- [ ] 7. Checkpoint - Ensure all tests pass
+- [x] 7. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 8. Service worker
+- [x] 8. Service worker
 
-- [ ] 8.1 Implement the service worker wiring
+- [x] 8.1 Implement the service worker wiring
   - Create `src/background/worker.ts` with `startWorker(platform)`, which registers the `runtime.onMessage`, `alarms.onAlarm`, `runtime.onInstalled` and `runtime.onStartup` listeners synchronously before any `await`.
   - Serialise every event through one promise queue. For each event: read `state`, repair it with the clock reading taken once for that event, validate (messages only; respond `{ ok: false }` and write nothing on rejection), `reduceEvent`, write `state`, then set the `focus-end` alarm with `when` at the Session_End when the session is running and clear it otherwise, then respond `{ ok: true, state }`. The message listener returns `true` so the response can be sent asynchronously.
   - Install and startup: write the fresh state when none is stored, otherwise repair and settle (handled as a settle-only event), and create the `tick` alarm with `periodInMinutes: 0.5` when `alarms.get('tick')` finds none. `tick` and `focus-end` alarms are settle-only events; any other alarm name is ignored.
@@ -136,119 +136,119 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Doc comment on `startWorker` stating its invariants.
   - _Requirements: 1.5, 6.11, 6.12, 7.1, 7.3, 7.4, 7.5, 7.9, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 9.6, 9.8, 13.10_
 
-- [ ] 8.2 Write integration tests for the service worker with the fakes
+- [x] 8.2 Write integration tests for the service worker with the fakes
   - Create `tests/background/worker.test.ts` driving `startWorker(fakePlatform())`.
   - Cover: listeners exist immediately after `startWorker` returns; install with empty storage writes the fresh state and creates `tick` at 0.5 minutes; startup with a stored state keeps its signal, tabs, focus and settings; two messages delivered without awaiting are both reflected in the final stored state; a rejected message gets `{ ok: false }` and no write; an accepted one gets `{ ok: true, state }` equal to the stored state; `start-focus` sets `focus-end` at the Session_End and `cancel-focus` clears it; firing `focus-end` after the end applies the bonus once; an unknown alarm changes nothing; a forced read failure and a forced write failure each give `{ ok: false }` and the next event succeeds; no message is ever sent through `runtime.sendMessage`; a fresh `startWorker` over the same `FakeStorage` continues from storage alone.
   - _Requirements: 6.11, 6.12, 7.1, 7.3, 7.4, 7.5, 7.9, 8.1, 8.2, 8.3, 8.5, 8.6, 9.6, 9.8, 13.10, 15.7_
 
-- [ ] 9. Shared content-script modules
+- [x] 9. Shared content-script modules
 
-- [ ] 9.1 Implement the Signal_Reading builder
+- [x] 9.1 Implement the Signal_Reading builder
   - Create `src/content/shared/reading.ts` with `SignalReading` and `buildReading(state, nowMs)`: settle with the engine's `settle`, `stage` from `stageForSignal`, `stageProgress` from the stage's bounds in `STAGE_THRESHOLDS` (0 for stage 5), clamped to 0..1. Pure; no DOM, Chrome, timer or clock.
   - Doc comment on `buildReading` stating its invariants.
   - Add example tests in `tests/content/shared/reading.test.ts`: signal 100 gives progress 0, 90 gives 0.5, 80 gives stage 1 progress 0, 10 gives stage 4 progress 0.5, 0 gives stage 5 progress 0.
   - _Requirements: 13.2, 13.6, 13.7, 13.8, 13.9, 19.4, 19.5_
 
-- [ ] 9.2 Write property test for content and stored projections agreeing (Property 9)
+- [x] 9.2 Write property test for content and stored projections agreeing (Property 9)
   - Create `tests/content/shared/reading.property.test.ts` and add this property.
   - **Property 9: A content projection equals the stored projection**
   - **Validates: Requirements 13.2, 13.3**
 
-- [ ] 9.3 Write property test for stage progress (Property 10)
+- [x] 9.3 Write property test for stage progress (Property 10)
   - **Property 10: Stage progress is bounded and monotone**
   - **Validates: Requirements 13.6, 13.7, 13.8**
 
-- [ ] 9.4 Implement the page environment and the Reading_Source
+- [x] 9.4 Implement the page environment and the Reading_Source
   - Create `src/content/shared/page.ts` with a small `PageEnv` interface (visibility state, `visibilitychange`/`pagehide`/`pageshow` listeners with the `persisted` flag, current URL, `setInterval`/`clearInterval`) and `browserPage()`, which wraps the real `document`, `window` and `location`. This is the only content module that touches those globals. The design reads them directly in `reading-source.ts` and `report.ts`; passing a `PageEnv` keeps those modules testable in Node with a fake page, and is recorded as a deviation in task 13.
   - Create `src/content/shared/reading-source.ts` with `ReadingSource` and `startReadingSource(platform, page, classification)`: read and repair `state` on start and on `onChanged` for `state` in the `local` area only, recompute with `buildReading` every 250 ms while visible, stop the timer while hidden and recompute once on becoming visible, expose `current()`, `classification()`, `settings()` and `subscribe()` returning an unsubscribe, and `stop()`.
   - Doc comment on each public function stating its invariants.
   - Add tests in `tests/content/shared/reading-source.test.ts` with `fakePlatform()`, a fake `PageEnv` and Vitest fake timers: the first reading reflects stored state; a change to another key or area is ignored; subscribers are notified every 250 ms only while visible; becoming visible recomputes once; unsubscribe and `stop()` end notifications; a missing or junk stored value gives the fresh-state reading.
   - _Requirements: 13.1, 13.4, 13.5, 14.3, 15.7_
 
-- [ ] 9.5 Implement the reporter
+- [x] 9.5 Implement the reporter
   - Create `src/content/shared/report.ts` with `startReporter(platform, page, onContextInvalidated)`, returning `stop()` and the current `Classification`. Keep a `TabState` from `initialTabState`, feed URLs through `reduceTab`, and send `{ type: 'report', intent, visible }` on start, within 1000 ms of a URL change using a 250 ms poll while visible, on `visibilitychange` after re-checking the URL, on `pagehide` with `visible` false, on `pageshow` with `persisted` true, and every `HEARTBEAT_MS` while visible only. `visible` comes from the visibility state only, never from window focus.
   - A send that rejects with an extension-context-invalidated error stops all timers and listeners and calls `onContextInvalidated`; any other rejection drops that report. No uncaught error either way.
   - Doc comment on `startReporter` stating its invariants.
   - Add tests in `tests/content/shared/report.test.ts` with `fakePlatform()`, a fake `PageEnv` and fake timers: a start report; an SPA URL change from home to watch reported within 1000 ms with the passive intent; heartbeats every 10 s while visible and none while hidden; a `pagehide` report with `visible` false; a `pageshow` from the back-forward cache reports again; an invalidated-context rejection stops every timer and listener and calls the callback once; another rejection is dropped and the next heartbeat is still sent.
   - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 12.9, 12.10, 12.11, 15.7_
 
-- [ ] 9.6 Implement the effects hook and the content-script start function
+- [x] 9.6 Implement the effects hook and the content-script start function
   - Create `src/content/shared/mount.ts` with `Mode`, `EffectsHook` and `mountEffects`, which adds nothing to the page and returns a no-op cleanup.
   - Create `src/content/shared/start.ts` with `startContentScript(mode, platform, page)`: start the reporter, start the Reading_Source with the reporter's classification, call `mountEffects(mode, source)` once, and on context invalidation stop the Reading_Source and call the hook's cleanup.
   - Doc comment on each public function stating its invariants.
   - Add tests in `tests/content/shared/start.test.ts`: the hook is called once with the Mode and a working Reading_Source; `mountEffects` returns a function and touches no fake page API; context invalidation stops the reporter and the Reading_Source and runs the cleanup once.
   - _Requirements: 12.10, 14.2, 14.3, 14.4, 14.5, 15.7_
 
-- [ ] 10. Content entries and manifest
+- [x] 10. Content entries and manifest
 
-- [ ] 10.1 Create the two content-script entries
+- [x] 10.1 Create the two content-script entries
   - Create `src/content/tv/index.ts` calling `startContentScript('tv', chromePlatform(), browserPage())`, and `src/content/phone/index.ts` doing the same with `'phone'`. No other logic in the entries.
   - _Requirements: 14.1, 14.2_
 
-- [ ] 10.2 Write the manifest and its test
+- [x] 10.2 Write the manifest and its test
   - Create `public/manifest.json`: `manifest_version` 3, name "Bad Reception", the `package.json` version, `minimum_chrome_version` "120", permissions exactly `storage` and `alarms`, `background.service_worker` pointing at the built worker file with `type` `module`, two `content_scripts` entries (YouTube hosts for the TV bundle; x.com, twitter.com and instagram.com hosts for the phone bundle) with `*://<host>/*` matches, `all_frames` false and `run_at` `document_idle`, `icons` and `action.default_icon` at 16/32/48/128 under `icons/`, `action.default_title` "Bad Reception", and no popup, `host_permissions`, optional permissions, `externally_connectable`, `web_accessible_resources` or `content_security_policy`.
   - Add `tests/public/manifest.test.ts`: the version equals `package.json`; permissions equal exactly `['storage', 'alarms']`; the forbidden keys are absent; the union of both entries' matches equals `TRACKED_HOSTS` mapped to `*://<host>/*` with each host in the entry for its Site; both entries have `all_frames` false and `run_at` `document_idle`; the four icon sizes are declared in both places.
   - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7_
 
-- [ ] 11. Node scripts and the build
+- [x] 11. Node scripts and the build
 
-- [ ] 11.1 Implement the icon script
+- [x] 11.1 Implement the icon script
   - Create `scripts/icons.mjs` using only `node:zlib`, `node:fs` and `node:path`/`node:url`. Export a function that draws reception bars of rising height on a transparent RGBA background at a given size and encodes a PNG (signature, IHDR with colour type 6, IDAT via `zlib.deflateSync` with fixed options, IEND, CRC-32 computed in the script), and a function that writes `icon-16.png`, `icon-32.png`, `icon-48.png` and `icon-128.png` to a given directory (default `public/icons/`). Running the file writes the default directory. Original artwork only: no text, no third-party marks.
   - Add the `icons` script (`node scripts/icons.mjs`) to `package.json`.
   - Add `tests/scripts/icons.test.ts` writing to a temporary directory: each file has the PNG signature, IHDR of the exact size and colour type 6, valid chunk CRCs, inflatable IDAT, a transparent corner pixel and at least one opaque pixel; two runs give byte-identical files.
   - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5_
 
-- [ ] 11.2 Implement the dist check
+- [x] 11.2 Implement the dist check
   - Create `scripts/dist-check.mjs` using only Node built-ins. Export `checkDist(dir)` returning a list of problems, and when run as a script exit non-zero after printing them. Checks: each content bundle has no `import`/`export` statement and no `import(`; no bundle contains `eval(`, `new Function`, `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon`; every file the manifest names (worker, content scripts, icons) exists; permissions equal exactly `storage` and `alarms` with no host or optional permissions.
   - Add `tests/scripts/dist-check.test.ts` with temporary fixture folders: a clean folder passes; each forbidden pattern, a missing icon, an `export` in a content bundle and an extra permission are each reported.
   - _Requirements: 16.7, 17.6_
 
-- [ ] 11.3 Implement the Vite build
+- [x] 11.3 Implement the Vite build
   - Create `scripts/build.mjs` using Vite's JavaScript API with three passes into `dist/`: the service worker from `src/background/service-worker.ts` as one ES module file (first pass empties `dist/` and copies `public/`), then each content entry as its own self-contained IIFE bundle with all imports inlined (later passes do not empty `dist/` or copy `public/` again). Output file names match the manifest. No source maps or chunks that need runtime loading.
   - With `--watch`, run the three passes in Vite watch mode so `dist/` rebuilds on every source change. Without it, run `scripts/dist-check.mjs` after the passes and exit non-zero on any problem.
   - Add the `build` (`node scripts/build.mjs`) and `dev` (`node scripts/build.mjs --watch`) scripts to `package.json`. Keep `test` and `lint` unchanged.
   - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.6, 17.7, 17.8_
 
-- [ ] 11.4 Implement the release zip script
+- [x] 11.4 Implement the release zip script
   - Create `scripts/zip.mjs` using only Node built-ins (`node:zlib` deflate-raw, `node:fs`, `node:path`, a CRC-32 in the script). Export a function that zips a directory's contents with paths relative to it (forward slashes) into a given file; when run as a script, zip `dist/` into `release/bad-reception-<version>.zip` with the version from `package.json`, creating `release/` if needed.
   - Add the `zip` script (`node scripts/zip.mjs`) to `package.json`.
   - Add `tests/scripts/zip.test.ts`: zip a temporary folder with a nested file, then parse the central directory and inflate each entry with `node:zlib` to confirm names at the archive root, contents and CRCs.
   - _Requirements: 17.5_
 
-- [ ] 12. Check purity and portability
+- [x] 12. Check purity and portability
   - Add `tests/background/portability.test.ts` that reads `src/background/events.ts` and `src/background/messages.ts` and fails on `chrome.`, `document`, `window`, `setTimeout`, `setInterval`, `performance`, `Date.now`, an import from `platform/`, `content/` or `popup/`, `export default` or the word `any` as a type.
   - Add `tests/platform/chrome-boundary.test.ts` that reads every file under `src/` and fails if any file outside `src/platform/` uses `chrome.`.
   - Add a test in `tests/content/shared/reading.test.ts` (or a new `tests/content/shared/index.test.ts`) that imports `settle`, `repairState`, `reduceEvent`, `validateMessage` and `buildReading` in the Node environment with no DOM or Chrome and calls each once.
   - Confirm the existing `tests/engine/index.test.ts` portability scan covers `state.ts` and `settle.ts`; extend it only if it lists files explicitly.
   - _Requirements: 15.8, 19.1, 19.2, 19.3, 19.4, 19.5_
 
-- [ ] 13. Record the work
+- [x] 13. Record the work
   - Append an entry to `docs/build-log.md` for the completed task groups, in the format of the existing entries: what was added; the Effective_Time, stale-limit and focus-completion decisions; the `PageEnv` argument and the separate `service-worker.ts` and `start.ts` entry modules as deviations from the design; the structural `Sender` type kept out of `src/platform/`; the `tsconfig.json` DOM and Chrome types; any counterexamples fast-check found; and any other deviation from this spec.
   - _Requirements: 19.4_
 
-- [ ] 14. Operator verification: generate and commit the icons
+- [~] 14. Operator verification: generate and commit the icons
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm run icons`, check the four PNGs in `public/icons/` look like rising reception bars, and commit them. This comes before the build task because the dist check fails when an icon named in the manifest is missing.
   - _Requirements: 18.1, 18.3, 18.4, 18.5_
 
-- [ ] 15. Operator verification: all tests pass
+- [~] 15. Operator verification: all tests pass
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm test` and confirm it exits clean.
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 17.7_
 
-- [ ] 16. Operator verification: lint passes
+- [~] 16. Operator verification: lint passes
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm run lint` and confirm it exits clean.
   - Confirm the lint probes: a use of `chrome.storage` in a scratch file under `src/background/` is rejected; adding an import from `../platform/storage`, or a call to `Date.now()`, to `src/background/events.ts` is rejected. Delete the scratch file and revert `events.ts` afterwards.
   - _Requirements: 15.8, 19.3_
 
-- [ ] 17. Operator verification: the build succeeds
+- [~] 17. Operator verification: the build succeeds
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm run build` and confirm it exits clean, including the dist check. Confirm `dist/` holds `manifest.json`, the worker bundle, the two content bundles and the four icons, and that `npm run zip` writes `release/bad-reception-<version>.zip`.
   - _Requirements: 17.1, 17.2, 17.3, 17.5, 17.6_
 
-- [ ] 18. Operator verification: load in Chrome and confirm tracking
+- [~] 18. Operator verification: load in Chrome and confirm tracking
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - In Chrome 120 or later, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and select `dist/`. Confirm there are no errors on the extension card or in the service worker console, and that the permissions shown are only storage and alarms.
   - Open YouTube home in a focused tab for about a minute, then inspect the service worker and run `chrome.storage.local.get('state')`: confirm a passive Tab_Entry and a signal below 100. Switch to an untracked tab and confirm the entry disappears and the signal rises. Confirm the YouTube and X pages look and behave exactly as without the extension.
