@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "Bad Reception",
+  "version": "0.1.0",
+  "description": "The longer you scroll, the worse the reception gets.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "alarms"],
+  "background": {
+    "service_worker": "service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://youtube.com/*", "*://www.youtube.com/*", "*://m.youtube.com/*"],
+      "js": ["content/tv.js"],
+      "all_frames": false,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://x.com/*",
+        "*://www.x.com/*",
+        "*://mobile.x.com/*",
+        "*://twitter.com/*",
+        "*://www.twitter.com/*",
+        "*://mobile.twitter.com/*",
+        "*://instagram.com/*",
+        "*://www.instagram.com/*"
+      ],
+      "js": ["content/phone.js"],
+      "all_frames": false,
+      "run_at": "document_idle"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    },
+    "default_title": "Bad Reception"
+  }
+}
