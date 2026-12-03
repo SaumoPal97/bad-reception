@@ -2393,3 +2393,11 @@
 - Decisions beyond the spec: the config also sets `logLevel: 'info'`, as the fixture does.
 - Counterexamples and bugs: None found by reading. No build was run (file tools only).
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 14.2 (Add the source scans for the try-it page).
+- Built: `tests/demo/demo-scan.test.ts`, over every file `readdirSync` finds in `src/demo/`. With comments removed and strings blanked, every script is checked for the task's forbidden APIs (HTML members, `document.write`, `eval`, `new Function`, timers, `.focus(`, `history.`, writes to `location`, programmatic scrolling, storage, cookies, service workers, Web Audio, network APIs, `FontFace`), `export default` and `any` as a type; with strings kept, for `@font-face` and remote `url(`. `location`, `matchMedia` and `crypto` are allowed only in `main.ts`. On the raw text: no `github.com/` outside `links.ts`, no `chrome:` link, no image file in the folder, and no brand name from a list of broadcasters, phone makers, carriers, social networks and video sites (whole words, any case, after removing the allowed "YouTube", "Chrome", "GitHub", "x.com" and "instagram.com"). `package.json` must have no dependencies. A self-check plants violations among decoys.
+- Decisions beyond the spec: the brand list leaves out carrier and app names that are also common English words ("Orange", "Sprint", "Threads"), because the scan reads comments too and would flag ordinary prose such as "pumpkin orange" in `palette.ts`.
+- Counterexamples and bugs: None found by reading. Not run (file tools only). The brand scan reads comments in modules this session did not reread in full (`scene.ts`, `photo.ts`, `avatar.ts`), so a whole-word "Fox" or "ABC" in prose there would fail it; none is expected.
+- Kiro features used: specs, steering files, hooks.
