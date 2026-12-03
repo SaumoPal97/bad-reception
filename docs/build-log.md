@@ -2385,3 +2385,11 @@
 - Decisions beyond the spec: a window `resize` listener runs the same relayout as the ResizeObserver, because the headline's scale and the panel's fixed state follow the viewport width even when the Devices row keeps its size.
 - Counterexamples and bugs: None found by reading. Not run (file tools only, no browser).
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 14.1 (Implement the Demo_Build and the Demo_Server).
+- Built: `scripts/demo-config.mjs` with `demoViteConfig(rootDir)`, `DEMO_HOST` and `DEMO_PORT`, plus `scripts/demo-config.d.mts`; `scripts/demo.mjs` (build, then `readRepoUrl` and `checkDemo`; exit 1 on a build error or a problem, "demo check passed" otherwise; with `--serve`, problems become warnings and `preview` serves `dist-demo/` at 127.0.0.1:4174, and nothing is served after a build error); the `build:demo` and `demo` scripts in `package.json`, no dependency added. `tests/scripts/demo-build.test.ts` checks the config fields, both scripts, the `.gitignore` entry, that `scripts/build.mjs` never names `dist-demo`, and that `demo.mjs` runs the check and names neither `dist` nor `.fixture`.
+- Decisions beyond the spec: the config also sets `logLevel: 'info'`, as the fixture does.
+- Counterexamples and bugs: None found by reading. No build was run (file tools only).
+- Kiro features used: specs, steering files, hooks.

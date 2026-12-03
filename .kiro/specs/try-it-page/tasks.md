@@ -264,7 +264,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
 
 - [ ] 14. Build, scans and deployment
 
-- [ ] 14.1 Implement the Demo_Build and the Demo_Server
+- [x] 14.1 Implement the Demo_Build and the Demo_Server
   - Create `scripts/demo-config.mjs` exporting `demoViteConfig(rootDir)`, the Vite config from the design (`configFile: false`, `root` `src/demo`, `base: './'`, `mode: 'production'`, `publicDir: false`, `outDir` `dist-demo`, `emptyOutDir: true`, `target: 'chrome120'`, `minify: 'esbuild'`, `sourcemap: false`, `modulePreload: { polyfill: false }`, `assetsInlineLimit: 0`, `reportCompressedSize: false`, `preview` at `127.0.0.1:4174` with `strictPort: true` and `open: false`), with absolute paths built from `rootDir`, and `scripts/demo-config.d.mts`.
   - Create `scripts/demo.mjs`, modelled on `scripts/fixture.mjs`: `build(config)`; on a build error print it and exit 1; then `readRepoUrl` on `src/demo/links.ts` and `checkDemo('dist-demo', repo)`; print every problem and set exit code 1 if there is any, else print "demo check passed". With `--serve`, serve with `preview(config)` after a successful build, printing Demo_Check problems as warnings and serving anyway; serve nothing when the build fails. It never writes to `dist/` or `.fixture/`.
   - In `package.json`, add `"build:demo": "node scripts/demo.mjs"` and `"demo": "node scripts/demo.mjs --serve"`. Add no dependency.
