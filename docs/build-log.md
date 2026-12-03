@@ -1157,3 +1157,113 @@
   - Smaller additions are listed in each task's entry above, for example the Antenna_Controller ignoring non-finite and earlier use times, the extra selector fallbacks and the `zIndex` and `onError` renderer options.
 - Checkpoints 14, 19 and 21 were static reviews. No `npm test`, `npm run lint`, `npm run build` or `npm run fixture` run has happened for this spec. Tasks 23 to 26 are left for the operator: the real test, lint and build runs and the check in Chrome.
 - Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, 25. Operator verification: the build succeeds.
+- Built: nothing new. The operator ran `npm run build`. It passes, the dist check reports ok, and each content bundle is 230 kB. `npm run fixture` also builds. Task 25 is ticked.
+- Counterexamples and bugs: None.
+- Kiro features used: specs (operator verification task), steering.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, operator verification feedback (tasks 23, 24, 26).
+- Built: no source or test code changed in this session. The spec documents were updated and a new task group 27 was added, as listed under "Spec updates" below.
+- Counterexamples and bugs (operator results):
+  - `npm test` (task 23): 1066 passed and 3 failed. All three failures are negative zero:
+    - `tests/content/phone/renderer.test.ts` > `phoneFeedArea` > "is the feed box when it lies in the viewport and nothing overlaps it": expected top 0, received −0.
+    - The same suite > "clips a long feed to the viewport": expected top 0, received −0.
+    - `tests/content/tv/renderer.test.ts` > `fitViewportScreen` > "moves every edge inwards to whole device pixels": expected +0, received −0.
+  - `npm run lint` (task 24): ESLint is clean. `tsc` reports 2 errors, both TS2339 in `src/content/shared/mount.ts` at (124,16) and (124,44): Property `feed` does not exist on the union of the YouTube found-elements type and the feed found-elements type. This is a narrowing problem.
+  - Screenshots (task 26), taken in Chromium 159 with the fixture at 1280 × 800, 2.5 s after load, seed 1:
+    - TV player, good: signal 70 (faint snow, softening); 50 (red/cyan double image, scanlines, wash, vignette, rounded corners); 10 (full static); 0 (the test card). Calm 50 and calm 10 are good and distinct. The Viewport_Screen at 30 is good.
+    - TV player, problems: signal 30 is hard to tell from 50 in a still frame. The ghost is a little wider, the colours a little flatter and the snow barely heavier. Stage 3 must have clearly more snow than stage 2 even with no roll. At signals 50 and 30 (not 70), a 1 px bright cyan line runs along the very top edge of the Screen, outside the rounded corners, with a short one down the left edge. It looks like ghost or colour fringe drawn outside the picture, and must be removed.
+    - Phone, production default (pixel filter off): at 30 it shows only soft blur and grain and does not read as a handset.
+    - Phone with `pixelfilter=1`: the SVG filters work in Chromium 159. Signal 50 shows hard-edged colour blocks, 10 shows blocks in the LCD palette, and 0 shows a flat LCD-green screen with bars and "No Service". The operator rated these excellent. The calm label and the indicator are good.
+    - Phone, problems: with the filter on, signal 30 is still in full colour. The shift to the green-grey LCD palette must be clearly visible by the middle of stage 3, not only in stage 4. At signal 10 in normal mode the "Searching for network…" panel is broken: a thin pale strip about 16 px tall across the feed, with lettering taller than the strip and overflowing it, and the bars floating above it.
+- Decision (operator): turn the pixel filter on in production. Chrome 120 could not be checked, so the filter is guarded by a run-time capability check that falls back to the blur treatment, and the spec says so.
+- Spec updates:
+  - `requirements.md`:
+    - The decision "Pixel filter fallback" is now "Pixel filter on, with a run-time guard".
+    - New glossary terms: Picture_Box, Pixel_Filter_Check and Pixel_Fallback. The Searching_Panel definition now describes the bordered inner panel.
+    - Changed clauses: 3.3 (snow at 30 at least 2.5 times snow at 50, and at least 0.6 at or below 30), 4.3 (`monochrome` at least 0.8 at or below 30, was 25), 4.7 (the LCD layer is drawn at opacity `monochrome` when the check passes) and 19.3 (the Pixel_Fallback is used when the check fails).
+    - New clauses: 3.10 and 3.11 (no ghost, chroma or tearing outside the Picture_Box, no partial-channel edge strip, nothing but mask colour outside the rounded corners); 11.7 (no −0 in box fields); 19.6 and 19.7 (`PIXEL_FILTER_ENABLED` true and the check's conditions); 22.5 to 22.7 (the Searching_Panel layout).
+  - `design.md`:
+    - Research findings: the `url(#id)` item is marked verified in Chromium 159, with Chrome 120 not checked.
+    - TV `snow` knots: T0: 0, T1: 0.15, T2: 0.35, 30: 0.65, T3: 0.8, 0: 0.9 (were T3: 0.6, 0: 0.75). This gives `snow(50)` 0.25 and `snow(30)` 0.65, a ratio of 2.6. The steepest slope is 0.03 per point. The stage-3 note and the distinctness list were updated.
+    - Phone `monochrome` knots: T2: 0, 30: 0.8, T3: 0.9, 0: 1 (were 25: 0.8, T3: 0.85). The steepest slope is 0.08 per point.
+    - Picture pipeline step 7 (edges stay clean), a renderer check for the LCD layer's opacity, the Pixel_Filter_Check with `pixelFilterDecision` and its limit (it cannot prove that the filter paints), the new Searching_Panel layout (`searchingPanelLayout`), the no-negative-zero rule with `noNegZero` in `layout.ts`, and a note on narrowing the found-elements union in `mount.ts`.
+    - Property 5 now uses the new snow and `monochrome` numbers. Property 20 gains the no-negative-zero and Searching_Panel layout clauses (Validates now also 11.7 and 22.5 to 22.7). The error table, the browser check, the performance check and the example-test list were updated.
+  - `tasks.md`: new group 27 (27.1 to 27.8), with waves 36 to 40 in the dependency graph. Tasks 23, 24 and 26 stay unticked until the operator re-runs them after group 27. No existing task's state changed.
+- Kiro features used: specs (requirements, design, tasks), steering, sub-agents (spec workflow sub-agent).
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.1 (Normalise negative zero in the box and geometry helpers).
+- Built: `noNegZero(v)` and `noNegZeroBox(box)` in `src/content/shared/layout.ts`, each with a doc comment stating its invariant. Every returned box field now passes through them in `phoneFeedArea`, `revealCoverBox`, `snapBox`, `fitViewportScreen`, `panelTextBox`, `calmLabelBox`, `indicatorPlacement`, `antennaPlacement` and the layout functions in `layout.ts`. The Property 20 test in `tests/content/shared/layout.property.test.ts` gained a clause that no field is −0.
+- Counterexamples and bugs: the cause of the three operator test failures was inward snapping such as `Math.ceil(0 · d − 1e-6) / d`, which gives −0 for an edge at 0. With the normalisation the three tests should pass with their expectations unchanged. They have not been run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.2 (Fix the `tsc` narrowing error in `mountEffects`).
+- Built: in `src/content/shared/mount.ts` the `Found` union is split into `PlayerFound`, `ViewportFound` and `FeedFound`, with `isPlayerFound` and `isFeedFound` guards on the discriminant `key`. `watchedOf` reads `feed` only after narrowing, which removes the two TS2339 errors at `mount.ts:124`. Behaviour is unchanged.
+- Counterexamples and bugs: None. `tsc` has not been run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.4 (Make stage 3 snow heavier).
+- Built: the normal `snow` knots in `src/content/tv/look.ts` are now T0: 0, T1: 0.15, T2: 0.35, 30: 0.65, T3: 0.8, 0: 0.9. `tests/content/tv/look.test.ts` checks `snow` at 50, 40, 30, 20 and 0 (0.25, 0.35, 0.65, 0.8 and 0.9). The Property 5 clause in `tests/content/looks.property.test.ts` now says `snow` at 30 is at least 2.5 times `snow` at 50, and at least 0.6 when the signal is 30 or below.
+- Counterexamples and bugs: None. The tests have not been run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.3 (Remove the 1 px cyan fringe along the TV picture's top and left edges), plus the snow layer factor.
+- Built:
+  - Left edge (`src/content/tv/picture.ts`): the chroma bleed drew the red copy shifted right by `colourBleed × 0.006 × W` over the cyan copy, so the left strip of that width had no red. Over the fixture's #8ECBD9 sky this strip showed as (0, 203, 217) cyan down the top part of the left edge, which is why the line was short. At signal 50 the strip is about 2.5 CSS px wide, and at 70 it is under 1 px. The new pure `shiftPlan(shift, w, h, y0, bandHeight)` splits each sideways shift into the shifted copy and an edge strip filled by stretching the copy's first column (or last column, for a shift left). Both draws stay inside `0, 0, W, H` and use no vertical offset. With `lighter` their anti-aliased edges add up to exactly one. The chroma red copy, the ghost and its echo, and the tearing bands all draw through it. The tearing shifts are rounded to whole pixels so the two draws meet with no seam. The ghost's 0.75 px blur is now drawn over an unblurred copy, so its edges no longer fade towards black.
+  - Top edge (`src/content/tv/renderer.ts`): the Player_Screen was snapped to the nearest device pixel. In the fixture at 1280 × 800 the player is 912 × 513, centred at a top of 143.5 px, so the Screen's top rounded inwards to 144. That left a half-pixel row of the live video's sky outside the Screen, and so outside the tube-corner mask. At 70 the picture is nearly the source, so the row did not stand out. At 50 and 30 the picture is washed and dimmed, so the raw row showed as a bright line. The new `snapBoxOut` moves every edge outwards, and `measurePlayer` uses it, so the Screen covers the whole Picture_Box. The tube-corner mask is now placed at the new `cornerMaskBox`, which is the whole Screen snapped outwards.
+  - Snow: `SNOW_OPACITY_SHARE` is 0.7 (was 0.55). That gives 0.455 at signal 30 and 0.63 at signal 0, still below `STATIC_SNOW_OPACITY` 0.9. By the file's own arithmetic, the noise luminance range at 0.63 peaks at about 0.147 (over B = 0.4), well below the 0.3 cap. The stale 0.4125 comments and the `0.55 × snow` mentions in `design.md` were updated.
+  - Tests: `shiftPlan` examples in `tests/content/tv/picture.test.ts` (inside the picture, full width covered, band clamping, empty cases); `snapBoxOut` and `cornerMaskBox` examples in `tests/content/tv/renderer.test.ts`; the `layerOpacities` snow examples now use 0.7.
+- Counterexamples and bugs: the two causes above. No tests, lint or browser check have been run in this session. The operator still has to confirm the edges in Chromium at signals 50 and 30.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.5 (Make the stage 3 LCD palette visible).
+- Built: the `monochrome` knots in `src/content/phone/look.ts`, shared by normal and calm mode, are now 0 at 40, 0.8 at 30, 0.9 at 20 and 1 at 0. The `phoneLook` doc comment now says at least 0.8 at 30 and below. `tests/content/looks.property.test.ts` moves the Property 5 floor to signals of 30 and below, and `tests/content/phone/renderer.test.ts` checks that `phoneLayerPlan` at signal 30 with the pixel filter usable gives the LCD layer opacity 0.8.
+- Counterexamples and bugs: the renderer check found the layer order and the opacity correct. The LCD layer paints above the pixel layer, its opacity goes on the layer itself, and the filter `<svg>` is in the shadow root before the layers. Signal 30 looked full colour because the old knots gave the LCD layer an opacity of about 0.53, which left about 47 % of the original colour showing. The tests have not been run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.6 (Turn the pixel filter on in production).
+- Built: `PIXEL_FILTER_ENABLED` in `src/content/phone/filters.ts` is `true`, with a doc comment saying it was verified in Chromium 159 through the fixture and that Chrome 120 was not checked. The new pure `pixelFilterDecision(facts: PixelFilterFacts)` follows the design. `pixelFilterUsable(root, override?)` gathers the facts: `CSS.supports('backdrop-filter', 'blur(1px)')`, `CSS.supports('backdrop-filter', 'url(#br-pixelate)')`, and `br-pixelate` and `br-lcd` each resolving through `root.getElementById` to an SVG `filter` element. A missing `CSS` global or any throw counts as false. In `src/content/phone/renderer.ts` the filter `<svg>` is now built and appended to the shadow root before the check, and removed again when the check fails, so the Pixel_Fallback layers are built instead. With the fixture's `pixelfilter=0` nothing is built. `tests/content/phone/filters.test.ts` covers the default, the decision's truth table, and `pixelFilterUsable` with no `CSS` global, a throwing `CSS.supports`, missing ids, non-SVG or non-filter elements and a throwing lookup. The `pixelfilter` comment in `tests/browser/fixture/params.ts` now says the default is on behind the check.
+- Counterexamples and bugs: None. The check proves only that the browser parses the filter reference and that it resolves, not that it paints. Rendering on Chrome 120 is still for the operator to confirm. The tests, lint and build have not been run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.7 (Fix the Searching_Panel layout).
+- Built: the pure `searchingPanelLayout(feedArea, dpr)` in `src/content/phone/panels.ts`. It returns the full-feed-area fill and either no inner panel or the inner panel's box, its lettering box and the glyph-row and Message boxes, all in feed-area coordinates. Each corner is snapped to whole device pixels and no field is −0. The scale is 3 from 360 px wide, else 2, lowered to fit with an 8 px margin down to 1, and never fractional. The border is 2 px at 2× and 3× and 1 px at 1×, the padding is 4 × scale on every side, and when nothing fits at 1× only the fill shows. In `createPhonePanel` the Searching_Panel is now fill > bordered plate (`br-panel-plate`) > lettering canvas, with the canvas placed from the plate's padding edge. In `PANELS_CSS` every panel element has `display: block`, `box-sizing: border-box`, zero margin and padding and an explicit `left`, `top`, `width` and `height`, and the fill gets its size inline instead of from `inset: 0`. The Searching bitmap uses a 3-row gap (`SEARCHING_ROW_GAP`), as the design says. The No_Service_Panel keeps its 4-row gap, `panelScale` and `panelTextBox`. `PanelLayout` now also carries the part sizes. Flash_Guard stepping and the calm label are unchanged. The `PhoneRendererOptions.pixelFilter` doc in `src/content/shared/renderer-types.ts` now describes `pixelFilterUsable(root, override)`. Tests: examples in `tests/content/phone/panels.test.ts` at 600 px, 340 px, a short area, a too-small area and broken input, and a new Property 20 clause plus the −0 clause in `tests/content/shared/layout.property.test.ts`.
+- Counterexamples and bugs: the cause is the old panel structure. The Searching_Panel had no inner panel at all: its lettering canvas sat straight on a fill whose box came only from `inset: 0` inside the feed layer, with no `display` or size of its own, and nothing kept the lettering inside a bordered plate. Both panels share that one code path, so reading the code found nothing that collapses only the Searching_Panel to a 16 px strip. The strip was not reproduced, because no browser was available in this session. The new structure gives every element an explicit box. The operator should recheck signal 10 and signal 0 in the fixture. The tests, lint and build have not been run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 27.8 (Checkpoint - Static review of the fixes). This was a static review with file tools only. No `npm test`, `npm run lint`, build, fixture or browser run happened.
+- Built: I re-read every file group 27 changed: `shared/layout.ts`, `shared/mount.ts`, `shared/renderer-types.ts`, `tv/look.ts`, `tv/picture.ts`, `tv/renderer.ts`, `tv/antenna-control.ts` and `phone/{look,filters,renderer,indicator,panels}.ts`, plus their tests. I checked imports, strict-mode narrowing, `noUncheckedIndexedAccess`, the callers of changed signatures, the purity list in `eslint.config.js` and `purity.test.ts`, and the effects scan. I re-checked the numbers in the changed example and property tests by hand against the new knots and layouts (`shiftPlan`, `snapBoxOut`, `cornerMaskBox`, `fitViewportScreen`, snow and `monochrome` values, `layerOpacities`, `searchingPanelLayout` at 600, 340 and 70 px). Two small edits:
+  - the `tvLook` doc comment in `src/content/tv/look.ts` still said the snow is drawn at 0.55 × `snow`; it now says 0.7 × `snow`;
+  - `tests/content/tv/look.test.ts` now also checks `snow` at 40 (0.35) and 20 (0.8), so all five values task 27.4 names are covered.
+- Counterexamples and bugs: no compile, lint or test failure was found by reading. Checks that came out clean:
+  - `mount.ts` narrows through `isPlayerFound` and `isFeedFound` before it reads `player` or `feed`.
+  - `filters.ts` is not in the pure-module block, so it may import `SVG_NS` from `shared/dom.ts`. `CSS` is reached only inside `pixelFilterUsable`.
+  - `vi.stubGlobal` and `vi.unstubAllGlobals` exist in Vitest 3, and the test environment is `node`, so there is no `CSS` global by default.
+  - The `.remove()` call on our own `<svg>` is in `phone/renderer.ts`. The effects scan forbids `.remove(` only in `selectors.ts` and `mount.ts`.
+  - The only caller of `pixelFilterUsable` is the Phone_Renderer, which passes `shadow.root`. Neither the fixture nor the tests use the old one-argument form.
+  - `snapBox` is still exported and tested. `snapBoxOut` is used by `measurePlayer`, and `cornerMaskBox` is used by the corner part.
+  - The panels' `display: block` does not defeat `hidden`, because `BASE_CSS` has `[hidden] { display: none !important; }`.
+  - Searching_Panel strip: the fixture bundle in `.fixture/` still holds the pre-27.7 code. In that build the fill was `position: absolute; inset: 0` in the explicitly sized feed element, so it already covered the whole feed area for both panels. That code cannot make a 16 px fill. The likeliest source is a reveal cover. The cover uses the same #C4CCAE as the panel and has a 1 px dark front. The fixture's post images are 338 px tall, which gives 9 px reveal rows. At signal 10 `revealMs` is 2700 ms, so about 2.5 s after load a full-width cover is one or two rows (about 9 to 23 px) tall. It shows through the Searching_Panel while the panel is part-way through its 300 ms fade. No Service is opaque and steady by then, which explains why it looked right. If this is the cause, it is the required fade working as designed, and 27.7 does not change it. The operator should check whether the strip lines up with the bottom of a post image, and take more shots at signal 10 with later delays.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+- Operator re-check for `reception-effects`: 1102 tests pass in 93 files, lint and build are clean. Re-shot screenshots show the cyan edge line gone, visibly heavier snow at stage 3, and phone mode stepping from sharp (stage 1) through colour blocks (stage 2) to the green-grey LCD (stages 3 and 4) with the pixel filter on by default.
+- Live check in Chromium 159 with the built extension: on a YouTube watch page the overlay mounts inside the player under the controls (ghosting at signal 45, test card at 0), on the home feed the viewport treatment leaves the masthead and guide clear, and on Shorts it mounts inside the Shorts player. Instagram mounted the phone overlay but the page was behind its login wall, and X did not load in the headless browser, so phone mode on the live sites still needs a logged-in check.

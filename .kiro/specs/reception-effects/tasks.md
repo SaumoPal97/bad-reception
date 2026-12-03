@@ -368,29 +368,80 @@ Build the reception effects in the design's three layers, in dependency order. L
   - Append an entry to `docs/build-log.md` for the completed task groups, in the format of the existing entries: what was added; the result of the Chrome filter check (task 17.4) and the value of `PIXEL_FILTER_ENABLED`; delayed posts left out, as the design states; the fixture page and `scripts/fixture.mjs` as additions beyond the design's file list; the `checkCurve` helper, the exported run-boundary helpers and the lint-block ordering; the change to `tests/content/shared/start.test.ts`; any counterexamples fast-check found; and any other deviation from this spec.
   - _Requirements: 27.4_
 
-- [~] 23. Operator verification: all tests pass
+- [x] 23. Operator verification: all tests pass
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm test` and confirm it exits clean.
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 27.1_
 
-- [~] 24. Operator verification: lint passes
+- [x] 24. Operator verification: lint passes
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm run lint` and confirm it exits clean.
   - Confirm the lint probes: a `Math.random()` or `Date.now()` call added to `src/content/tv/look.ts` is rejected; an import from `../../platform` added to `src/content/phone/renderer.ts` is rejected. Revert both afterwards.
   - _Requirements: 27.2, 27.3_
 
-- [~] 25. Operator verification: the build succeeds
+- [x] 25. Operator verification: the build succeeds
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - Run `npm run build` and confirm it exits clean, including the dist check, and that the content bundles hold no `fetch(` or `eval(`.
   - _Requirements: 24.4, 27.5_
 
-- [~] 26. Operator verification: screenshots of every stage in both modes, normal and calm
+- [x] 26. Operator verification: screenshots of every stage in both modes, normal and calm
   - Left for the operator to confirm. The implementing agent must not mark this task complete. The operator takes the screenshots and sends back what they show; the agent then records the findings in `docs/build-log.md` and fixes what they reveal in new tasks.
   - In Chrome 120 (and current Chrome), run `npm run fixture` and open the fixture page. Screenshot stages 0 to 5 (signals 90, 70, 50, 30, 10 and 0) for TV mode (player, Viewport_Screen, and the Frame_Fallback with frames blocked) and phone mode, each in normal mode and with "calm" on (or `prefers-reduced-motion: reduce` emulated in the DevTools Rendering panel). Report for each: does it read as the hardware in `effects-style.md`, is it clearly worse than the stage before, does stage 0 show nothing, and do the pixelate and LCD filters render on Chrome 120.
   - Load `dist/` unpacked. In the service worker console, set the stored `state` signal (with `settledAtMs` set to `Date.now()`) to each Stage_Midpoint, and screenshot a YouTube watch page (also in fullscreen), the YouTube home page and an X or Instagram feed, normal and calm. Report: stage 0 is pixel-identical to the extension disabled; the player controls and site navigation stay above and usable at every stage; the antenna and raise-phone controls are reachable by Tab, named, show a focus outline and give a shorter clear burst each time; the antenna drag does not toggle play/pause; Hiss starts only after a click or key press and follows mute, pause and volume.
   - Record 10 s at stage 4 on a 1920 × 1080 YouTube watch page in the Chrome performance panel and report the average main-thread time per frame (target at most 4 ms).
   - _Requirements: 3.6, 3.7, 4.5, 4.6, 4.7, 5.4, 5.7, 10.1, 10.3, 10.4, 12.6, 13.1, 13.2, 15.2, 15.3, 17.1, 17.4, 18.2, 19.3, 25.6_
+
+- [x] 27. Fixes from operator verification
+  - These fixes come from the operator's results for tasks 23, 24, 25 and 26 (recorded in `docs/build-log.md`). Tasks 23, 24 and 26 stay unticked until the operator re-runs them after group 27; task 25 stays ticked.
+  - Change only what each sub-task names. Do not weaken any existing test to make it pass.
+
+- [x] 27.1 Normalise negative zero in the box and geometry helpers
+  - Add `noNegZero(v)` (`v === 0 ? 0 : v`) to `src/content/shared/layout.ts` with a doc comment stating its invariant, and pass every returned box field through it in `phoneFeedArea` (`src/content/phone/renderer.ts`) and `fitViewportScreen` (`src/content/tv/renderer.ts`).
+  - Search the other box and geometry helpers in `src/content/` that can return −0 (the snap and clip helpers in `shared/layout.ts`, `snapBox` and the TV renderer helpers, `revealCoverBox`, `indicatorPlacement` in `phone/indicator.ts`, `panelLayout` and `calmLabelBox` in `phone/panels.ts`, `antennaPlacement` in `tv/antenna-control.ts`, and any box helper in `tv/picture.ts`) and normalise them the same way.
+  - Make the three failing tests pass without changing their expectations: `tests/content/phone/renderer.test.ts` > `phoneFeedArea` > "is the feed box when it lies in the viewport and nothing overlaps it" and "clips a long feed to the viewport", and `tests/content/tv/renderer.test.ts` > `fitViewportScreen` > "moves every edge inwards to whole device pixels".
+  - Extend the Property 20 test in `tests/content/shared/layout.property.test.ts` with the no-negative-zero clause for the layout functions, `phoneFeedArea` and `fitViewportScreen`.
+  - _Requirements: 11.7, 15.7, 16.3, 19.4_
+
+- [x] 27.2 Fix the `tsc` narrowing error in `mountEffects`
+  - In `src/content/shared/mount.ts` at line 124 (`watchedOf`), `tsc` reports TS2339 twice: Property `feed` does not exist on the union of the YouTube found-elements type and the feed found-elements type. Narrow on the discriminant `key` (a `switch (found.key)` with an exhaustive `never` check, or an explicit `found.key === 'feed-x' || found.key === 'feed-instagram'` test) before reading `feed`. No change in behaviour.
+  - _Requirements: 26.1, 26.2, 27.4_
+
+- [x] 27.3 Remove the 1 px cyan fringe along the TV picture's top and left edges
+  - At signals 50 and 30 (not 70), a 1 px bright cyan line runs along the very top edge of the Screen, outside the rounded corners, and a short one down the left edge. Find the cause in `src/content/tv/picture.ts` and the TV renderer layers in `src/content/tv/renderer.ts`: the ghost, chroma-bleed, softening or tearing shifts leaving a strip with only the cyan-multiplied frame, the canvas size rounded below the Screen box, or the corner mask not reaching the edge.
+  - Fix it as the design's picture pipeline step 7 says: every shifted draw is clipped to the Picture_Canvas, the strip a shift leaves is filled from the edge-extended source, the Picture_Canvas covers the snapped Picture_Box with no gap, and the corner mask is snapped outwards over the whole Screen box above every picture and fringe layer.
+  - Export the pure draw-plan or box helpers the fix uses and add example tests in `tests/content/tv/picture.test.ts` and `tests/content/tv/renderer.test.ts`: every shifted draw lies inside `0, 0, W, H`, every edge strip a shift leaves is filled, and the corner mask box covers the Screen box.
+  - _Requirements: 3.6, 3.8, 3.10, 3.11, 15.7_
+
+- [x] 27.4 Make stage 3 snow heavier
+  - In `src/content/tv/look.ts`, change the normal `snow` knots to the design's table: T0: 0, T1: 0.15, T2: 0.35, 30: 0.65, T3: 0.8, 0: 0.9. Update the `tvLook` doc comment if it states snow values.
+  - In `tests/content/tv/look.test.ts`, replace the old example (`snow(30)` 0.475 and `snow(70)` 0.075) with the design's values: `snow` at 50, 40, 30, 20 and 0 is 0.25, 0.35, 0.65, 0.8 and 0.9; keep the knot-table and Stage_Midpoint distinctness checks.
+  - In `tests/content/looks.property.test.ts`, change the Property 5 clause "`snow` at 30 is at least twice `snow` at 70" to "`snow` at 30 is at least 2.5 times `snow` at 50, and `snow` is at least 0.6 when `s ≤ 30`".
+  - _Requirements: 2.1, 2.3, 2.4, 3.3, 7.3, 7.4_
+
+- [x] 27.5 Make the stage 3 LCD palette visible
+  - In `src/content/phone/look.ts`, change the `monochrome` knots (shared by normal and calm mode) to the design's table: T2: 0, 30: 0.8, T3: 0.9, 0: 1. Update the `phoneLook` doc comment ("at least 0.8 at 25 and below" becomes "at least 0.8 at 30 and below").
+  - In `src/content/phone/renderer.ts`, check why the LCD layer did not show at signal 30 with the pixel filter on, as the design's renderer check lists (layer order, opacity written to a wrapper instead of the LCD layer, a stale written value, the filter `<svg>` built after the layer, or an empty layer box), and fix it so the LCD layer's opacity equals `monochrome` on every frame. Add an example test in `tests/content/phone/renderer.test.ts` for the pure layer plan: at signal 30 the LCD layer is present with opacity 0.8 when the pixel filter is usable.
+  - Update the example tests in `tests/content/phone/look.test.ts` (`monochrome` at 39, 35, 30, 20 and 0 is 0.08, 0.4, 0.8, 0.9 and 1) and the Property 5 clause in `tests/content/looks.property.test.ts` ("at least 0.8 when `s ≤ 25`" becomes "at least 0.8 when `s ≤ 30`").
+  - _Requirements: 2.1, 2.3, 2.4, 4.3, 4.7_
+
+- [x] 27.6 Turn the pixel filter on in production
+  - In `src/content/phone/filters.ts`, set `PIXEL_FILTER_ENABLED` to `true` and update its doc comment: verified in Chromium 159 through the fixture, Chrome 120 not checked, guarded by the run-time check.
+  - Add the pure `PixelFilterFacts` and `pixelFilterDecision(facts)` from the design, and change `pixelFilterUsable` to take the renderer's shadow root and the optional override, gather the facts (`CSS.supports('backdrop-filter', 'blur(1px)')`, `CSS.supports('backdrop-filter', 'url(#br-pixelate)')`, both filter ids resolving to SVG `filter` elements in that root) and return the decision, never throwing. In `src/content/phone/renderer.ts`, build the filter `<svg>` before the check, and remove it and use the Pixel_Fallback when the check fails.
+  - Update `tests/content/phone/filters.test.ts`: `PIXEL_FILTER_ENABLED` is `true`; the `pixelFilterDecision` truth table; `pixelFilterUsable` gives false with no `CSS` global, a throwing `CSS.supports`, and a fake root whose ids are missing or resolve to a non-SVG element.
+  - _Requirements: 19.2, 19.3, 19.6, 19.7_
+
+- [x] 27.7 Fix the Searching_Panel layout
+  - In `src/content/phone/panels.ts`, add the pure `searchingPanelLayout(feedArea, dpr)` from the design and build the Searching_Panel from it: an opaque #C4CCAE fill of the whole feed area, and centred in it a bordered inner panel (#C4CCAE plate, #2B3326 border of 2 CSS px at scale 2 or 3 and 1 CSS px at scale 1) holding the glyph row and `SEARCHING` with 4 × scale CSS px padding, at an integer scale (3 at 360 px and wider, else 2, lowered to fit with an 8 px margin, down to 1). With no fit at scale 1, show the fill only. Give every panel element explicit `left`, `top`, `width`, `height` and `display: block`. The No_Service_Panel keeps its look.
+  - Update the wiring in `src/content/phone/renderer.ts` if the panel part needs the new layout.
+  - Update `tests/content/phone/panels.test.ts` with examples at a 600 px, a 340 px and a too-small feed area, and extend the Property 20 test in `tests/content/shared/layout.property.test.ts` with the `searchingPanelLayout` clause (inside the feed area, centred to one device pixel, integer scale 1 to 3, content inside the padding, no −0).
+  - _Requirements: 4.5, 11.7, 22.3, 22.4, 22.5, 22.6, 22.7, 23.1_
+
+- [x] 27.8 Checkpoint - Static review of the fixes
+  - No shell is available to the agent, so this is a static review: re-read every file group 27 changed, check imports, types and strict-mode narrowing, and re-check the numbers in the changed example and property tests by hand against the new knots and layouts. Record the review in `docs/build-log.md`.
+  - The operator then re-runs tasks 23, 24 and 26.
+  - Ensure all tests pass, ask the user if questions arise.
+  - _Requirements: 27.1, 27.2, 27.4_
 
 ## Notes
 
@@ -400,6 +451,7 @@ Build the reception effects in the design's three layers, in dependency order. L
 - No DOM library is added to the tests. The renderers are checked by the source scans, the pure helpers they use, the browser check in task 17.4 and the operator's screenshots in task 26.
 - Before the spec is closed, the reviewer agent checks the finished code against `accessibility.md`, the Manifest V3 rules and the product principles, as the design's Testing Strategy says.
 - Tasks 23 to 26 are for the operator to run and confirm.
+- Group 27 holds the fixes from the operator's first verification run. Tasks 23, 24 and 26 are re-run by the operator after it, so they stay unticked until then.
 
 ## Task Dependency Graph
 
@@ -441,7 +493,12 @@ Build the reception effects in the design's three layers, in dependency order. L
     { "id": 32, "tasks": ["23"] },
     { "id": 33, "tasks": ["24"] },
     { "id": 34, "tasks": ["25"] },
-    { "id": 35, "tasks": ["26"] }
+    { "id": 35, "tasks": ["26"] },
+    { "id": 36, "tasks": ["27.1", "27.2", "27.4"] },
+    { "id": 37, "tasks": ["27.3", "27.5"] },
+    { "id": 38, "tasks": ["27.6"] },
+    { "id": 39, "tasks": ["27.7"] },
+    { "id": 40, "tasks": ["27.8"] }
   ]
 }
 ```

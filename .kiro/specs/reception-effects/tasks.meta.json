@@ -1081,6 +1081,11 @@
         "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
         "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
         "timestamp": 1796295055213
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796309600841
       }
     ],
     "26. Operator verification: screenshots of every stage in both modes, normal and calm": [
@@ -1186,6 +1191,149 @@
         "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
         "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
         "timestamp": 1796308785732
+      }
+    ],
+    "27.1 Normalise negative zero in the box and geometry helpers": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067224
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310073832
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310315912
+      }
+    ],
+    "27.2 Fix the `tsc` narrowing error in `mountEffects`": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067229
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310073840
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310315919
+      }
+    ],
+    "27.3 Remove the 1 px cyan fringe along the TV picture's top and left edges": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067232
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310317797
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310941558
+      }
+    ],
+    "27.4 Make stage 3 snow heavier": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067234
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310074147
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310316267
+      }
+    ],
+    "27.5 Make the stage 3 LCD palette visible": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067239
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310318083
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310942562
+      }
+    ],
+    "27.6 Turn the pixel filter on in production": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067242
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310943420
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310972006
+      }
+    ],
+    "27.7 Fix the Searching_Panel layout": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067244
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310972425
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796311824756
+      }
+    ],
+    "27.8 Checkpoint - Static review of the fixes": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796310067246
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796311824764
+      },
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796312529942
+      }
+    ],
+    "27. Fixes from operator verification": [
+      {
+        "executionId": "528570f2-7733-4b5f-9a19-735e01f63e6f",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796312529944
       }
     ]
   }

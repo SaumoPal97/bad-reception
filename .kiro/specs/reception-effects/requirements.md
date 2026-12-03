@@ -34,7 +34,7 @@ Decisions taken where the brief was silent (reviewable):
 - **Untracked pages.** While the Classification's intent is `untracked`, no effect is shown, even on a tracked host.
 - **Figure in the static.** The brief faint figure appears only in TV mode, in the static of stages 4 and 5 (including the sign-off), for at most 250 ms, at most once in any 15 seconds.
 - **Calm mode on the phone at stage 4.** The intermittent Searching_Panel is replaced by the static text "Searching for network…" next to the Reception_Indicator, with stronger dimming of the Feed_Region.
-- **Pixel filter fallback.** If the browser cannot apply the pixelation or LCD palette to the page behind the overlay (for example because `backdrop-filter` does not accept a filter reference in that Chrome version), phone mode uses that stage's calm static quantities (blur, desaturation, dimming, grain) for that effect instead. The design must check `backdrop-filter` with a filter defined in the same shadow root on Chrome 120.
+- **Pixel filter on, with a run-time guard.** The phone pixelation and LCD palette are SVG filters applied through `backdrop-filter: url(#…)` from inside the shadow root. The operator verified them in Chromium 159 through the browser-check fixture (hard-edged colour blocks at signal 50, LCD-palette blocks at 10, a flat LCD screen with "No Service" at 0). Chrome 120, the minimum version, was not checked. So the pixel filter is on by default in production (`PIXEL_FILTER_ENABLED` true), and a run-time capability check at mount decides whether this browser can use it. If the check fails (for example because `backdrop-filter` does not accept a filter reference in that Chrome version), phone mode uses the Pixel_Fallback: that stage's calm static quantities (blur, desaturation, dimming, grain) stand in for pixelation and the LCD palette.
 - **Delayed posts are optional.** The design decides whether the stage 2 delayed posts can be done with overlays only (Requirement 21). If not, the design leaves them out and says so.
 - **The sign-off** plays once each time the Displayed_Reading enters stage 5 on a page, then the Test_Card stays until the Displayed_Reading leaves stage 5. In calm mode there is no sign-off animation; the Test_Card fades in over at least 1000 ms.
 - **Location of pure modules.** The Look_Functions, Schedules, Antenna_Controller, slew function and Bitmap_Font live in `src/content/` (for example `src/content/shared/`, `src/content/tv/` and `src/content/phone/`) and import no DOM, Chrome API, timer or clock, so the try-it page and Node tests can import them.
@@ -100,7 +100,10 @@ Decisions taken where the brief was silent (reviewable):
 - **Hiss_Max**: 0.3.
 - **Sign_Off**: the short closing sequence TV mode plays on entering stage 5.
 - **Test_Card**: the still test picture of our own design TV mode shows at stage 5 after the Sign_Off.
-- **Searching_Panel**: the panel reading "Searching for network…" that covers the Feed_Region now and then at stage 4.
+- **Searching_Panel**: the panel reading "Searching for network…" that covers the Feed_Region now and then at stage 4: an opaque LCD fill of the whole feed area with a centred, bordered inner panel holding a signal glyph row and the Message.
+- **Picture_Box**: the box of the TV picture on the Screen (the Picture_Canvas's box in frame mode, the Screen's box otherwise).
+- **Pixel_Filter_Check**: the run-time capability check the Phone_Renderer runs at mount to decide whether the pixelate and LCD SVG filters can be used through `backdrop-filter`.
+- **Pixel_Fallback**: the phone treatment used when the Pixel_Filter_Check fails: the calm `blur`, `desaturation`, `dimming` and `grain` of the same reading stand in for pixelation and the LCD palette.
 - **No_Service_Panel**: the panel reading "No Service" that covers the Feed_Region at stage 5.
 - **Bitmap_Font**: the glyph table defined in code from which all lettering the Effects draw is built.
 - **Message**: a fixed string the Effects draw on the page: the Sign_Off text, the Test_Card caption, "Searching for network…" and "No Service".
@@ -144,13 +147,15 @@ Decisions taken where the brief was silent (reviewable):
 
 1. WHILE the Calm_Flag is false, THE TV_Look Look_Function SHALL return `snow` and `colourBleed` above 0 for every signal below 80, and `ghostStrength`, `ghostOffset`, `rollRate`, `staticShare` and `hissLevel` as 0 for every signal at or above 60.
 2. WHILE the Calm_Flag is false, THE TV_Look Look_Function SHALL return `ghostStrength`, `ghostOffset`, `scanlines` and `colourWash` above 0 for every signal below 60, and `rollRate` and `hissLevel` as 0 for every signal at or above 40.
-3. WHILE the Calm_Flag is false, THE TV_Look Look_Function SHALL return `rollRate` and `hissLevel` above 0 for every signal below 40, and `snow` at signal 30 at least twice `snow` at signal 70.
+3. WHILE the Calm_Flag is false, THE TV_Look Look_Function SHALL return `rollRate` and `hissLevel` above 0 for every signal below 40, `snow` at signal 30 at least 2.5 times `snow` at signal 50, and `snow` at every signal at or below 30 at least 0.6, so that stage 3 shows clearly heavier snow than stage 2 even in a frame with no roll.
 4. WHILE the Calm_Flag is false, THE TV_Look Look_Function SHALL return `staticShare` as 0 for every signal at or above 25, at least 0.5 for every signal at or below 15, at least 0.8 for every signal at or below 5, and at most 0.95 for every signal above 0, so that at stage 4 the picture is mostly static and breaks through briefly.
 5. WHILE the Calm_Flag is false, THE TV_Look Look_Function SHALL return `figureRate` as 0 for every signal at or above 20.
 6. WHILE the TV_Look `vignette` is above 0, THE TV_Renderer SHALL draw a curved-glass vignette with rounded corners, phosphor scanlines in proportion to `scanlines`, and whites shifted warm and slightly green in proportion to `colourWash`.
 7. THE TV_Renderer SHALL draw snow as fine-grained monochrome noise, with no coloured noise pixels.
 8. WHILE `ghostStrength` is above 0, THE TV_Renderer SHALL draw a second copy of the picture offset horizontally by `ghostOffset` at opacity `ghostStrength`.
 9. WHEN the roll Schedule starts a roll, THE TV_Renderer SHALL move the picture vertically by one picture height, with a dark blanking bar between the copies, over at least 1000 ms.
+10. THE TV_Renderer SHALL draw the ghost copy, the chroma bleed and the tearing bands only inside the Picture_Box, and SHALL leave no strip along any edge of the Picture_Box in which only some of the colour channels are drawn.
+11. WHILE the rounded corners are drawn, THE TV_Renderer SHALL show only the corner mask colour outside the rounded corners, with no line of picture or fringe colour along the top, bottom, left or right edge of the Screen.
 
 ### Requirement 4: Phone stages look like a failing old mobile phone
 
@@ -160,11 +165,11 @@ Decisions taken where the brief was silent (reviewable):
 
 1. WHILE the Calm_Flag is false, THE Phone_Look Look_Function SHALL return `revealMs` above 0 for every signal below 80.
 2. THE Phone_Look Look_Function SHALL return `pixelation` as 0 for every signal at or above 60 and above 0 for every signal below 60, in normal and in calm mode.
-3. THE Phone_Look Look_Function SHALL return `monochrome` as 0 for every signal at or above 40, above 0 for every signal below 40, and at least 0.8 for every signal at or below 25, in normal and in calm mode.
+3. THE Phone_Look Look_Function SHALL return `monochrome` as 0 for every signal at or above 40, above 0 for every signal below 40, and at least 0.8 for every signal at or below 30, in normal and in calm mode.
 4. WHILE the Calm_Flag is false, THE Phone_Look Look_Function SHALL return `searchingShare` as 0 for every signal at or above 20 and above 0 for every signal below 20.
 5. THE Phone_Renderer SHALL draw the Reception_Indicator, all lettering and all panels with hard edges and flat colours, with no gradients and no shadows.
 6. WHILE `pixelation` is above 0, THE Phone_Renderer SHALL show the Feed_Region as blocky pixels whose block size in CSS pixels grows with `pixelation`, as the design states.
-7. WHILE `monochrome` is above 0, THE Phone_Renderer SHALL shift the Feed_Region towards a green-grey LCD palette in proportion to `monochrome`.
+7. WHILE `monochrome` is above 0 and the Pixel_Filter_Check has passed, THE Phone_Renderer SHALL shift the Feed_Region towards a green-grey LCD palette in proportion to `monochrome`, drawing the LCD layer at opacity `monochrome`.
 
 ### Requirement 5: Calm mode
 
@@ -268,6 +273,7 @@ Decisions taken where the brief was silent (reviewable):
 4. WHEN the TV_Renderer is given an `HTMLCanvasElement` as its Picture_Source, THE TV_Renderer SHALL degrade the canvas's picture by the same rules as a video, with no Hiss.
 5. WHEN the Phone_Renderer is given an ordinary scrolling `div` as its Feed_Region, THE Phone_Renderer SHALL apply every phone treatment to that `div` by the same rules as a social feed.
 6. WHEN `destroy` is called, THE renderer SHALL remove its Shadow_Host, every listener, observer, timer and animation frame request it started, and close its audio output.
+7. THE box and geometry helpers in `src/content/` SHALL return no box field equal to −0, normalising any −0 to +0.
 
 ### Requirement 12: Host page safety
 
@@ -369,9 +375,11 @@ Decisions taken where the brief was silent (reviewable):
 
 1. WHILE the Classification is tracked and the Mode is `phone`, THE Effects SHALL mount the Phone_Renderer with a fixed-position Shadow_Host covering the viewport and the found Feed_Region.
 2. THE Phone_Renderer SHALL apply pixelation, the LCD palette, blur, desaturation, dimming and grain only to the area of the Feed_Region, through elements inside its shadow root and filters defined inside the same shadow root, without changing any Host_DOM node.
-3. IF the browser cannot apply the pixelation or the LCD palette behind the overlay, THEN THE Phone_Renderer SHALL use the calm Static_Quantities of the same Displayed_Reading for that treatment instead.
+3. IF the Pixel_Filter_Check fails, THEN THE Phone_Renderer SHALL use the Pixel_Fallback: the calm `blur`, `desaturation`, `dimming` and `grain` of the same Displayed_Reading in place of the pixelation and the LCD palette, in normal mode too.
 4. WHEN the Feed_Region moves, resizes or the page scrolls, THE Phone_Renderer SHALL fit its overlays to the Feed_Region's box within one animation frame.
 5. IF no Feed_Region is found, THEN THE Phone_Renderer SHALL show only the Reception_Indicator.
+6. THE production build SHALL turn the pixel filter on by default (`PIXEL_FILTER_ENABLED` true), and THE Phone_Renderer SHALL use the pixelate and LCD filters only when the Pixel_Filter_Check passes at mount.
+7. THE Pixel_Filter_Check SHALL pass exactly when the pixel filter is enabled, `CSS.supports('backdrop-filter', 'blur(1px)')` is true, `CSS.supports('backdrop-filter', 'url(#br-pixelate)')` is true, both filter elements resolve by id inside the renderer's own shadow root, and none of these checks throws.
 
 ### Requirement 20: Reception indicator
 
@@ -407,6 +415,9 @@ Decisions taken where the brief was silent (reviewable):
 2. WHILE the Displayed_Reading is stage 5, THE Phone_Renderer SHALL show the No_Service_Panel over the Feed_Region.
 3. THE Searching_Panel and the No_Service_Panel SHALL show their Messages in the Bitmap_Font, in flat LCD colours, with `pointer-events: none`.
 4. THE Searching_Panel and the No_Service_Panel SHALL leave every Navigation_Element uncovered.
+5. THE Searching_Panel SHALL be an opaque flat #C4CCAE fill of the whole feed area with an inner panel centred in the feed area: a flat #C4CCAE plate with a #2B3326 border 1 or 2 CSS px wide that holds the signal glyph row above the Message, with padding on every side.
+6. THE Searching_Panel's inner panel SHALL be sized from the glyph row and Message bitmap at one integer scale plus its padding and border, SHALL lie inside the feed area, and SHALL contain the glyph row and the Message entirely, so that no lettering or bar overflows the inner panel.
+7. IF the inner panel does not fit inside the feed area at scale 1, THEN THE Phone_Renderer SHALL show the opaque fill without the inner panel.
 
 ### Requirement 23: Bitmap font
 
