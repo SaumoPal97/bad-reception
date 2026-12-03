@@ -258,7 +258,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Doc comment on every public function stating its invariants.
   - _Requirements: 3.5, 6.11, 6.12, 7.2, 7.6, 7.8, 8.10, 8.11, 8.12, 9.2, 9.3, 9.9, 12.7, 13.3, 14.1, 14.2, 15.1, 15.3, 15.4, 16.4, 19.1, 19.2, 19.3_
 
-- [ ] 13.8 Implement the entry module
+- [x] 13.8 Implement the entry module
   - Create `src/demo/main.ts`, the only module that reads `location`, `matchMedia` and `crypto`: parse `location.search` once; read `matchMedia('(prefers-reduced-motion: reduce)')` (false when `matchMedia` is missing) with a `change` listener; `pickSeeds(globalThis.crypto)`; `buildPage`; `startBroadcast` only when the TV is shown and `buildSampleFeed` only when the phone is shown, placing the feed in the Phone_Screen; `createPageController`; `mountPhone` at once and `mountTv` once `broadcast.ready` settles, before which no TV frame is drawn; the page frame loop with `startFrameLoop(browserRenderEnv(window), controller.step, guard)`; a `visibilitychange` listener calling `onHidden` when hidden; a `ResizeObserver` on the Devices row that wakes the renderers and sets `--panel-height` while `panelIsFixed()`; `avoid` returning the Signal_Panel's box while fixed. Wrap every listener in the page's error guard and catch every promise, so nothing is logged and no error escapes. Never write the URL.
   - _Requirements: 6.11, 6.13, 12.3, 14.1, 14.2, 17.4, 17.6, 19.2, 19.3, 20.4, 20.5, 21.6_
 

@@ -2377,3 +2377,11 @@
   - The controller takes a `requestStep` input (the page loop's `wake`), because the loop is started after the controller and needs its `step`.
 - Counterexamples and bugs: None found by reading. Not run (file tools only).
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 13.8 (Implement the entry module).
+- Built: `src/demo/main.ts`. It reads `location.search` once (guarded), the reduced-motion query (null when `matchMedia` is missing) and `pickSeeds(globalThis.crypto)`; builds the page; starts the Broadcast only with the TV and the Sample_Feed only with the phone, appending the feed to the Phone_Screen; creates the controller; mounts the phone renderer at once and the TV renderer when `broadcast.ready` resolves; runs the page loop with `startFrameLoop(browserRenderEnv(window), controller.step, guard)`; and adds the `visibilitychange`, reduced-motion `change`, `resize` and ResizeObserver (Devices row and Signal_Panel) listeners. The relayout redraws the headline, sets or removes `--panel-height` while the panel is fixed, and wakes the renderers. `avoid` returns the panel's box while it is fixed. Every listener and the ready callback run in the page's error guard, the promise has a final `catch`, and the whole start is in try/catch so the static page still shows if it fails.
+- Decisions beyond the spec: a window `resize` listener runs the same relayout as the ResizeObserver, because the headline's scale and the panel's fixed state follow the viewport width even when the Devices row keeps its size.
+- Counterexamples and bugs: None found by reading. Not run (file tools only, no browser).
+- Kiro features used: specs, steering files, hooks.
