@@ -7,7 +7,9 @@ import {
   GRAIN_OPACITY_SHARE,
   GRAIN_RESIZE_SETTLE_MS,
   MAX_CARD_CANVAS_PX,
+  SNOW_OPACITY_SHARE,
   cardCanvasSize,
+  cornerMaskBox,
   cornerRadiusPx,
   edgeBleedWidthPx,
   fadeTrackOpacity,
@@ -20,6 +22,7 @@ import {
   scanlinePattern,
   settleGrainSize,
   snapBox,
+  snapBoxOut,
   startFade,
   startGrainSize,
   startSignOff,
@@ -75,6 +78,58 @@ describe('snapBox and sanitiseDpr', () => {
     expect(sanitiseDpr(0)).toBe(1);
     expect(sanitiseDpr(Infinity)).toBe(1);
     expect(sanitiseDpr(2)).toBe(2);
+  });
+});
+
+describe('snapBoxOut', () => {
+  it('moves every edge outwards to whole device pixels, so it covers the box', () => {
+    // The fixture player at 1280 × 800: a 912 × 513 box centred at a top of 143.5 px. Snapped
+    // to the nearest pixel its top would round in to 144 and leave a row of live video.
+    expect(snapBoxOut({ left: 24, top: 143.5, width: 912, height: 513 }, 1)).toEqual({
+      left: 24,
+      top: 143,
+      width: 912,
+      height: 514,
+    });
+    expect(snapBoxOut({ left: 10.3, top: 4.6, width: 100.4, height: 50.2 }, 1)).toEqual({
+      left: 10,
+      top: 4,
+      width: 101,
+      height: 51,
+    });
+    // At 2 device px per CSS px, 10.3 moves out to 10 and 110.3 to 110.5.
+    expect(snapBoxOut({ left: 10.3, top: 0, width: 100, height: 50 }, 2)).toEqual({
+      left: 10,
+      top: 0,
+      width: 100.5,
+      height: 50,
+    });
+  });
+
+  it('keeps a whole-pixel box, gives no −0 and an empty box for broken input', () => {
+    const box = { left: 0, top: 0, width: 640, height: 360 };
+    expect(snapBoxOut(box, 1)).toEqual(box);
+    const zero = snapBoxOut({ left: -0, top: -0, width: 1, height: 1 }, 1);
+    expect(Object.is(zero.left, -0) || Object.is(zero.top, -0)).toBe(false);
+    expect(snapBoxOut({ left: Number.NaN, top: 0, width: 10, height: 10 }, 1)).toEqual({
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+    });
+  });
+});
+
+describe('cornerMaskBox', () => {
+  it('covers the whole Screen box, out to the device pixels around it', () => {
+    const screen = { left: 0.5, top: -0.5, width: 912, height: 514 };
+    expect(cornerMaskBox(screen, 1)).toEqual({ left: 0, top: 0, width: 912, height: 514 });
+    const odd = cornerMaskBox({ left: 0, top: 0, width: 853.3, height: 480.2 }, 1.5);
+    expect(odd.left).toBe(0);
+    expect(odd.top).toBe(0);
+    expect(odd.width).toBeGreaterThanOrEqual(853.3);
+    expect(odd.height).toBeGreaterThanOrEqual(480.2);
+    expect(odd.width * 1.5).toBeCloseTo(Math.round(odd.width * 1.5), 10);
   });
 });
 
@@ -143,9 +198,13 @@ describe('layerOpacities', () => {
     });
   });
 
-  it('draws the snow at 0.55 × snow, and at 0.9 under full static', () => {
+  it('draws the snow at 0.7 × snow, and at 0.9 under full static', () => {
     const look = lookAt(30);
-    expect(layerOpacities(look, 0).snow).toBeCloseTo(0.55 * look.snow, 10);
+    expect(SNOW_OPACITY_SHARE).toBe(0.7);
+    expect(layerOpacities(look, 0).snow).toBeCloseTo(0.7 * look.snow, 10);
+    // Heavy snow at stage 3: 0.7 × 0.65 at signal 30, and still below the static's 0.9 at 0.
+    expect(layerOpacities(look, 0).snow).toBeCloseTo(0.455, 10);
+    expect(layerOpacities(lookAt(0), 0).snow).toBeLessThan(0.9);
     expect(layerOpacities(look, 1)).toMatchObject({ backing: 1, snow: 0.9 });
   });
 });
@@ -255,7 +314,7 @@ describe('layerOpacities over a card', () => {
     const look = lookAt(0);
     expect(layerOpacities(look, 0, 1).snow).toBeCloseTo(CARD_SNOW_OPACITY, 10);
     expect(layerOpacities(look, 0, 0.5).snow).toBeCloseTo(
-      (0.55 * look.snow + CARD_SNOW_OPACITY) / 2,
+      (0.7 * look.snow + CARD_SNOW_OPACITY) / 2,
       10,
     );
     expect(layerOpacities(look, 1, 1).snow).toBe(0.9);

@@ -93,7 +93,7 @@ function curve(...points: readonly (readonly [number, number])[]): Curve {
 const NEVER: Curve = curve([T0, 0]);
 
 const NORMAL: TvCurves = {
-  snow: curve([T0, 0], [T1, 0.15], [T2, 0.35], [T3, 0.6], [0, 0.75]),
+  snow: curve([T0, 0], [T1, 0.15], [T2, 0.35], [30, 0.65], [T3, 0.8], [0, 0.9]),
   colourBleed: curve([T0, 0], [T1, 0.3], [T2, 0.6], [T3, 0.85], [0, 1]),
   ghostOffset: curve([T1, 0], [T2, 0.5], [T3, 0.8], [0, 1]),
   ghostStrength: curve([T1, 0], [T2, 0.5], [T3, 0.8], [0, 1]),
@@ -148,7 +148,8 @@ function clampSignal(signal: number): number {
  * The TV_Look for a Signal_Reading and the Calm_Flag.
  *
  * Units (each quantity is TV_MAX[q] × curveAt(curve, signal)):
- * - snow, max 1: opacity factor of the snow layer; drawn opacity is 0.55 × snow;
+ * - snow, max 1: opacity factor of the snow layer; drawn opacity is 0.7 × snow (`snow` is
+ *   0.65 at signal 30 and 0.9 at signal 0, so stage 3 reads as heavy snow);
  * - colourBleed, max 1: chroma offset as a fraction of 0.6 % of the Picture_Canvas width;
  * - ghostOffset, max 0.03: fraction of the Screen width the ghost is shifted right;
  * - ghostStrength, max 0.5: opacity of the ghost copy;

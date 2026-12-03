@@ -14,7 +14,8 @@
  *    back horizontally in proportion to `colourBleed`, so fine detail smears sideways the
  *    way limited analog bandwidth does;
  * 2. the roll (Requirement 3.9): the clean frame at `offset` and at `offset − H − bar` over
- *    a #101210 blanking plate, then tearing as 12 horizontal bands shifted sideways;
+ *    a #101210 blanking plate, then tearing as 12 horizontal bands shifted sideways by
+ *    whole pixels;
  * 3. the colour wash filter and the chroma bleed: the washed frame split into a red copy
  *    and a cyan copy with multiply masks, and the red copy added back with `lighter`,
  *    shifted right by `colourBleed × 0.006 × W`; in Calm_Mode the same filter also carries
@@ -23,6 +24,11 @@
  *    at a total opacity of `ghostStrength`, plus a fainter second echo further right;
  * 5. the warm, slightly green `multiply` of TV_PALETTE.phosphorWash at `colourWash`, and a
  *    `screen` of the blanking colour that lifts the blacks (Requirement 3.6).
+ *
+ * Edges stay clean (design step 7, Requirement 3.10): every sideways shift (the red copy,
+ * the ghost and its echo, the tearing bands) is drawn through `shiftPlan`, clipped to
+ * `0, 0, W, H` with no vertical offset, and the strip it leaves along the near edge is
+ * filled from the edge-extended source, so no edge column ever shows only the cyan copy.
  */
 
 import { cssColour } from '../shared/colour';
@@ -45,8 +51,9 @@ const SOFT_SHARE = 0.35;
 /** The calm blur at `blur` 1, in CSS px (see `tvLook`). */
 const CALM_BLUR_CSS_PX = 4;
 
-/** The ghost's own softening: blur in internal px, and its flatter, slightly lifted tone. */
-const GHOST_FILTER = 'blur(0.75px) contrast(0.82) brightness(1.08)';
+/** The ghost's own softening: a blur in internal px, and its flatter, slightly lifted tone. */
+const GHOST_BLUR = 'blur(0.75px)';
+const GHOST_TONE = 'contrast(0.82) brightness(1.08)';
 
 /**
  * How the ghost's opacity `ghostStrength` is spent: part drawn over the picture, so the
@@ -286,12 +293,101 @@ function resetState(ctx: CanvasRenderingContext2D): void {
   ctx.filter = 'none';
 }
 
+/** One `drawImage` with a source and a destination rectangle, in canvas pixels. */
+export interface DrawRect {
+  readonly sx: number;
+  readonly sy: number;
+  readonly sw: number;
+  readonly sh: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly dw: number;
+  readonly dh: number;
+}
+
+/**
+ * The draws that put rows `y0` to `y0 + bandHeight` of a W × H picture back shifted
+ * sideways by `shift` px: the shifted copy, and the strip it leaves along the near edge
+ * filled from the edge-extended source (its first column for a shift right, its last for
+ * a shift left, stretched across the strip).
+ */
+export interface ShiftPlan {
+  /** The shifted copy, or null when the shift is the whole width or the band is empty. */
+  readonly shifted: DrawRect | null;
+  /** The edge strip, or null when there is no shift or the band is empty. */
+  readonly strip: DrawRect | null;
+}
+
+/**
+ * How to draw a band of a W × H picture shifted sideways by `shift` px with clean edges
+ * (design: picture pipeline step 7, Requirement 3.10).
+ *
+ * Invariants: pure and never throws. `w` and `h` count only as whole numbers of at least 1
+ * (otherwise both draws are null); the band is clamped to rows 0..h; a non-finite shift is
+ * 0 and the shift is clamped to −w..w. Every source and destination rectangle lies inside
+ * `0, 0, W, H` and every destination row range is the band itself, so nothing is drawn
+ * above, below or beside the picture and no vertical offset is used. The destinations of
+ * `shifted` and `strip` meet exactly at the shifted edge and together cover the band's
+ * full width `0..W`, so no column of the band is left without the shifted copy's colour
+ * (no red-free strip after the chroma shift); with `lighter` their anti-aliased edge
+ * coverages add up to exactly one. Each copy is 1:1, never scaled, except the strip,
+ * which stretches one source column across `|shift|` px.
+ */
+export function shiftPlan(shift: number, w: number, h: number, y0 = 0, bandHeight = h): ShiftPlan {
+  const width = wholePx(w);
+  const height = wholePx(h);
+  if (width === 0 || height === 0) return { shifted: null, strip: null };
+  const top = clampTo(y0, height);
+  const bh = Math.min(clampTo(bandHeight, height), height - top);
+  if (!(bh > 0)) return { shifted: null, strip: null };
+  const s =
+    typeof shift === 'number' && Number.isFinite(shift)
+      ? Math.min(width, Math.max(-width, shift))
+      : 0;
+  const a = Math.abs(s);
+  const rect = (sx: number, sw: number, dx: number, dw: number): DrawRect => ({
+    sx,
+    sy: top,
+    sw,
+    sh: bh,
+    dx,
+    dy: top,
+    dw,
+    dh: bh,
+  });
+  const kept = width - a;
+  if (a === 0) return { shifted: rect(0, width, 0, width), strip: null };
+  if (s > 0) {
+    return {
+      shifted: kept > 0 ? rect(0, kept, a, kept) : null,
+      strip: rect(0, 1, 0, a),
+    };
+  }
+  return {
+    shifted: kept > 0 ? rect(a, kept, 0, kept) : null,
+    strip: rect(width - 1, 1, kept, a),
+  };
+}
+
+/** Draws a ShiftPlan of `src` onto `ctx` in the current drawing state. */
+function drawPlan(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, plan: ShiftPlan): void {
+  for (const r of [plan.shifted, plan.strip]) {
+    if (r === null) continue;
+    ctx.drawImage(src, r.sx, r.sy, r.sw, r.sh, r.dx, r.dy, r.dw, r.dh);
+  }
+}
+
 function resize(canvas: HTMLCanvasElement, width: number, height: number): void {
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
 }
 
-/** Draws `src` in horizontal bands shifted by `geometry.bandOffsets × W × strength`. */
+/**
+ * Draws `src` in horizontal bands shifted by `geometry.bandOffsets × W × strength`, each
+ * through `shiftPlan`, so the end a band's shift leaves is filled from that band's own
+ * edge column instead of a bar of another colour. The shifts are whole pixels, so the two
+ * draws of a band meet on a pixel boundary with no blended seam.
+ */
 function drawTorn(
   dst: Layer,
   src: HTMLCanvasElement,
@@ -309,8 +405,8 @@ function drawTorn(
     const y1 = Math.round(((i + 1) * h) / bands);
     const bh = y1 - y0;
     if (bh <= 0) continue;
-    const dx = (geometry.bandOffsets[i] ?? 0) * w * strength;
-    ctx.drawImage(src, 0, y0, w, bh, dx, y0, w, bh);
+    const dx = Math.round((geometry.bandOffsets[i] ?? 0) * w * strength);
+    drawPlan(ctx, src, shiftPlan(dx, w, h, y0, bh));
   }
 }
 
@@ -333,9 +429,9 @@ function drawTorn(
  *   the source is never played, paused, seeked, muted or changed.
  * - Every quantity of `frame.look` is clamped to 0..TV_MAX; a clear look with no roll and
  *   no tear draws the source unchanged at the internal size.
- * - The colours painted are TV_PALETTE.blanking (blanking bar, torn edges, black lift) and
- *   TV_PALETTE.phosphorWash (warm multiply); the red and cyan masks only multiply the
- *   video's own colours.
+ * - The colours painted are TV_PALETTE.blanking (blanking bar, the plate under the torn
+ *   bands, black lift) and TV_PALETTE.phosphorWash (warm multiply); the red and cyan masks
+ *   only multiply the video's own colours.
  * - With `rollProgress` p, the frame is drawn at `rollGeometry(p, H).offset` and again one
  *   picture height plus the bar above it, with the bar between, and torn at full strength;
  *   only the bar's rows are not picture, so the roll moves the picture without strobing it
@@ -343,6 +439,9 @@ function drawTorn(
  *   strength, strongest around `tearCentre`.
  * - The ghost appears only while `ghostStrength` and `ghostOffset` are above 0; its total
  *   opacity is `ghostStrength` and it is shifted right by `ghostOffset × W` (3.8).
+ * - Every sideways shift is drawn through `shiftPlan`: inside `0, 0, W, H`, with no
+ *   vertical offset outside the roll, and with the strip it leaves filled from the
+ *   edge-extended source, so every column has all three channels (3.10).
  * - The calm `blur` (4 CSS px × `blur`, through `pxPerCssPx`), `desaturation` and
  *   `dimming` are part of the wash filter; the blurred picture is drawn over an unblurred
  *   washed copy, so the canvas edges never darken (Requirement 5).
@@ -432,24 +531,31 @@ export function createPicturePipeline(doc: Document, canvas: HTMLCanvasElement):
       paint(out.ctx, 'multiply');
       fill(out.ctx, CYAN_MASK, w, h);
       paint(out.ctx, 'lighter');
-      out.ctx.drawImage(red.canvas, bleedPx, 0);
+      // Shifted right, with the strip it leaves at the left edge-extended from the red
+      // copy's first column, so no column is left with only the cyan copy (3.10).
+      drawPlan(out.ctx, red.canvas, shiftPlan(bleedPx, w, h));
     } else {
       drawWashed(out.ctx, picture, look, pxPerCss, w, h);
     }
 
-    // 4. Ghost: the multipath echo, softer and flatter, with a fainter second echo.
+    // 4. Ghost: the multipath echo, softer and flatter, with a fainter second echo. Its own
+    //    blur is drawn over an unblurred copy so its edges never fade towards black, and
+    //    each echo fills the strip its shift leaves from its first column (3.10).
     const ghostPx = look.ghostOffset * w;
     const strength = look.ghostStrength;
     if (strength >= MIN_ALPHA && ghostPx >= MIN_SHIFT_PX) {
-      const ghostFilter = wash === 'none' ? GHOST_FILTER : `${wash} ${GHOST_FILTER}`;
-      paint(ghost.ctx, 'copy', 1, ghostFilter);
+      const withWash = (f: string): string => (wash === 'none' ? f : `${wash} ${f}`);
+      paint(ghost.ctx, 'copy', 1, withWash(GHOST_TONE));
       ghost.ctx.drawImage(picture, 0, 0, w, h);
+      paint(ghost.ctx, 'source-over', 1, withWash(`${GHOST_BLUR} ${GHOST_TONE}`));
+      ghost.ctx.drawImage(picture, 0, 0, w, h);
+      const near = shiftPlan(ghostPx, w, h);
       paint(out.ctx, 'source-over', GHOST_OVER_SHARE * strength);
-      out.ctx.drawImage(ghost.canvas, ghostPx, 0);
+      drawPlan(out.ctx, ghost.canvas, near);
       paint(out.ctx, 'screen', GHOST_SCREEN_SHARE * strength);
-      out.ctx.drawImage(ghost.canvas, ghostPx, 0);
+      drawPlan(out.ctx, ghost.canvas, near);
       paint(out.ctx, 'screen', ECHO_SHARE * strength);
-      out.ctx.drawImage(ghost.canvas, ghostPx * ECHO_SHIFT, 0);
+      drawPlan(out.ctx, ghost.canvas, shiftPlan(ghostPx * ECHO_SHIFT, w, h));
     }
 
     // 5. Warm, slightly green phosphor whites, and slightly lifted blacks.

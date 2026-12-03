@@ -19,11 +19,12 @@
  *    under the static, so the slate can come up unseen beneath full static, and under the
  *    scanlines and glass, so the card looks shown on the tube rather than pasted on;
  * 2. the static backing, a flat #676767 plate at the static guard's opacity;
- * 3. the snow, the Noise_Canvas in its `light` form at `max(0.55 × snow, 0.9 × static)`,
+ * 3. the snow, the Noise_Canvas in its `light` form at `max(0.7 × snow, 0.9 × static)`,
  *    or in Calm_Mode the fixed grain texture at `max(0.35 × grain, 0.9 × static)`;
  * 4. the scanlines, dark rows with a faint phosphor tint, snapped to device pixels;
  * 5. the curved glass, a radial vignette and a faint diagonal sheen at `vignette`;
- * 6. the tube corners, a dark mask with a radius of 6 % × `vignette` of the shorter side.
+ * 6. the tube corners, a dark mask with a radius of 6 % × `vignette` of the shorter side,
+ *    placed over the whole Screen (`cornerMaskBox`), above every other layer.
  *
  * Calm_Mode (Requirement 5) is read from each frame's `FrameInput.calm`, so a change of
  * the Calm_Flag shows on the next frame. `tvLook` then gives 0 for every Animated_Quantity
@@ -83,7 +84,7 @@ import {
   startGuard,
   type FlashGuard,
 } from '../shared/flash-guard';
-import { containRect, viewportScreenBox, type Box } from '../shared/layout';
+import { containRect, noNegZeroBox, viewportScreenBox, type Box } from '../shared/layout';
 import {
   NOISE_CANVAS_CSS,
   createNoiseLayer,
@@ -130,12 +131,16 @@ export const STATIC_BASE_PERIOD_MS = 2000;
 /** How long the picture tears after the static falls away, in ms. */
 export const TEAR_AFTER_STATIC_MS = 300;
 
-/** The snow layer's drawn opacity per unit of `snow`. */
-export const SNOW_OPACITY_SHARE = 0.55;
+/**
+ * The snow layer's drawn opacity per unit of `snow`: 0.455 at signal 30 (`snow` 0.65), so
+ * stage 3 reads as heavy snow, and at most 0.63 at signal 0 (`snow` 0.9), below
+ * STATIC_SNOW_OPACITY.
+ */
+export const SNOW_OPACITY_SHARE = 0.7;
 
 /**
  * The calm grain texture's drawn opacity per unit of `grain` (design: TV_Look). At the
- * calm maximum, 0.7, that is 0.245, below the 0.4125 the snow reaches, so the grain is a
+ * calm maximum, 0.7, that is 0.245, below the 0.63 the snow reaches, so the grain is a
  * lower-contrast version of the same noise and never moves.
  */
 export const GRAIN_OPACITY_SHARE = 0.35;
@@ -161,7 +166,9 @@ export const GRAIN_RESIZE_SETTLE_MS = 500;
  * - while the static fades, the backing is part-transparent and B can be any mix of
  *   picture and grey; over a flat B the range at a = 0.9 peaks near B = 0.25 to 0.35 at
  *   about 0.246 (B = 0.25: L 0.1316 to 0.3762), and is lower for smaller `a`;
- * - snow without static is at most 0.55 × 0.75 = 0.4125 opacity, a range under 0.13.
+ * - snow without static is at most 0.7 × 0.9 = 0.63 opacity (signal 0); over a flat B
+ *   that range peaks near B = 0.4 to 0.45 at about 0.147 (B = 0.4: greys 0.483 and
+ *   0.6224, L 0.1987 to 0.3453), and at 0.455 (signal 30) it is about 0.1.
  * The same arithmetic holds in frame mode (over the Picture_Canvas) and in the
  * Frame_Fallback (over the live video), because the snow is composited the same way over
  * whatever is below it. So the on-screen noise range stays at or under about 0.25.
@@ -314,7 +321,12 @@ export function snapBox(box: Box, dpr: number): Box {
   const top = snap(box.top);
   const right = snap(box.left + Math.max(0, box.width));
   const bottom = snap(box.top + Math.max(0, box.height));
-  return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  return noNegZeroBox({
+    left,
+    top,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  });
 }
 
 /** The scanline rhythm, in CSS px, already snapped to whole device pixels. */
@@ -404,7 +416,7 @@ export interface LayerOpacities {
  *
  * Invariants: pure and never throws; every value is in 0..1; the backing is
  * `staticOpacity`; `snow` is the Noise_Canvas layer's opacity. Its texture part is
- * `t = max(0.55 × snow, 0.35 × grain)` (GRAIN_OPACITY_SHARE; `tvLook` keeps `snow` 0 in
+ * `t = max(0.7 × snow, 0.35 × grain)` (SNOW_OPACITY_SHARE, GRAIN_OPACITY_SHARE; `tvLook` keeps `snow` 0 in
  * Calm_Mode and `grain` 0 outside it, so this is the snow or the calm grain); the layer is
  * `max(t, 0.9 × staticOpacity)` (see STATIC_SNOW_OPACITY) with `cardCover` 0, so with the
  * static fully up the noise covers the Screen at 0.9 and fades with the static's guard
@@ -491,7 +503,8 @@ const SNAP_TOLERANCE = 1e-6;
  * `raw` is null, has a non-finite field, or is empty after snapping; otherwise every edge
  * of the result lies on a whole device pixel and inside `raw` (up to 1e-6 device px of
  * float tolerance), so no layer fitted to it can extend over the masthead or side guide
- * that `raw` excludes (Requirement 16.3); width and height are above 0.
+ * that `raw` excludes (Requirement 16.3); width and height are above 0; no field is −0
+ * (`noNegZero`, Requirement 11.7).
  */
 export function fitViewportScreen(raw: Box | null, dpr: number): Box | null {
   if (raw === null) return null;
@@ -505,7 +518,45 @@ export function fitViewportScreen(raw: Box | null, dpr: number): Box | null {
   const right = inHigh(raw.left + Math.max(0, raw.width));
   const bottom = inHigh(raw.top + Math.max(0, raw.height));
   if (!(right > left && bottom > top)) return null;
-  return { left, top, width: right - left, height: bottom - top };
+  return noNegZeroBox({ left, top, width: right - left, height: bottom - top });
+}
+
+/**
+ * A box with every edge moved outwards to the nearest whole device pixel: the Player_Screen
+ * and the tube-corner mask use it so they cover the whole Picture_Box (Requirement 3.11).
+ *
+ * Invariants: pure and never throws; `dpr` is sanitised with `sanitiseDpr`; the left and
+ * top edges move down to a whole device pixel and the right and bottom edges up to one,
+ * each by less than one device pixel (an edge within 1e-6 device px of a whole pixel
+ * stays on it), so the result contains `box` and its four edges times `dpr` are whole up
+ * to float rounding; width and height are never negative; a box with a non-finite field
+ * gives an empty box at 0, 0; no field is −0.
+ */
+export function snapBoxOut(box: Box, dpr: number): Box {
+  const fields = [box.left, box.top, box.width, box.height];
+  if (!fields.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    return { left: 0, top: 0, width: 0, height: 0 };
+  }
+  const d = sanitiseDpr(dpr);
+  const outLow = (v: number): number => Math.floor(v * d + SNAP_TOLERANCE) / d;
+  const outHigh = (v: number): number => Math.ceil(v * d - SNAP_TOLERANCE) / d;
+  const left = outLow(box.left);
+  const top = outLow(box.top);
+  const right = Math.max(left, outHigh(box.left + Math.max(0, box.width)));
+  const bottom = Math.max(top, outHigh(box.top + Math.max(0, box.height)));
+  return noNegZeroBox({ left, top, width: right - left, height: bottom - top });
+}
+
+/**
+ * The tube-corner mask's box in the Screen's own coordinates, for a Screen of `screen`'s
+ * size: the whole Screen, snapped outwards to device pixels.
+ *
+ * Invariants: pure and never throws; the box contains `0, 0, screen.width, screen.height`
+ * (`snapBoxOut`), so the mask reaches every edge of the Screen and nothing outside the
+ * rounded corners shows through it; an empty or broken Screen gives an empty box at 0, 0.
+ */
+export function cornerMaskBox(screen: Box, dpr: number): Box {
+  return snapBoxOut({ left: 0, top: 0, width: screen.width, height: screen.height }, dpr);
 }
 
 /** The renderer's own time line: the Flash_Guards and the moments they hang off. */
@@ -1427,7 +1478,8 @@ function createGlassPart(slots: PartSlots): TvPart {
 
 /**
  * The tube corners: a rounded inset whose outer shadow darkens everything outside the
- * radius, and a soft inner shadow along the tube edge. Kept on top of every layer.
+ * radius, and a soft inner shadow along the tube edge. Kept on top of every layer, and
+ * placed at `cornerMaskBox` so it reaches every edge of the Screen (Requirement 3.11).
  */
 function createCornerPart(writer: StyleWriter, corners: HTMLElement): TvPart {
   writer.show(corners, false);
@@ -1438,6 +1490,13 @@ function createCornerPart(writer: StyleWriter, corners: HTMLElement): TvPart {
         writer.show(corners, false);
         return;
       }
+      const box = cornerMaskBox(f.screen, f.dpr);
+      writer.set(corners, 'right', 'auto');
+      writer.set(corners, 'bottom', 'auto');
+      writer.set(corners, 'left', cssPx(box.left));
+      writer.set(corners, 'top', cssPx(box.top));
+      writer.set(corners, 'width', cssPx(box.width));
+      writer.set(corners, 'height', cssPx(box.height));
       const spread = Math.ceil(r) + 2;
       const inner = Math.round(1.5 * r);
       const innerAlpha = Math.round(CORNER_INNER_ALPHA * clamp01(f.look.vignette) * 100) / 100;
@@ -1550,8 +1609,9 @@ function inertHandle(): RendererHandle {
  *   media size, the device pixel ratio), then decides from `tvLook(frame.reading,
  *   frame.calm)`, the Seed and the frame time only, then writes; the Screen is
  *   `containRect` of the video's box and `videoWidth` × `videoHeight` (a canvas source
- *   uses its own box), snapped to device pixels, so a resize or fullscreen change is
- *   followed on the next frame (Requirements 1.7, 8.5, 15.7);
+ *   uses its own box), snapped outwards to device pixels (`snapBoxOut`) so it covers the
+ *   whole Picture_Box; a resize or fullscreen change is followed on the next frame
+ *   (Requirements 1.7, 3.11, 8.5, 15.7);
  * - styles are written only when their value changes; every element except the
  *   Antenna_Control is inside the `aria-hidden` wrapper with `pointer-events: none`; every
  *   colour comes from the palettes in `palette.ts`; no DOM text is set, and the only
@@ -1755,7 +1815,10 @@ function buildTvRenderer(options: TvRendererOptions): RendererHandle {
     const fitted = isVideo(picture)
       ? containRect(box, picture.videoWidth, picture.videoHeight)
       : box;
-    const snapped = snapBox(fitted, dpr);
+    // Snapped outwards, so the Screen covers the whole Picture_Box: a box edge at half a
+    // device pixel (a centred player at a .5 px top) would otherwise round inwards and leave
+    // a row of the live, unwashed video showing outside the tube corners (Requirement 3.11).
+    const snapped = snapBoxOut(fitted, dpr);
     if (!(snapped.width > 0 && snapped.height > 0)) return { screen: null, origin };
     return {
       screen: {

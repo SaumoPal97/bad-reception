@@ -73,7 +73,9 @@ describe('tvLook stage distinctness', () => {
   const NAMED: [boolean, number, number, TvQuantity, number, number][] = [
     [false, 90, 70, 'vignette', 0, 0.25],
     [false, 70, 50, 'vignette', 0.25, 0.6],
+    [false, 50, 30, 'snow', 0.25, 0.65],
     [false, 50, 30, 'hissLevel', 0, 0.3],
+    [false, 30, 10, 'snow', 0.65, 0.85],
     [false, 30, 10, 'staticShare', 0, 0.65],
     [true, 90, 70, 'vignette', 0, 0.25],
     [true, 70, 50, 'vignette', 0.25, 0.6],
@@ -93,9 +95,13 @@ describe('tvLook stage distinctness', () => {
 });
 
 describe('tvLook values', () => {
-  it('gives snow 0.475 at 30 and 0.075 at 70', () => {
-    expect(lookAt(30, false).snow).toBeCloseTo(0.475, 12);
+  it('gives snow 0.075 at 70, 0.25 at 50, 0.35 at 40, 0.65 at 30, 0.8 at 20 and 0.9 at 0', () => {
     expect(lookAt(70, false).snow).toBeCloseTo(0.075, 12);
+    expect(lookAt(50, false).snow).toBeCloseTo(0.25, 12);
+    expect(lookAt(40, false).snow).toBeCloseTo(0.35, 12);
+    expect(lookAt(30, false).snow).toBeCloseTo(0.65, 12);
+    expect(lookAt(20, false).snow).toBeCloseTo(0.8, 12);
+    expect(lookAt(0, false).snow).toBeCloseTo(0.9, 12);
   });
 
   it.each(MODES)('in %s mode, is untouched at stage 0', (_mode, calm) => {

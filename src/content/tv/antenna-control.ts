@@ -33,7 +33,7 @@
 
 import { cssColour } from '../shared/colour';
 import { createEl, createSvgEl, listen, setStyle, type ErrorGuard } from '../shared/dom';
-import { intersects, placeAntenna, type Box } from '../shared/layout';
+import { intersects, noNegZeroBox, placeAntenna, type Box } from '../shared/layout';
 import { TV_PALETTE } from '../shared/palette';
 
 /** The control's side, in CSS px. */
@@ -252,7 +252,7 @@ export function antennaPlacement(
     snapped.left + snapped.width <= screen.left + screen.width &&
     snapped.top + snapped.height <= screen.top + screen.height;
   const clear = !controls.some((c) => intersects(snapped, c));
-  return inScreen && clear ? snapped : raw;
+  return noNegZeroBox(inScreen && clear ? snapped : raw);
 }
 
 // ---------------------------------------------------------------------------------------
