@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "lint-on-save",
+      "description": "Run ESLint with autofix on saved .ts files under src/ or tests/. No-op until package.json and node_modules exist.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(src|tests)/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/lint-file.mjs"
+      },
+      "timeout": 60
+    }
+  ]
+}

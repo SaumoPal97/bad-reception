@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "build-log",
+      "description": "After a spec task, have the agent append a short dated entry to docs/build-log.md.",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "agent",
+        "prompt": "A spec task just finished. Append one entry to docs/build-log.md (create the file with a title if it is missing; never edit or delete earlier entries). Use today's date in YYYY-MM-DD form as a level-2 heading, followed by these four items:\n- Spec and task: the spec name and the task id or title.\n- Built: what was built, in one or two sentences.\n- Counterexamples and bugs: any fast-check counterexample or bug found, with how it was fixed. Write \"None\" if there was none.\n- Kiro features used: for example specs, steering, hooks, custom agents, MCP.\nKeep the entry factual and short. Do not describe work that did not happen, and do not add praise or marketing language."
+      }
+    }
+  ]
+}

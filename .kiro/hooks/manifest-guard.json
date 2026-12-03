@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "manifest-guard",
+      "description": "Re-check public/manifest.json against the Manifest V3 rules in tech.md after each save.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)public/manifest\\.json$",
+      "action": {
+        "type": "agent",
+        "prompt": "public/manifest.json was just saved. Re-read it and check it against the Manifest V3 rules in .kiro/steering/tech.md:\n- manifest_version is 3 and minimum_chrome_version is at least 120.\n- permissions are limited to storage and alarms. Flag tabs, activeTab-less broad access, and anything else that is not needed.\n- host_permissions list only the tracked sites (youtube.com, x.com, instagram.com). Never <all_urls>, never wildcard-everything patterns.\n- The background is a service worker. No remotely hosted code, no externally loaded scripts, and no unsafe-eval or unsafe-inline in content_security_policy.\n- Content script matches are limited to the tracked sites.\nFix any violation in the manifest. Then, if the permissions or host_permissions changed compared with what README.md's install section says, update that section so it lists exactly the current permissions and why each is needed. If README.md does not exist yet, say so and skip the README step. Report what you changed in one or two sentences."
+      }
+    }
+  ]
+}

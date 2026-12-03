@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "test-after-task",
+      "description": "Run npm test after a spec task finishes. Quiet no-op until package.json and node_modules exist. Failures go to the agent on stderr.",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": "[ -f package.json ] && [ -d node_modules ] || exit 0; out=$(npm test 2>&1) || { printf '%s\\n' \"$out\" | tail -n 80 >&2; exit 1; }"
+      },
+      "timeout": 300
+    }
+  ]
+}

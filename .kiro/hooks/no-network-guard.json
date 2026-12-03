@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "no-network-guard",
+      "description": "Block writes under src/ that add fetch(, XMLHttpRequest, WebSocket, eval( or new Function. The product makes no network requests.",
+      "trigger": "PreToolUse",
+      "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node .kiro/hooks/scripts/no-network-guard.mjs"
+      },
+      "timeout": 10
+    }
+  ]
+}
