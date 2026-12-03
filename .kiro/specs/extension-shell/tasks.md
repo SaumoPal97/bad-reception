@@ -105,17 +105,18 @@ Build the extension shell in the design's dependency order: tooling and lint fir
 - [x] 6. Message validator
 
 - [x] 6.1 Implement the Message_Validator
-  - Create `src/background/messages.ts` with its own `Sender` interface and `validateMessage(message, sender, extensionId)`, as in the design. Exact field sets per `type`; reports only from a top-frame tab with an integer id of 0 or more; control messages only from the extension's own pages with no tab; `update-settings` needs one or more known settings with the right types; `set-signal` needs a finite number from 0 to 100. Never throws, including for getters that throw or proxies (wrap the inspection so any failure returns `null`).
+  - Create `src/background/messages.ts` with its own `Sender` interface and `validateMessage(message, sender, extensionId)`, as in the design. Exact field sets per `type`; a report needs a tab id and a `frameId` that are safe integers of 0 or more, and is accepted only from the tab's active top document (`frameId` 0 and Document_Lifecycle `active`, a missing or undefined `documentLifecycle` counting as `active`) or from a Departing_Document (Document_Lifecycle `pending_deletion` or `cached`, any `frameId`), whose report Event always has `visible` false whatever the message said; reports from `prerender` documents, from non-top active frames and with an unknown or non-string `documentLifecycle` (including an accessor, which is not run) are rejected; control messages only from the extension's own pages with no tab; `update-settings` needs one or more known settings with the right types; `set-signal` needs a finite number from 0 to 100. Never throws, including for getters that throw or proxies (wrap the inspection so any failure returns `null`).
   - Import only types from `./events` and the engine. No platform, DOM, timer or clock.
   - Doc comment on `validateMessage` stating its invariants.
-  - Add example tests in `tests/background/messages.test.ts`: a valid report from frame 0 is accepted and from frame 1, from a tab-less sender or with an extra field is rejected; `get-state` from a tab is rejected; `update-settings` with `{}` or a string flag is rejected; `set-signal` with 101 or NaN is rejected; `null`, an array and a number message are rejected.
-  - Extend `tests/background/arbitraries.ts` with `messageArb` and `senderArb` (well-formed, extra-field, wrong-sender and junk cases).
-  - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.7, 19.2, 19.4, 19.5_
+  - Add example tests in `tests/background/messages.test.ts`: a valid report from frame 0 is accepted and from frame 1, from a tab-less sender or with an extra field is rejected; `get-state` from a tab is rejected; `update-settings` with `{}` or a string flag is rejected; `set-signal` with 101 or NaN is rejected; `null`, an array and a number message are rejected. Document_Lifecycle cases: a hidden report from frame 3 with `pending_deletion` is accepted; a Viewing report from a `pending_deletion` or `cached` document becomes an Event with `visible` false; a top-frame report with `documentLifecycle` `active` or with no such field is accepted unchanged; an `active` document in frame 3 and a `prerender` document in frame 0 or 5 are rejected; an unknown string (`'zombie'`) or a non-string lifecycle is rejected; a `documentLifecycle` getter is rejected without being run; a Departing_Document with a negative or fractional `frameId` is rejected.
+  - Extend `tests/background/arbitraries.ts` with `messageArb` and `senderArb`. `senderArb` mixes `tabSenderArb` (frame 0 with a missing, undefined or `active` lifecycle), `pageSenderArb`, `departingSenderArb` (`pending_deletion` or `cached`, any frame id), `wrongSenderArb` and junk senders. `wrongSenderArb` covers extra-field and tab-less cases plus the rejected lifecycle cases: a non-zero frame that is active or unlabelled, `prerender` in any frame, an unknown or non-string `documentLifecycle`, and a Departing_Document with a tab or frame id that is not a safe integer of 0 or more.
+  - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.7, 9.9, 9.10, 19.2, 19.4, 19.5_
 
 - [x] 6.2 Write property test for total repair and validation (Property 8)
   - Create `tests/background/messages.property.test.ts`. This property tests `repairState` (task 3) as well as `validateMessage`, so it is placed after task 6.1.
   - **Property 8: Repair and validation never throw**
-  - **Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7**
+  - Draw report senders from `tabSenderArb`, `departingSenderArb` and `wrongSenderArb` as well as hostile and junk senders: a report from a Departing_Document is accepted only as a not-viewing report for its tab with `visible` false; a Viewing report needs `frameId` 0 and an `active` (or missing) Document_Lifecycle; `prerender`, non-top active frames and unknown lifecycles are rejected.
+  - **Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5**
 
 - [x] 6.3 Write property test for deterministic replay (Property 7)
   - Add to `tests/background/events.property.test.ts`. This property tests `reduceEvent` (task 5.1) but also `validateMessage`, so it is placed after task 6.1.
@@ -138,8 +139,8 @@ Build the extension shell in the design's dependency order: tooling and lint fir
 
 - [x] 8.2 Write integration tests for the service worker with the fakes
   - Create `tests/background/worker.test.ts` driving `startWorker(fakePlatform())`.
-  - Cover: listeners exist immediately after `startWorker` returns; install with empty storage writes the fresh state and creates `tick` at 0.5 minutes; startup with a stored state keeps its signal, tabs, focus and settings; two messages delivered without awaiting are both reflected in the final stored state; a rejected message gets `{ ok: false }` and no write; an accepted one gets `{ ok: true, state }` equal to the stored state; `start-focus` sets `focus-end` at the Session_End and `cancel-focus` clears it; firing `focus-end` after the end applies the bonus once; an unknown alarm changes nothing; a forced read failure and a forced write failure each give `{ ok: false }` and the next event succeeds; no message is ever sent through `runtime.sendMessage`; a fresh `startWorker` over the same `FakeStorage` continues from storage alone.
-  - _Requirements: 6.11, 6.12, 7.1, 7.3, 7.4, 7.5, 7.9, 8.1, 8.2, 8.3, 8.5, 8.6, 9.6, 9.8, 13.10, 15.7_
+  - Cover: listeners exist immediately after `startWorker` returns; install with empty storage writes the fresh state and creates `tick` at 0.5 minutes; startup with a stored state keeps its signal, tabs, focus and settings; two messages delivered without awaiting are both reflected in the final stored state; a rejected message gets `{ ok: false }` and no write; an accepted one gets `{ ok: true, state }` equal to the stored state; `start-focus` sets `focus-end` at the Session_End and `cancel-focus` clears it; firing `focus-end` after the end applies the bonus once; an unknown alarm changes nothing; a forced read failure and a forced write failure each give `{ ok: false }` and the next event succeeds; no message is ever sent through `runtime.sendMessage`; a fresh `startWorker` over the same `FakeStorage` continues from storage alone; after a Viewing report from the tab's active top document, a hidden report for the same tab from frame 3 with Document_Lifecycle `pending_deletion` removes the Tab_Entry and the signal then refills, and a Viewing report from such a Departing_Document (frame 0 or 3) never adds one.
+  - _Requirements: 6.11, 6.12, 7.1, 7.3, 7.4, 7.5, 7.9, 8.1, 8.2, 8.3, 8.5, 8.6, 9.6, 9.8, 10.5, 13.10, 15.7_
 
 - [x] 9. Shared content-script modules
 
@@ -226,24 +227,24 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Append an entry to `docs/build-log.md` for the completed task groups, in the format of the existing entries: what was added; the Effective_Time, stale-limit and focus-completion decisions; the `PageEnv` argument and the separate `service-worker.ts` and `start.ts` entry modules as deviations from the design; the structural `Sender` type kept out of `src/platform/`; the `tsconfig.json` DOM and Chrome types; any counterexamples fast-check found; and any other deviation from this spec.
   - _Requirements: 19.4_
 
-- [~] 14. Operator verification: generate and commit the icons
+- [x] 14. Operator verification: generate and commit the icons
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm run icons`, check the four PNGs in `public/icons/` look like rising reception bars, and commit them. This comes before the build task because the dist check fails when an icon named in the manifest is missing.
   - _Requirements: 18.1, 18.3, 18.4, 18.5_
 
-- [~] 15. Operator verification: all tests pass
+- [x] 15. Operator verification: all tests pass
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm test` and confirm it exits clean.
   - Ensure all tests pass, ask the user if questions arise.
   - _Requirements: 17.7_
 
-- [~] 16. Operator verification: lint passes
+- [x] 16. Operator verification: lint passes
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm run lint` and confirm it exits clean.
   - Confirm the lint probes: a use of `chrome.storage` in a scratch file under `src/background/` is rejected; adding an import from `../platform/storage`, or a call to `Date.now()`, to `src/background/events.ts` is rejected. Delete the scratch file and revert `events.ts` afterwards.
   - _Requirements: 15.8, 19.3_
 
-- [~] 17. Operator verification: the build succeeds
+- [x] 17. Operator verification: the build succeeds
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - Run `npm run build` and confirm it exits clean, including the dist check. Confirm `dist/` holds `manifest.json`, the worker bundle, the two content bundles and the four icons, and that `npm run zip` writes `release/bad-reception-<version>.zip`.
   - _Requirements: 17.1, 17.2, 17.3, 17.5, 17.6_
@@ -252,7 +253,8 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Left for the operator to confirm. Do not mark this task complete without the operator's confirmation.
   - In Chrome 120 or later, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and select `dist/`. Confirm there are no errors on the extension card or in the service worker console, and that the permissions shown are only storage and alarms.
   - Open YouTube home in a focused tab for about a minute, then inspect the service worker and run `chrome.storage.local.get('state')`: confirm a passive Tab_Entry and a signal below 100. Switch to an untracked tab and confirm the entry disappears and the signal rises. Confirm the YouTube and X pages look and behave exactly as without the extension.
-  - _Requirements: 8.1, 8.3, 10.1, 10.2, 12.2, 12.3, 14.5, 16.2, 17.1_
+  - Open YouTube in a focused tab again until its Tab_Entry appears, then navigate that same tab to an untracked site (for example by typing its address). Run `chrome.storage.local.get('state')` and confirm the tab's entry is gone within a second. This is the cross-site navigation case the first real-extension check found: the old document's last hidden report comes from a Departing_Document with a non-zero `frameId`.
+  - _Requirements: 8.1, 8.3, 9.1, 9.9, 10.1, 10.2, 10.5, 12.2, 12.3, 14.5, 16.2, 17.1_
 
 ## Notes
 

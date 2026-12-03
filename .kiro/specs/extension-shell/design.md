@@ -204,6 +204,7 @@ export interface Sender {
   readonly id?: string;
   readonly tab?: { readonly id?: number };
   readonly frameId?: number;
+  readonly documentLifecycle?: string; // Document_Lifecycle; missing or undefined counts as 'active'
 }
 
 export function validateMessage(
@@ -216,12 +217,16 @@ export function validateMessage(
 `validateMessage` is the Message_Validator (Requirement 9). It returns an Event when the message is well formed and the sender is allowed, and `null` otherwise. It never throws for any message or sender value (Requirement 9.7). Rules:
 
 - The message must be a plain object whose `type` is one of `report`, `get-state`, `start-focus`, `cancel-focus`, `update-settings`, `set-signal`, and whose other fields are exactly the fields that type defines, with values of the declared types; any extra field makes it malformed (Requirement 9.3).
-- A `report` is accepted only from a content script in the top frame: `sender.tab.id` is an integer ≥ 0 and `sender.frameId` is 0 (Requirement 9.1).
+- A `report` needs a sender with a tab whose `sender.tab.id` is a safe integer ≥ 0 and whose `sender.frameId` is a safe integer ≥ 0. It is then accepted in exactly two cases (Requirement 9.1):
+  - the sender is the tab's active top document: `frameId` 0 and Document_Lifecycle `active` (a missing or undefined `documentLifecycle` counts as `active`);
+  - the sender is a Departing_Document: Document_Lifecycle `pending_deletion` or `cached`, with any `frameId`. The validator builds its Event with `visible` false whatever the message said (Requirement 9.9), so the reducer can only remove that tab's Tab_Entry and never add or refresh one (Requirement 10.2, 10.5).
+- Every other report sender is rejected: a non-zero `frameId` with an `active` (or missing) Document_Lifecycle, any `prerender` document, and a `documentLifecycle` that is present but is not one of the four known strings, including a non-string or an accessor (Requirement 9.10).
+- Why the Departing_Document case exists: during a cross-site navigation Chrome swaps the tab's top frame before the old document unloads, so the old document's last hidden reports carry a non-zero `frameId` and `pending_deletion`. The manifest injects content scripts only in the top frame (`all_frames` false) and declares no `externally_connectable`, so such a sender is the tab's former top document. Accepting it is safe because removing a Tab_Entry never lowers the signal (Requirement 10.4, Property 11).
 - Every Control_Message is accepted only from the extension's own pages: `sender.id === extensionId` and `sender.tab` is absent (Requirement 9.2).
 - `update-settings` requires `settings` to be a plain object holding one or more of `demoMode`, `calmEffects`, `muteEffectsSound` as booleans and/or `rateOverrides` as a plain object of `EngineConfig` fields with finite numbers (Requirement 9.4).
 - `set-signal` requires `signal` to be a finite number in 0..100 (Requirement 9.5).
 
-A `report` maps to `{ kind: 'report', tabId, intent, visible }`; the control messages map to their matching Event kinds. `tick` and `focus-end` are not messages and are never produced here.
+A `report` maps to `{ kind: 'report', tabId, intent, visible }`, with `visible` forced to false for a Departing_Document; the control messages map to their matching Event kinds. `tick` and `focus-end` are not messages and are never produced here.
 
 ### background/worker.ts
 
@@ -376,6 +381,8 @@ Every stored value is a plain object, string, finite number, boolean or `null`, 
 | Non-finite clock reading to the Settler | Effective_Time is `settledAtMs`; no time passes |
 | System clock moved back | Effective_Time stays at `settledAtMs`; signal unchanged |
 | Message malformed or sender not allowed | rejected; `{ ok: false }`; no write (Requirement 9.6) |
+| Report from a Departing_Document (old document after a cross-site navigation or entering the back-forward cache) | accepted as a not-viewing report: the tab's Tab_Entry is removed, none is added (Requirement 9.1, 9.9, 10.5) |
+| Report from a `prerender` document, a non-top active frame, or with an unknown `documentLifecycle` | rejected (Requirement 9.10) |
 | `update-settings` with invalid `rateOverrides` | none of the message applied (Requirement 11.4) |
 | `set-signal` while demo mode off | signal unchanged (Requirement 11.6) |
 | Storage read/write fails | drop the event, `{ ok: false }`, continue (Requirement 7.9) |
@@ -391,6 +398,7 @@ No pure function here throws: `repairState`, `settle`, `reduceEvent`, `validateM
 - Each correctness property below is one test in a `*.property.test.ts` file, titled with its property number and the requirements it validates. Tag format: **Feature: extension-shell, Property {number}: {property_text}**.
 - Pure logic is tested directly: `repairState`, `settle`, `reduceEvent`, `validateMessage` and `buildReading` take plain data, so property tests drive them with generated inputs and no Chrome or DOM.
 - Shared fast-check arbitraries live in `tests/background/arbitraries.ts` and `tests/engine/arbitraries.ts`: a `storedStateArb` (valid states, with empty and many-tab maps, running/completed/abandoned/`null` focus, demo on and off, valid and empty overrides), a `junkValueArb` for repair (non-objects, wrong-typed fields, bad tab keys, out-of-range numbers, NaN, infinities), an `eventArb` and an `eventSequenceArb` (ordered events with non-decreasing clock readings), a `messageArb` / `senderArb` pair for the validator (well-formed, extra-field, wrong-sender and junk cases), and a `clockArb` including NaN, infinities and backward jumps.
+- The departing-document bug (Requirement 9.1, 9.9, 9.10, 10.5) was found by loading the built extension in Chromium 159 and logging real senders, not by the test suite: the fake senders had no `documentLifecycle` field, so every generated report sender looked like an active document. The fake sender generators now include `documentLifecycle` values (missing, `undefined`, `active`, `prerender`, `cached`, `pending_deletion`, unknown strings, non-strings and accessors) combined with zero and non-zero `frameId`s.
 - Adapter Fakes are tested with example-based tests: `FakeStorage` notifies `onChanged` with old and new values, a forced failure rejects the next read or write; `FakeAlarms` fires by name; `FakeRuntime` round-trips a message and sender to a response. The service worker is tested end to end against the Fakes: deliver a message sequence, fire alarms, and assert the stored state and responses (Requirement 15, 7, 8).
 - Example-based tests cover the concrete cases named in the requirements: a fresh install writing the fresh state; a one-week gap with one stale tab draining for exactly 25 s; a focus session completing late; a backward clock stalling the signal; a `set-signal` ignored with demo off; an `update-settings` with invalid overrides changing nothing; the manifest permissions equalling exactly `storage` and `alarms`.
 - The Vite build, the `Dist_Check`, the `Zip_Script` and the `Icon_Script` are checked by running their Node scripts and asserting the output: the content bundles contain no `import`/`export`/`import(`, no bundle contains `eval(`, `new Function`, `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon`, every file named in the manifest exists, the permissions match Requirement 16.2, the zip holds `dist/` at its root, and the Icon_Script writes byte-identical 16/32/48/128 px RGBA PNGs on repeated runs (Requirement 17.6, 17.5, 18).
@@ -410,7 +418,7 @@ For any valid Stored_State and any event sequence with any clock readings, every
 
 ### Property 2: Settling in two steps equals settling in one
 
-For any valid Stored_State and any finite clock readings `t1 <= t2`, settling to `t1` and then settling the result to `t2` gives a Stored_State whose every field other than `signal` exactly equals the same field of the original settled to `t2`. When `settledAtMs`, every Tab_Entry's `lastReportMs + STALE_LIMIT_MS`, the Session_End of a running session, `t1` and `t2` all lie in the Exact_Clock_Range, the two `signal` values are also equal within the Tolerance. Outside that range they agree only approximately. Non-finite readings are excluded because they let no time pass: with `t1` finite and later than `settledAtMs` and `t2 = +Infinity`, one step stays at `settledAtMs` while two steps stay at `t1`.
+For any valid Stored_State and any finite clock readings `t1 <= t2`, settling to `t1` and then settling the result to `t2` gives a Stored_State whose every field other than `signal` exactly equals the same field of the original settled to `t2`. When `settledAtMs`, every Tab_Entry's `lastReportMs + STALE_LIMIT_MS`, the end (`startedAtMs + lengthMs`) of the focus session, if there is one, `t1` and `t2` all lie in the Exact_Clock_Range, the two `signal` values are also equal within the Tolerance. Outside that range they agree only approximately. Non-finite readings are excluded because they let no time pass: with `t1` finite and later than `settledAtMs` and `t2 = +Infinity`, one step stays at `settledAtMs` while two steps stay at `t1`.
 
 **Validates: Requirements 3.1, 3.2, 3.7**
 
@@ -428,7 +436,7 @@ For any valid Stored_State that has no Tab_Entry whose Viewing_Window is non-emp
 
 ### Property 5: Adding a passive viewer never leaves more signal
 
-For any valid Stored_State and any clock reading, adding one `passive` Tab_Entry (for a tab id the state does not have, with any `lastReportMs` no greater than `settledAtMs`) gives a settled `signal` no greater than the settled `signal` of the state without that entry plus the Tolerance, when `settledAtMs`, every Tab_Entry's `lastReportMs + STALE_LIMIT_MS` (including the added one), the Session_End of a running session and the clock reading (if finite) all lie in the Exact_Clock_Range. The result is also independent of the order in which tabs are listed, exactly, for any clock reading.
+For any valid Stored_State and any clock reading, adding one `passive` Tab_Entry (for a tab id the state does not have, with any `lastReportMs` no greater than `settledAtMs`) gives a settled `signal` no greater than the settled `signal` of the state without that entry plus the Tolerance, when `settledAtMs`, every Tab_Entry's `lastReportMs + STALE_LIMIT_MS` (including the added one), the end (`startedAtMs + lengthMs`) of the focus session, if there is one, and the clock reading (if finite) all lie in the Exact_Clock_Range. The result is also independent of the order in which tabs are listed, exactly, for any clock reading.
 
 **Validates: Requirements 4.1, 4.2, 4.5, 4.6**
 
@@ -446,9 +454,9 @@ For any valid Stored_State, any event sequence and any non-decreasing clock read
 
 ### Property 8: Repair and validation never throw
 
-For any value and any clock reading, `repairState` returns a Stored_State that satisfies Requirement 1 without throwing, and repairing an already-valid Stored_State returns an equal one. For any message value and any sender value, `validateMessage` returns an Event or `null` without throwing, and a rejected message leaves the state unchanged.
+For any value and any clock reading, `repairState` returns a Stored_State that satisfies Requirement 1 without throwing, and repairing an already-valid Stored_State returns an equal one. For any message value and any sender value, `validateMessage` returns an Event or `null` without throwing, and a rejected message leaves the state unchanged. For report senders: a report from a Departing_Document (Document_Lifecycle `pending_deletion` or `cached`, any `frameId`) is accepted only as a not-viewing report for its tab, with `visible` false whatever the message said; a viewing report needs `frameId` 0 and an `active` (or missing) Document_Lifecycle; reports from `prerender` documents, from non-top active frames, and with an unknown `documentLifecycle` are rejected.
 
-**Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7**
+**Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5**
 
 ### Property 9: A content projection equals the stored projection
 
@@ -464,7 +472,7 @@ For any valid Stored_State and any clock reading, the `stageProgress` of the res
 
 ### Property 11: A hidden or untracked report never lowers the signal later
 
-For any valid Stored_State and any later clock reading `t`, handling a Page_Report with `visible` false (or intent `untracked`) and then settling to `t` gives a `signal` no lower than settling the same Stored_State to `t` without that report minus the Tolerance, when `settledAtMs`, the report's Effective_Time, `t`, every Tab_Entry's `lastReportMs` and `lastReportMs + STALE_LIMIT_MS`, and the running session's `startedAtMs` and Session_End all lie in the Exact_Clock_Range.
+For any valid Stored_State and any later clock reading `t`, handling a Page_Report with `visible` false (or intent `untracked`) and then settling to `t` gives a `signal` no lower than settling the same Stored_State to `t` without that report minus the Tolerance, when `settledAtMs`, the report's Effective_Time, `t`, every Tab_Entry's `lastReportMs` and `lastReportMs + STALE_LIMIT_MS`, and the `startedAtMs` and end (`startedAtMs + lengthMs`) of the focus session, if there is one, all lie in the Exact_Clock_Range. The Tolerance here is the engine's 1e-9; inside the Exact_Clock_Range every subtraction is exact and the only rounding left is in multiplications (about 1e-13), so the test asserts 1e-9.
 
 **Validates: Requirements 10.2, 10.4**
 

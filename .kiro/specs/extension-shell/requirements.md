@@ -24,7 +24,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Demo-mode focus length.** `lengthMs` is fixed when the session starts: the configured length divided by the demo multiplier if demo mode is on at that moment, otherwise unchanged. Turning demo mode on or off later does not change a running session. The engine's `startFocusSession` is called with an Active_Config whose `focusSessionMinutes` has already been divided.
 - **Last session kept.** The stored `focus` field holds the most recent session (running, completed or abandoned) or `null`, so the popup can show the last result. Starting a session while one is running is ignored.
 - **Rate overrides.** A settings change that includes `rateOverrides` replaces the stored overrides as a whole (an empty object resets to the defaults). The change is applied only if `createConfig` of the new overrides passes `validateConfig`; otherwise the whole message is ignored. Stored overrides that fail validation are dropped during repair.
-- **Senders.** A page report is accepted only from a content script in the top frame of a tab (`sender.tab.id` present, `frameId` 0). Control messages (get state, start focus, cancel focus, change settings, set signal) are accepted only from the extension's own pages: `sender.id` equals the extension id and `sender.tab` is absent. Everything else is ignored.
+- **Senders.** A page report is accepted only from a content script in a tab (`sender.tab.id` a safe integer of 0 or more, `frameId` a safe integer of 0 or more) that is either the tab's active top document (`frameId` 0, Document_Lifecycle `active`) or a Departing_Document, whose report always counts as not viewing (Requirement 9.1, 9.9, 9.10). Control messages (get state, start focus, cancel focus, change settings, set signal) are accepted only from the extension's own pages: `sender.id` equals the extension id and `sender.tab` is absent. Everything else is ignored.
 - **Message strictness.** A message is valid only if it is a plain object whose `type` is known and whose fields are exactly the fields that type defines, with values of the right type. Extra fields make it malformed. A malformed or ignored message gets the response `{ ok: false }` and changes nothing.
 - **Get state writes.** A get-state message is an event like any other: the Service_Worker settles, writes the settled state, and responds with it.
 - **Storage layout.** The Stored_State is kept under one key, `state`, in `chrome.storage.local`, with a `version` field (1 for this spec).
@@ -38,6 +38,8 @@ Decisions taken where the notes were silent (reviewable):
 - **Build check.** `npm run build` ends with a dependency-free Node check of `dist/` (Requirement 17.6), so a bad bundle fails the build instead of failing in Chrome.
 - **Chrome access only in `src/platform/`.** The lint step fails if any module outside `src/platform/` uses the `chrome` global, so background and content code reach Chrome only through adapters.
 - **Two-step settling (correction).** Requirement 3.7 is limited to finite clock readings, because a non-finite reading lets no time pass, and requires the Tolerance for `signal` only inside the Exact_Clock_Range, because elsewhere the extra split's subtractions can round by more than the Tolerance once scaled by the demo multiplier.
+- **Departing documents (correction).** Loading the built extension in Chromium 159 showed that navigating a tab from a YouTube page to an untracked site (example.org) left the tab's Tab_Entry in place, so the signal kept draining until the 25 s Stale_Limit. During a cross-site navigation Chrome has already swapped the tab's top frame, so the old document's last hidden reports arrive with a non-zero `frameId` and a Document_Lifecycle of `pending_deletion`, and the earlier top-frame-only rule rejected them. Requirement 9.1 now also accepts a report from a Departing_Document, and Requirement 9.9 makes such a report always count as not viewing, so it can only remove that tab's Tab_Entry and never add or refresh one. This is safe because removing a Tab_Entry never lowers the signal (Requirement 10.4). Reports from `prerender` documents and from active frames other than the top frame are still rejected (Requirement 9.10).
+- **Tolerance on the comparison criteria (correction).** Requirements 4.5 and 10.4 compare signals from differently split histories, so like Requirement 3.7 they hold within the Tolerance and only when the times they list lie in the Exact_Clock_Range. Requirements 3.7, 4.5 and 10.4 list the end (`startedAtMs + lengthMs`) of the focus session whenever there is one, whatever its status.
 
 ## Glossary
 
@@ -59,6 +61,8 @@ Decisions taken where the notes were silent (reviewable):
 - **Event_Reducer**: the pure function in `src/background/` that takes a valid Stored_State, one Event and a clock reading, and returns the next Stored_State and the response for the Event.
 - **Event**: one input to the Event_Reducer: a Page_Report, a control message, a Tick_Alarm or a Focus_Alarm.
 - **Message_Validator**: the pure function in `src/background/` that turns an incoming message and its sender into an Event, or rejects it.
+- **Document_Lifecycle**: the `documentLifecycle` field Chrome puts on a message sender: `prerender`, `active`, `cached` or `pending_deletion`. A missing or undefined field is treated as `active`.
+- **Departing_Document**: a sender whose Document_Lifecycle is `pending_deletion` or `cached`, that is, a document being unloaded or put in the back-forward cache. Because the manifest injects the Content_Scripts in the top frame only (`all_frames` false) and the Extension accepts no external messages, a Departing_Document that sends a Page_Report is the tab's former top document.
 - **Page_Report**: a message from a Content_Script: `{ type: 'report', intent, visible }`, where `intent` is `passive`, `intentional` or `untracked` and `visible` is a boolean.
 - **Viewing report**: a Page_Report with `visible` true and `intent` `passive` or `intentional`.
 - **Control_Message**: one of `{ type: 'get-state' }`, `{ type: 'start-focus' }`, `{ type: 'cancel-focus' }`, `{ type: 'update-settings', settings }` and `{ type: 'set-signal', signal }`.
@@ -120,7 +124,7 @@ Decisions taken where the notes were silent (reviewable):
 4. THE Settler SHALL remove every Tab_Entry whose `lastReportMs + Stale_Limit` is at or before the Effective_Time, and SHALL keep the others unchanged.
 5. THE Settler SHALL leave `settings` unchanged.
 6. THE Settler SHALL return a Stored_State whose `signal` is a finite number from 0 to 100.
-7. FOR ALL valid Stored_States S and finite clock readings t1 ≤ t2, settling S to t1 and then the result to t2 SHALL give a Stored_State whose every field other than `signal` exactly equals the same field of S settled to t2, and WHEN the input `settledAtMs`, every Tab_Entry's `lastReportMs + Stale_Limit`, the Session_End of a running session, t1 and t2 all lie in the Exact_Clock_Range, the two `signal` values SHALL be equal within the Tolerance. Outside the Exact_Clock_Range the two `signal` values agree only approximately, and agreement within the Tolerance is not guaranteed.
+7. FOR ALL valid Stored_States S and finite clock readings t1 ≤ t2, settling S to t1 and then the result to t2 SHALL give a Stored_State whose every field other than `signal` exactly equals the same field of S settled to t2, and WHEN the input `settledAtMs`, every Tab_Entry's `lastReportMs + Stale_Limit`, the end (`startedAtMs + lengthMs`) of the focus session, if there is one, t1 and t2 all lie in the Exact_Clock_Range, the two `signal` values SHALL be equal within the Tolerance. Outside the Exact_Clock_Range the two `signal` values agree only approximately, and agreement within the Tolerance is not guaranteed.
 8. THE Settler SHALL compute its result from its arguments only, SHALL keep no state between calls, and SHALL use no Chrome API, DOM, storage, timer or clock.
 9. THE Settler SHALL never throw for any valid Stored_State and any number, including NaN and infinities, as the clock reading.
 
@@ -134,7 +138,7 @@ Decisions taken where the notes were silent (reviewable):
 2. WHILE at least one Tab_Entry's Viewing_Window contains a moment and none of those Tab_Entries is `passive`, THE Settler SHALL use context `intentional` for that moment.
 3. WHILE no Tab_Entry's Viewing_Window contains a moment, THE Settler SHALL use context `away` for that moment.
 4. WHEN the Stored_State has no Tab_Entries, THE Settler SHALL return a `signal` greater than or equal to the input `signal`.
-5. FOR ALL valid Stored_States S and clock readings t, adding one `passive` Tab_Entry to S (for a tab id S does not already have, with any `lastReportMs` no greater than `settledAtMs`) SHALL give a settled `signal` less than or equal to the settled `signal` of S without that Tab_Entry.
+5. FOR ALL valid Stored_States S and clock readings t, adding one `passive` Tab_Entry to S (for a tab id S does not already have, with any `lastReportMs` no greater than `settledAtMs`) SHALL give a settled `signal` less than or equal to the settled `signal` of S without that Tab_Entry plus the Tolerance, WHEN the `settledAtMs` of S, every Tab_Entry's `lastReportMs + Stale_Limit` (including the added one), the end (`startedAtMs + lengthMs`) of the focus session, if there is one, and t (if finite) all lie in the Exact_Clock_Range. Outside the Exact_Clock_Range the comparison holds only approximately, and holding within the Tolerance is not guaranteed.
 6. FOR ALL valid Stored_States, the Settler SHALL give the same result whatever the order in which the Tab_Entries are listed.
 
 ### Requirement 5: Stale tabs
@@ -202,7 +206,7 @@ Decisions taken where the notes were silent (reviewable):
 
 #### Acceptance Criteria
 
-1. THE Message_Validator SHALL accept a Page_Report only when the sender has a tab with an integer id of 0 or more and the sender's `frameId` is 0.
+1. THE Message_Validator SHALL accept a Page_Report only when the sender has a tab whose id is a safe integer of 0 or more, the sender's `frameId` is a safe integer of 0 or more, and either the sender's `frameId` is 0 and its Document_Lifecycle is `active`, or the sender is a Departing_Document (with any `frameId`).
 2. THE Message_Validator SHALL accept a Control_Message only when the sender's `id` equals the Extension's id and the sender has no tab.
 3. THE Message_Validator SHALL accept a message only when it is a plain object whose `type` is one of `report`, `get-state`, `start-focus`, `cancel-focus`, `update-settings` or `set-signal`, and whose other fields are exactly the fields that type defines, with values of the defined types.
 4. THE Message_Validator SHALL accept `update-settings` only when `settings` is a plain object holding one or more of `demoMode`, `calmEffects` and `muteEffectsSound` as booleans and `rateOverrides` as a plain object of `EngineConfig` fields with finite numbers.
@@ -210,6 +214,8 @@ Decisions taken where the notes were silent (reviewable):
 6. IF a message is rejected by the Message_Validator, THEN THE Service_Worker SHALL leave the Stored_State unchanged and respond `{ ok: false }`.
 7. THE Message_Validator SHALL never throw for any message value and any sender value.
 8. WHEN a message is accepted, THE Service_Worker SHALL respond `{ ok: true, state }` with the Stored_State after the Event.
+9. WHEN the Message_Validator accepts a Page_Report from a Departing_Document, THE Message_Validator SHALL produce the report Event with `visible` false, whatever `visible` value the message holds.
+10. IF a Page_Report's sender has a non-zero `frameId` and a Document_Lifecycle of `active`, has a Document_Lifecycle of `prerender`, or has a `documentLifecycle` field that is present and is not one of the strings `prerender`, `active`, `cached` or `pending_deletion`, THEN THE Message_Validator SHALL reject the Page_Report.
 
 ### Requirement 10: Page reports
 
@@ -220,7 +226,8 @@ Decisions taken where the notes were silent (reviewable):
 1. WHEN a Viewing report is handled, THE Event_Reducer SHALL set the sender tab's Tab_Entry to the report's intent as context and the Effective_Time as `lastReportMs`.
 2. WHEN a Page_Report with `visible` false or `intent` `untracked` is handled, THE Event_Reducer SHALL remove the sender tab's Tab_Entry if there is one.
 3. THE Event_Reducer SHALL change only the sender tab's Tab_Entry when handling a Page_Report, apart from the pruning of Requirement 3.4 and the focus abandonment of Requirement 6.6.
-4. FOR ALL valid Stored_States and later clock readings t, handling a Page_Report with `visible` false and then settling to t SHALL give a `signal` greater than or equal to settling the same Stored_State to t without that report.
+4. FOR ALL valid Stored_States and later clock readings t, handling a Page_Report with `visible` false and then settling to t SHALL give a `signal` greater than or equal to settling the same Stored_State to t without that report minus the Tolerance, WHEN `settledAtMs`, the report's Effective_Time, t, every Tab_Entry's `lastReportMs` and `lastReportMs + Stale_Limit`, and the `startedAtMs` and end (`startedAtMs + lengthMs`) of the focus session, if there is one, all lie in the Exact_Clock_Range. Outside the Exact_Clock_Range the comparison holds only approximately, and holding within the Tolerance is not guaranteed.
+5. WHEN the Service_Worker handles a Page_Report accepted from a Departing_Document, THE Service_Worker SHALL remove the sender tab's Tab_Entry if there is one, and SHALL add or refresh no Tab_Entry.
 
 ### Requirement 11: Popup commands and settings
 
