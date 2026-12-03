@@ -14,7 +14,10 @@
  *   or No Service panel is what shows, and nothing of the site can show through.
  *
  * Every decision comes from the pure modules: `frameLayout`/`bareLayout` place the parts,
- * `deviceView` decides the block, the lamp and the bars, `swallowsEvent`, `preventsEvent`
+ * `handsetLayout` places the Handset's drawing inside its strips (bars, badge and earpiece
+ * grille on top; soft keys, D-pad, the row of twelve keys and the Raise_Phone_Control
+ * below, the keys dropped first on narrow windows), `deviceView` decides the block, the
+ * lamp and the bars, `swallowsEvent`, `preventsEvent`
  * and `preventsKey` decide the Input_Filter, and `planPause`/`planResume` decide the media.
  * This module only applies them.
  *
@@ -37,7 +40,15 @@ import {
   setText,
   type ShadowHost,
 } from './dom';
-import { bareLayout, frameLayout, type DeviceKind, type FrameLayout } from './frame-layout';
+import {
+  HANDSET_KEY_CAPS,
+  bareLayout,
+  frameLayout,
+  handsetLayout,
+  type DeviceKind,
+  type FrameLayout,
+  type Size,
+} from './frame-layout';
 import type { Box } from './layout';
 import {
   MAKER_BADGE,
@@ -125,14 +136,42 @@ const TV = {
 } as const;
 
 const PHONE = {
-  body: '#353d46',
-  bodyLight: '#4d5763',
+  /** The upper shell (top strip and sides): a mid slate. */
+  body: '#3d464f',
+  bodyLight: '#5a6571',
+  bodyDark: '#2a3138',
+  /** The keypad deck (bottom strip): a darker graphite, the body's second tone. */
+  deck: '#2b3036',
+  deckDark: '#1b1f23',
   rim: '#15191d',
-  key: '#5c6773',
+  key: '#56616c',
+  keyLight: '#7b8794',
+  keyDark: '#363d45',
+  keyInk: '#e6eadb',
+  grillePlate: '#262c33',
+  grilleHole: '#050607',
   lcdPale: '#c4ccae',
   lcdDark: '#2b3326',
   cover: '#c4ccae',
 } as const;
+
+/** The Bitmap_Font's cap-height rows; the Handset's badge and key caps have no descenders. */
+const CAP_ROWS = 7;
+
+/** The Handset badge plate's padding around its lettering, as in PHONE_CSS. */
+const BADGE_PAD_X = 5;
+const BADGE_PAD_Y = 3;
+
+/** The Handset's drawn parts, placed from `handsetLayout`. */
+interface HandsetParts {
+  readonly lcd: HTMLElement;
+  readonly badge: HTMLElement;
+  readonly earpiece: HTMLElement;
+  readonly softKeys: readonly HTMLElement[];
+  readonly dpad: HTMLElement;
+  readonly keys: readonly HTMLElement[];
+  readonly badgeSize: Size;
+}
 
 const FOCUS_RING = '#f2f5dc';
 const FOCUS_OUTER = '#101210';
@@ -201,30 +240,63 @@ const TV_CSS = [
 ].join('\n');
 
 const PHONE_CSS = [
-  `.br-phone .br-strip { background: linear-gradient(180deg, ${PHONE.bodyLight} 0%,` +
-    ` ${PHONE.body} 40%, ${PHONE.rim} 100%); }`,
-  `.br-phone .br-strip--left { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.16),` +
-    ` inset -1px 0 0 ${PHONE.rim}, inset -3px 0 0 rgba(0, 0, 0, 0.35); }`,
-  `.br-phone .br-strip--right { box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.5),` +
-    ` inset 1px 0 0 ${PHONE.rim}, inset 3px 0 0 rgba(0, 0, 0, 0.35); }`,
-  `.br-phone .br-strip--top { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),` +
+  '.br-phone [hidden] { display: none !important; }',
+  // Two-tone body: a lighter slate shell along the top and sides, lit along its outer edge,
+  // with a parting seam a few pixels in, like the TV's bezel highlight and rim.
+  `.br-phone .br-strip--top { background: linear-gradient(180deg, ${PHONE.bodyLight} 0%,` +
+    ` ${PHONE.body} 45%, ${PHONE.bodyDark} 100%); box-shadow:` +
+    ` inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 3px 0 rgba(0, 0, 0, 0.12),` +
     ` inset 0 -1px 0 ${PHONE.rim}; }`,
-  `.br-phone .br-strip--bottom { box-shadow: inset 0 1px 0 ${PHONE.rim},` +
-    ` inset 0 2px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.6); }`,
-  '.br-phone .br-row { gap: 12px; padding: 0 16px; justify-content: space-between; }',
-  `.br-phone .br-seam { position: absolute; left: 0; right: 0; height: 1px;` +
-    ` background: rgba(0, 0, 0, 0.45); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1); }`,
-  `.br-phone .br-earpiece { width: 56px; height: 6px; border-radius: 3px; background:` +
-    ` repeating-linear-gradient(90deg, ${PHONE.rim} 0 3px, #262c32 3px 5px);` +
-    ` box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.12); }`,
-  `.br-phone .br-lcd { flex: none; display: flex; align-items: flex-end; padding: 2px 3px;` +
-    ` background: ${PHONE.lcdPale}; box-shadow: 0 0 0 1px ${PHONE.rim}; }`,
-  `.br-phone .br-softkey { flex: none; width: 46px; height: 16px; border-radius: 8px;` +
-    ` background: linear-gradient(180deg, ${PHONE.key}, ${PHONE.body});` +
-    ` box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2); }`,
-  `.br-phone .br-badge { padding: 3px 5px; border-radius: 2px; background: ${PHONE.rim}; }`,
-  `.br-phone .br-control { background: ${PHONE.rim};` +
-    ` box-shadow: inset 0 0 0 1px ${PHONE.key}; }`,
+  `.br-phone .br-strip--left { background: linear-gradient(90deg, ${PHONE.bodyLight} 0%,` +
+    ` ${PHONE.body} 45%, ${PHONE.bodyDark} 100%); box-shadow:` +
+    ` inset 1px 0 0 rgba(255, 255, 255, 0.24), inset 3px 0 0 rgba(0, 0, 0, 0.3),` +
+    ` inset 4px 0 0 rgba(255, 255, 255, 0.08), inset -1px 0 0 ${PHONE.rim}; }`,
+  `.br-phone .br-strip--right { background: linear-gradient(270deg, ${PHONE.body} 0%,` +
+    ` ${PHONE.bodyDark} 100%); box-shadow:` +
+    ` inset -1px 0 0 rgba(0, 0, 0, 0.5), inset -3px 0 0 rgba(0, 0, 0, 0.3),` +
+    ` inset -4px 0 0 rgba(255, 255, 255, 0.08), inset 1px 0 0 ${PHONE.rim}; }`,
+  // The keypad deck: the body's darker second tone, under a seam (a dark groove and a lit lip).
+  `.br-phone .br-strip--bottom { background: linear-gradient(180deg, ${PHONE.deck} 0%,` +
+    ` ${PHONE.deckDark} 100%); box-shadow: inset 0 1px 0 ${PHONE.rim},` +
+    ` inset 0 2px 0 ${PHONE.rim}, inset 0 3px 0 rgba(255, 255, 255, 0.16),` +
+    ` inset 0 -1px 0 rgba(0, 0, 0, 0.6); }`,
+  // Every drawn part is placed from handsetLayout and takes no pointer events.
+  '.br-phone .br-part { position: absolute; box-sizing: border-box; pointer-events: none; }',
+  `.br-phone .br-lcd { display: flex; align-items: flex-end; justify-content: center;` +
+    ` padding: 2px 3px; background: ${PHONE.lcdPale}; box-shadow: 0 0 0 1px ${PHONE.rim}; }`,
+  // The earpiece grille: a recessed plate with two staggered rows of small holes.
+  `.br-phone .br-earpiece { border-radius: 5px; background:` +
+    ` radial-gradient(circle, ${PHONE.grilleHole} 0 1.1px, transparent 1.5px) 1px 0 / 6px 5px,` +
+    ` radial-gradient(circle, ${PHONE.grilleHole} 0 1.1px, transparent 1.5px) 4px 2.5px / 6px 5px,` +
+    ` ${PHONE.grillePlate}; box-shadow: 0 0 0 1px ${PHONE.rim},` +
+    ` inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 1px 0 1px rgba(255, 255, 255, 0.12); }`,
+  `.br-phone .br-badge { display: flex; align-items: center; justify-content: center;` +
+    ` padding: 3px 5px; border-radius: 2px; background: ${PHONE.rim};` +
+    ` box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 1px 0 rgba(255, 255, 255, 0.1); }`,
+  `.br-phone .br-softkey { border-radius: 6px;` +
+    ` background: linear-gradient(180deg, ${PHONE.keyLight}, ${PHONE.key});` +
+    ` box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.25); }`,
+  // The D-pad: a domed disc with an OK button in the middle and four direction nubs.
+  `.br-phone .br-dpad { border-radius: 50%; background: radial-gradient(circle at 40% 32%,` +
+    ` ${PHONE.keyLight} 0%, ${PHONE.key} 50%, ${PHONE.keyDark} 100%);` +
+    ` box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25); }`,
+  `.br-phone .br-dpad::before { content: ''; position: absolute; left: 9px; top: 9px;` +
+    ` width: 10px; height: 10px; border-radius: 50%; background: ${PHONE.deck};` +
+    ` box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.18); }`,
+  `.br-phone .br-dpad::after { content: ''; position: absolute; inset: 2px; background:` +
+    ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 50% 0 / 6px 6px no-repeat,` +
+    ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 50% 100% / 6px 6px no-repeat,` +
+    ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 0 50% / 6px 6px no-repeat,` +
+    ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 100% 50% / 6px 6px no-repeat; }`,
+  // The keypad keys are decoration: inside an aria-hidden layer, with no pointer events.
+  '.br-phone .br-keys { position: absolute; inset: 0; pointer-events: none; }',
+  `.br-phone .br-key { display: flex; align-items: center; justify-content: center;` +
+    ` border-radius: 3px; background: linear-gradient(180deg, ${PHONE.keyLight} 0%,` +
+    ` ${PHONE.key} 100%); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65),` +
+    ` inset 0 1px 0 rgba(255, 255, 255, 0.22); }`,
+  `.br-phone .br-control { position: absolute; background: ${PHONE.deckDark};` +
+    ` box-shadow: inset 0 0 0 1px ${PHONE.key}, 0 1px 0 rgba(255, 255, 255, 0.1); }`,
+  `.br-phone .br-control:focus-visible { box-shadow: 0 0 0 4px ${FOCUS_OUTER}; }`,
   `.br-phone .br-line { background: ${PHONE.lcdPale}; border: 2px solid ${PHONE.lcdDark}; }`,
   `.br-phone .br-cover { background: ${PHONE.cover}; }`,
 ].join('\n');
@@ -234,17 +306,24 @@ const PHONE_CSS = [
 // ---------------------------------------------------------------------------------------
 
 /** A canvas holding `text` in the Bitmap_Font at a whole `scale`, in `ink`, transparent ground. */
-function bitmapCanvas(doc: Document, text: string, scale: number, ink: string): HTMLCanvasElement {
+function bitmapCanvas(
+  doc: Document,
+  text: string,
+  scale: number,
+  ink: string,
+  rows?: number,
+): HTMLCanvasElement {
   const bitmap = textBitmap(text);
+  const height = Math.min(bitmap.height, rows ?? bitmap.height);
   const canvas = createEl(doc, 'canvas', { className: 'br-bitmap' });
   canvas.width = Math.max(1, bitmap.width * scale);
-  canvas.height = Math.max(1, bitmap.height * scale);
+  canvas.height = Math.max(1, height * scale);
   setStyle(canvas, 'width', `${canvas.width}px`);
   setStyle(canvas, 'height', `${canvas.height}px`);
   const ctx = canvas.getContext('2d');
   if (ctx !== null) {
     ctx.fillStyle = ink;
-    for (let y = 0; y < bitmap.height; y += 1) {
+    for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < bitmap.width; x += 1) {
         if (bitmap.bits[y * bitmap.width + x] === 1) ctx.fillRect(x * scale, y * scale, scale, scale);
       }
@@ -370,6 +449,26 @@ function placeEl(el: HTMLElement, box: Box): void {
   setStyle(el, 'top', px(box.top));
   setStyle(el, 'width', px(Math.max(0, box.width)));
   setStyle(el, 'height', px(Math.max(0, box.height)));
+}
+
+/** Places a part at `box`, or hides it when there is no room for it (null). */
+function placePart(el: HTMLElement, box: Box | null): void {
+  const hide = box === null;
+  if (el.hidden !== hide) el.hidden = hide;
+  if (box !== null) placeEl(el, box);
+}
+
+/** Places every Handset part inside its strip, dropping the parts `handsetLayout` drops. */
+function placeHandset(parts: HandsetParts, control: HTMLElement, layout: FrameLayout): void {
+  const plan = handsetLayout(layout.top, layout.bottom, parts.badgeSize);
+  placePart(parts.lcd, plan.top.lcd);
+  placePart(parts.badge, plan.top.badge);
+  placePart(parts.earpiece, plan.top.earpiece);
+  parts.softKeys.forEach((el, i) => placePart(el, plan.bottom.softKeys[i] ?? null));
+  placePart(parts.dpad, plan.bottom.dpad);
+  parts.keys.forEach((el, i) => placePart(el, plan.bottom.keys[i] ?? null));
+  setStyle(control, 'left', px(plan.bottom.control.left));
+  setStyle(control, 'top', px(plan.bottom.control.top));
 }
 
 function viewportOf(win: Window): Box {
@@ -586,10 +685,15 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   // The drawings on the strips.
   const row = createEl(doc, 'div', { className: 'br-row' });
   const badgeInk = kind === 'tv' ? TV.brassLight : PHONE.lcdPale;
-  const badge = decor(doc, 'br-badge');
-  badge.appendChild(bitmapCanvas(doc, MAKER_BADGE, kind === 'tv' ? 2 : 1, badgeInk));
+  const badge = decor(doc, kind === 'tv' ? 'br-badge' : 'br-part br-badge');
+  badge.appendChild(
+    kind === 'tv'
+      ? bitmapCanvas(doc, MAKER_BADGE, 2, badgeInk)
+      : bitmapCanvas(doc, MAKER_BADGE, 1, badgeInk, CAP_ROWS),
+  );
   let lamp: HTMLDivElement | null = null;
   let bars: Bars | null = null;
+  const handset: HandsetParts | null = null;
   if (kind === 'tv') {
     const lampRing = decor(doc, 'br-lamp-ring');
     lamp = decor(doc, 'br-lamp');
@@ -613,26 +717,39 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
       setStyle(screw, 'top', top);
       strips.bottom.appendChild(screw);
     }
+    strips.bottom.appendChild(row);
   } else {
-    row.append(decor(doc, 'br-softkey'), badge, control, decor(doc, 'br-softkey'));
-    const topRow = decor(doc, 'br-row');
-    const lcd = decor(doc, 'br-lcd');
+    // The Handset: every part is placed from handsetLayout on each relayout.
+    const lcd = decor(doc, 'br-part br-lcd');
     bars = receptionBars(doc);
     lcd.appendChild(bars.svg);
-    const spacer = decor(doc, '');
-    setStyle(spacer, 'width', '35px');
-    topRow.append(lcd, decor(doc, 'br-earpiece'), spacer);
-    setStyle(topRow, 'justify-content', 'space-between');
-    strips.top.appendChild(topRow);
-    for (const strip of [strips.left, strips.right]) {
-      for (const top of ['30%', '70%']) {
-        const seam = decor(doc, 'br-seam');
-        setStyle(seam, 'top', top);
-        strip.appendChild(seam);
-      }
-    }
+    const earpiece = decor(doc, 'br-part br-earpiece');
+    strips.top.append(lcd, badge, earpiece);
+    const softKeys = [decor(doc, 'br-part br-softkey'), decor(doc, 'br-part br-softkey')];
+    const dpad = decor(doc, 'br-part br-dpad');
+    // The keys are decoration: one aria-hidden layer, no pointer events, no listeners.
+    const keyLayer = decor(doc, 'br-keys');
+    const keys = HANDSET_KEY_CAPS.map((cap) => {
+      const key = createEl(doc, 'div', { className: 'br-part br-key' });
+      key.appendChild(bitmapCanvas(doc, cap, 1, PHONE.keyInk, CAP_ROWS));
+      keyLayer.appendChild(key);
+      return key;
+    });
+    strips.bottom.append(...softKeys, dpad, keyLayer, control);
+    const plate = textBitmap(MAKER_BADGE);
+    handset = {
+      lcd,
+      badge,
+      earpiece,
+      softKeys,
+      dpad,
+      keys,
+      badgeSize: {
+        width: plate.width + 2 * BADGE_PAD_X,
+        height: Math.min(plate.height, CAP_ROWS) + 2 * BADGE_PAD_Y,
+      },
+    };
   }
-  strips.bottom.appendChild(row);
 
   if (options.windowFrame) {
     frame.append(strips.top, strips.right, strips.bottom, strips.left, ...corners);
@@ -660,6 +777,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
     placeEl(strips.right, layout.right);
     placeEl(strips.bottom, layout.bottom);
     placeEl(strips.left, layout.left);
+    if (handset !== null) placeHandset(handset, control, layout);
     const s = layout.screen;
     const r = Math.min(radius, Math.floor(s.width / 2), Math.floor(s.height / 2));
     const spots: readonly Box[] = [

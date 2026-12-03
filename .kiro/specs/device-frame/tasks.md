@@ -102,6 +102,13 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
 - [ ] 27. Operator verification: real YouTube and Instagram
   - Load `dist/` in Chrome. On YouTube home, watch (also fullscreen) and Shorts, and on a logged-in Instagram feed: the frame at full signal, the whole-screen effects, and at signal 0 (demo mode slider) the block: no clicks, scrolling or keys reach the site, the video pauses and resumes after a burst or when signal returns, fullscreen is left, and closing the tab and browser shortcuts work.
 
+- [x] 28. Follow-up: make the Handset read as an old candy-bar phone
+  - Operator finding: the handset drawn around the window (`src/content/shared/device.ts`, phone kind) is two flat grey strips, too plain next to the television cabinet.
+  - Keep the strip sizes from `frameLayout`. Add the pure `handsetLayout(top, bottom, badge)`, `HANDSET_PARTS` and `HANDSET_KEY_CAPS` to `src/content/shared/frame-layout.ts`. Top strip: the reception bars' LCD window, the maker's badge beside it and a centred earpiece grille. Bottom strip, centred: a D-pad between the two soft keys and under them one row of twelve small keys (1 to 9, *, 0, #) with Bitmap_Font digits, all clear of the Raise_Phone_Control at the right end. On narrow windows the keys are dropped first, then the soft keys and D-pad, and the badge before the earpiece, so nothing overlaps. The body is two-tone: a lit slate shell on the top and sides with a parting seam, and a darker keypad deck under a seam.
+  - The keys are decoration: in one `aria-hidden` layer, with no pointer events and no listeners.
+  - Example tests in `tests/content/shared/handset-layout.test.ts` and a property test in `handset-layout.property.test.ts`. The Frame_Layout properties are unchanged.
+  - _Requirements: 2.1 to 2.5, 3.1 to 3.4_
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
