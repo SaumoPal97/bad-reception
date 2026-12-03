@@ -2192,4 +2192,4 @@
 - Hooks in headless sessions: a probe in an empty folder showed `PreToolUse` and `PostFileSave` command hooks fire in non-interactive CLI runs, and Vitest's result file is rewritten after tasks, so the test hook runs too. `PostTaskExec` fires only when a task is run through the task tool, so the new commit hook listens for a saved `tasks.md` instead.
 - Real logged-in instagram.com, read with DevTools: the left navigation rail is a plain `div` (72 px wide, no role, outside `main`), so `findNavigation` never matched it and the phone layers covered it. x.com matched as designed.
 - Change of direction from the owner after trying the extension on real YouTube and Instagram: a device frame around the whole window, effects over the whole screen, and a block at signal 0. Steering updated; the `device-frame` spec follows.
-- `try-it-page` is paused after its pure modules (tasks 1 to 13) so the device frame can go first.
+- `try-it-page` is paused after its pure modules (tasks 1 to 11 and 13.1) so the device frame can go first.
