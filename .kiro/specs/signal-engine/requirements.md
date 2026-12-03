@@ -58,9 +58,9 @@ Decisions taken where the product notes were silent (reviewable):
 
 #### Acceptance Criteria
 
-1. WHEN a step is applied in the `passive` context, THE Engine SHALL lower the signal by the passive drain rate multiplied by the elapsed minutes, then clamp the result to 0 to 100.
-2. WHEN a step is applied in the `intentional` context, THE Engine SHALL lower the signal by the intentional drain rate multiplied by the elapsed minutes, then clamp the result to 0 to 100.
-3. WHEN a step is applied in the `away` context, THE Engine SHALL raise the signal by the away refill rate multiplied by the elapsed minutes, then clamp the result to 0 to 100.
+1. WHEN a step is applied in the `passive` context, THE Engine SHALL lower the signal by the passive drain rate multiplied by the elapsed minutes (after the 365-day cap in Requirement 4.3), then clamp the result to 0 to 100.
+2. WHEN a step is applied in the `intentional` context, THE Engine SHALL lower the signal by the intentional drain rate multiplied by the elapsed minutes (after the 365-day cap in Requirement 4.3), then clamp the result to 0 to 100.
+3. WHEN a step is applied in the `away` context, THE Engine SHALL raise the signal by the away refill rate multiplied by the elapsed minutes (after the 365-day cap in Requirement 4.3), then clamp the result to 0 to 100.
 4. THE Engine SHALL never return a signal below 0 or above 100.
 5. THE Engine SHALL never lower the signal in the `away` context.
 6. THE Engine SHALL never raise the signal in the `passive` or `intentional` context.

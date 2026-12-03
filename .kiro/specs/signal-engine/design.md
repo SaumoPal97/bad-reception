@@ -221,7 +221,7 @@ For any signal, any context, any demo setting, any valid config and any list of 
 
 ### Property 6: Drain and refill amounts match the configured rates
 
-For any signal, any valid config and any elapsed time that keeps the result unclamped, the change equals `-passiveDrainPerMinute * minutes` for passive, `-intentionalDrainPerMinute * minutes` for intentional and `+awayRefillPerMinute * minutes` for away, within 1e-9. Zero elapsed time returns the sanitised signal exactly.
+For any signal, any valid config and any elapsed time that keeps the result unclamped and does not exceed the 365-day cap, the change equals `-passiveDrainPerMinute * minutes` for passive, `-intentionalDrainPerMinute * minutes` for intentional and `+awayRefillPerMinute * minutes` for away, within 1e-9. Zero elapsed time returns the sanitised signal exactly.
 
 **Validates: Requirements 3.1, 3.2, 3.3, 3.8**
 
