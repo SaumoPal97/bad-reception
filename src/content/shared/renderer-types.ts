@@ -75,6 +75,13 @@ export interface PhoneRendererOptions {
   readonly mount: HTMLElement;
   /** The Feed_Region: any scrolling element, or null when none was found. */
   readonly feed: HTMLElement | null;
+  /**
+   * The area the feed layers cover, in viewport coordinates. When given it replaces the
+   * Feed_Region's box (the Feed_Region is still used for the image reveal), so the Effects_Hook
+   * can fit the treatment to the whole Device Screen (device-frame Requirement 5.4). Left
+   * out, the feed layers follow the Feed_Region as before.
+   */
+  readonly screen?: () => Box | null;
   /** The feed images to reveal. */
   readonly images: (feed: HTMLElement) => readonly HTMLImageElement[];
   /** The Navigation_Element boxes, which no layer may cover. */

@@ -1083,8 +1083,11 @@ function buildPhoneRenderer(options: PhoneRendererOptions): RendererHandle {
       hostBox === null ? { left: 0, top: 0 } : { left: hostBox.left, top: hostBox.top };
     const feed = options.feed !== null && options.feed.isConnected ? options.feed : null;
     const base = { feed, viewport, dpr, navs, origin };
-    if (feed === null) return { ...base, areaInViewport: null, area: null };
-    const areaInViewport = phoneFeedArea(boxOf(feed), viewport, navs, dpr);
+    // With `screen` given (device-frame 5.4) its box replaces the Feed_Region's box.
+    const feedBox =
+      options.screen !== undefined ? options.screen() : feed === null ? null : boxOf(feed);
+    if (feedBox === null) return { ...base, areaInViewport: null, area: null };
+    const areaInViewport = phoneFeedArea(feedBox, viewport, navs, dpr);
     if (areaInViewport === null) return { ...base, areaInViewport, area: null };
     const area: Box = {
       left: areaInViewport.left - origin.left,
