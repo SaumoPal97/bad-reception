@@ -240,7 +240,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Doc comment on every public function stating its invariants.
   - _Requirements: 10.1, 10.9, 10.10, 10.11, 10.12, 14.6, 15.2, 15.3, 15.4, 15.5, 16.3, 19.1, 20.4_
 
-- [ ] 13.5 Implement the Sample_Feed
+- [x] 13.5 Implement the Sample_Feed
   - Create `src/demo/feed.ts` with `SampleFeed` and `buildSampleFeed(doc)`, as in the design: a `div` with `role="region"`, `aria-label="Sample feed"`, `tabindex="0"` and `overflow-y: auto`, holding one `article` per Sample_Post with a 40 × 40 Avatar `img` (`alt=""`), name, handle, age, the text as a `p`, and for posts with a photo an `img` with class `feed-photo` at full feed width and its `photoAlt`. Each picture is painted once on a scratch canvas with `paintShapes` and set as `canvas.toDataURL('image/png')`. Nothing scrolls the feed programmatically.
   - Doc comment on every public function stating its invariants.
   - _Requirements: 11.1, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 21.4_

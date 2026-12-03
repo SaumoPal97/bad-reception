@@ -2351,3 +2351,11 @@
 - Decisions beyond the spec: the Broadcast also repaints on the first frame after the Calm_Flag changes, so turning calm on shows the still frame at once instead of up to 33 ms later, and turning it off restarts the motion at once. This adds at most one paint per frame.
 - Counterexamples and bugs: None found by reading. Not run (file tools only); the capture and fallback paths need the browser check.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 13.5 (Implement the Sample_Feed).
+- Built: `src/demo/feed.ts` with `SampleFeed` and `buildSampleFeed(doc)`: a `div.feed` with `role="region"`, `aria-label="Sample feed"` and `tabindex="0"`, holding one `article.post` per Sample_Post (40 × 40 Avatar with `alt=""`, name, handle, age, text `p`, and for five posts a `feed-photo` image with its `photoAlt`). Avatars are painted at 80 × 80 and photos at 480 × 360 on one scratch canvas and set as PNG `data:` URLs. Nothing scrolls the feed.
+- Decisions beyond the spec: Avatars are rastered at twice their CSS size so they stay sharp on 2× screens; photos carry `width` and `height` attributes so the feed does not jump while they decode.
+- Counterexamples and bugs: None found by reading. Not run (file tools only).
+- Kiro features used: specs, steering files, hooks.
