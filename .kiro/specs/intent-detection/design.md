@@ -210,12 +210,17 @@ No function in `src/intent/` throws for any string input.
 {
   files: ['src/intent/**/*.ts'],
   rules: {
-    'no-restricted-imports': [
+    '@typescript-eslint/no-restricted-imports': [
       'error',
       {
         paths: [{ name: 'chrome', message: 'Intent detection must not use extension APIs.' }],
         patterns: [
           { group: ['**/background/**', '**/platform/**', '**/popup/**', '**/content/**', '**/demo/**'] },
+          {
+            group: ['**/engine', '**/engine/**'],
+            allowTypeImports: true,
+            message: 'Intent detection may import only types from the engine.',
+          },
         ],
       },
     ],
@@ -233,7 +238,7 @@ No function in `src/intent/` throws for any string input.
 },
 ```
 
-The standard `URL` class is a global constructor and is not restricted, so Requirement 12.7 is satisfied by leaving it off the `no-restricted-globals` list. Imports from `src/engine/` are allowed because only `background`, `platform`, `popup`, `content` and `demo` are blocked; the `import type` restriction (Requirement 12.2 allowing only types from the engine) is covered by review and by the existing `@typescript-eslint/no-explicit-any` rule plus the module's own discipline, since ESLint cannot easily distinguish a type-only import target directory.
+The standard `URL` class is a global constructor and is not restricted, so Requirement 12.7 is satisfied by leaving it off the `no-restricted-globals` list. Imports from `background`, `platform`, `popup`, `content` and `demo` are blocked. Imports from `src/engine/` are allowed only as type imports (`import type` or inline `type` specifiers): typescript-eslint's `no-restricted-imports` with `allowTypeImports: true` reports any value import from the engine, so Requirement 12.2 is enforced by lint. The base `no-restricted-imports` rule is not used in this block, because the typescript-eslint rule extends it and running both would duplicate reports.
 
 ## Correctness Properties
 

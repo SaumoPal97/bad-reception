@@ -1,0 +1,424 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Extend the ESLint config for `src/intent/`": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491301
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282503127
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282587512
+      }
+    ],
+    "2. Implement tracked hosts": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491305
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282503588
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282588407
+      }
+    ],
+    "3. Implement URL parsing and page keys": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491316
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282588733
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282877313
+      }
+    ],
+    "4.1 Implement surface mapping": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491320
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282877318
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283265857
+      }
+    ],
+    "4.2 Write property test for surface mapping (Property 10)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491321
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283272040
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283426714
+      }
+    ],
+    "5.1 Implement the classifier and the viewing-context mapping": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491322
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283272045
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283426721
+      }
+    ],
+    "5.2 Write property test for a total classification (Property 1)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491323
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283431714
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283530162
+      }
+    ],
+    "5.3 Write property test for determinism (Property 2)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491324
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283536140
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283715986
+      }
+    ],
+    "5.4 Write property test for mode (Property 3)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491326
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283722406
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283837166
+      }
+    ],
+    "5.5 Write property test for untracked input (Property 4)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491327
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283843323
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283993389
+      }
+    ],
+    "5.6 Write property test for normalisation (Property 5)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491328
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283999232
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284109767
+      }
+    ],
+    "5.7 Write property test for passive surfaces (Property 6)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491329
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284118805
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284309221
+      }
+    ],
+    "5.8 Write property test for intentional surfaces (Property 7)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491330
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284315803
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284377452
+      }
+    ],
+    "5.9 Write property test for watch pages (Property 8)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491331
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284378208
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284621008
+      }
+    ],
+    "5.10 Write property test for social posts (Property 9)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491332
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284621769
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284759276
+      }
+    ],
+    "5.11 Write property test for the viewing-context mapping (Property 11)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491332
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284759280
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284839001
+      }
+    ],
+    "5.12 Write property test for page keys (Property 15)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491333
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283432448
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283530167
+      }
+    ],
+    "6.1 Implement the per-tab reducer": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491334
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283536632
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283716073
+      }
+    ],
+    "6.2 Write property test for the reducer and classifier agreeing (Property 12)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491335
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283722868
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283837831
+      }
+    ],
+    "6.3 Write property test for repeated keys and immutability (Property 13)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491336
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283843988
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283992853
+      }
+    ],
+    "6.4 Write property test for a reducer that never throws (Property 14)": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491337
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283999978
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284110279
+      }
+    ],
+    "7. Assemble the public entry point and check portability": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491338
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284118532
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284308232
+      }
+    ],
+    "8. Record the work": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491339
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284839581
+      },
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284917463
+      }
+    ],
+    "9. Operator verification: all tests and lint pass": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796282491340
+      }
+    ],
+    "4. Surface mapping": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796283426716
+      }
+    ],
+    "6. Per-tab reducer": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284110280
+      }
+    ],
+    "5. Classifier and viewing-context mapping": [
+      {
+        "executionId": "6f2dfd08-c77f-4a6c-a3a9-30aeaab7c571",
+        "chatSessionId": "sess_8a5dfc54-22b7-4578-b58e-3cef5e9df847",
+        "timestamp": 1796284839004
+      }
+    ]
+  }
+}
