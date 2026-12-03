@@ -2,7 +2,16 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default [
-  { ignores: ['dist/**', 'release/**', 'node_modules/**', 'coverage/**', '.fixture/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'dist-demo/**',
+      'release/**',
+      'node_modules/**',
+      'coverage/**',
+      '.fixture/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -297,6 +306,323 @@ export default [
           object: 'Math',
           property: 'random',
           message: 'Effects logic must not use a random source.',
+        },
+      ],
+    },
+  },
+  {
+    // The popup builds its page with createElement and textContent only, and runs no
+    // string as code. This block replaces the src/** no-restricted-globals rule for these
+    // files, so it repeats chrome.
+    files: ['src/popup/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'chrome', message: 'Use the adapters in src/platform/ to reach Chrome.' },
+        { name: 'eval', message: 'The popup must not run strings as code.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { property: 'innerHTML', message: 'Build popup DOM with createElement and textContent.' },
+        { property: 'outerHTML', message: 'Build popup DOM with createElement and textContent.' },
+        {
+          property: 'insertAdjacentHTML',
+          message: 'Build popup DOM with createElement and textContent.',
+        },
+        {
+          object: 'document',
+          property: 'write',
+          message: 'Build popup DOM with createElement and textContent.',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          // Assignments are also reported by no-restricted-properties; this names them
+          // explicitly, as the popup spec asks, for both el.innerHTML and el['innerHTML'].
+          selector:
+            "AssignmentExpression[left.type='MemberExpression'][left.computed=false][left.property.name=/^(innerHTML|outerHTML)$/]",
+          message: 'Build popup DOM with createElement and textContent.',
+        },
+        {
+          selector:
+            "AssignmentExpression[left.type='MemberExpression'][left.computed=true][left.property.value=/^(innerHTML|outerHTML)$/]",
+          message: 'Build popup DOM with createElement and textContent.',
+        },
+        {
+          selector: "NewExpression[callee.name='Function']",
+          message: 'The popup must not run strings as code.',
+        },
+        {
+          selector: "CallExpression[callee.name='Function']",
+          message: 'The popup must not run strings as code.',
+        },
+      ],
+    },
+  },
+  {
+    // The View_Builder, text helpers, Announcer and Popup_Palette are pure, so they run in
+    // plain tests: no adapters, DOM-using popup modules, extension APIs, DOM, timers, clock
+    // or random source. Flat config takes each rule from the last matching block, so this
+    // block repeats the popup block's chrome, eval and HTML-member restrictions. The popup
+    // block's no-restricted-syntax rule is not set here, so it still applies.
+    files: [
+      'src/popup/view-model.ts',
+      'src/popup/text.ts',
+      'src/popup/announcer.ts',
+      'src/popup/palette.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/platform', '**/platform/**'],
+              message: 'The pure popup modules must not import adapters.',
+            },
+            {
+              group: ['**/popup/controller', '**/popup/page', '**/popup/meter', '**/popup/main'],
+              message: 'The pure popup modules must not import DOM-using popup modules.',
+            },
+            {
+              // Sibling imports such as './page' do not match the globs above.
+              regex: '^\\./(controller|page|meter|main)$',
+              message: 'The pure popup modules must not import DOM-using popup modules.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'chrome',
+        'window',
+        'document',
+        'requestAnimationFrame',
+        'setTimeout',
+        'setInterval',
+        'performance',
+        'eval',
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'Date', property: 'now', message: 'Pure popup logic must not read a clock.' },
+        {
+          object: 'performance',
+          property: 'now',
+          message: 'Pure popup logic must not read a clock.',
+        },
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Pure popup logic must not use a random source.',
+        },
+        { property: 'innerHTML', message: 'Build popup DOM with createElement and textContent.' },
+        { property: 'outerHTML', message: 'Build popup DOM with createElement and textContent.' },
+        {
+          property: 'insertAdjacentHTML',
+          message: 'Build popup DOM with createElement and textContent.',
+        },
+        {
+          object: 'document',
+          property: 'write',
+          message: 'Build popup DOM with createElement and textContent.',
+        },
+      ],
+    },
+  },
+  {
+    // The try-it page runs without the extension: no adapters, background, intent, popup or
+    // Selector_Module, and no extension APIs. It builds its DOM with createElement and
+    // textContent and runs no string as code. This block replaces the src/** rule for
+    // no-restricted-globals in these files, so it repeats chrome.
+    files: ['src/demo/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'chrome', message: 'The try-it page must not use extension APIs.' }],
+          patterns: [
+            {
+              group: [
+                '**/platform',
+                '**/platform/**',
+                '**/background',
+                '**/background/**',
+                '**/intent',
+                '**/intent/**',
+                '**/popup',
+                '**/popup/**',
+                '**/shared/selectors',
+              ],
+              message:
+                'The try-it page must not import adapters, background, intent, popup or selectors.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        { name: 'chrome', message: 'The try-it page must not use extension APIs.' },
+        { name: 'eval', message: 'The try-it page must not run strings as code.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { property: 'innerHTML', message: 'Build page DOM with createElement and textContent.' },
+        { property: 'outerHTML', message: 'Build page DOM with createElement and textContent.' },
+        {
+          property: 'insertAdjacentHTML',
+          message: 'Build page DOM with createElement and textContent.',
+        },
+        {
+          object: 'document',
+          property: 'write',
+          message: 'Build page DOM with createElement and textContent.',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          // Assignments are also reported by no-restricted-properties; this names them
+          // explicitly, as for the popup, for both el.innerHTML and el['innerHTML'].
+          selector:
+            "AssignmentExpression[left.type='MemberExpression'][left.computed=false][left.property.name=/^(innerHTML|outerHTML)$/]",
+          message: 'Build page DOM with createElement and textContent.',
+        },
+        {
+          selector:
+            "AssignmentExpression[left.type='MemberExpression'][left.computed=true][left.property.value=/^(innerHTML|outerHTML)$/]",
+          message: 'Build page DOM with createElement and textContent.',
+        },
+        {
+          selector: "NewExpression[callee.name='Function']",
+          message: 'The try-it page must not run strings as code.',
+        },
+        {
+          selector: "CallExpression[callee.name='Function']",
+          message: 'The try-it page must not run strings as code.',
+        },
+      ],
+    },
+  },
+  {
+    // The Pure_Demo_Modules decide what the page shows as plain functions of their inputs,
+    // so they run in plain Node tests: no DOM-using content or demo modules, extension APIs,
+    // DOM, timers, clock or random source. Flat config takes each rule from the last
+    // matching block, so this block repeats the src/demo block's import, chrome, eval and
+    // HTML-member restrictions. The src/demo block's no-restricted-syntax rule is not set
+    // here, so it still applies.
+    files: [
+      'src/demo/options.ts',
+      'src/demo/playback.ts',
+      'src/demo/page-model.ts',
+      'src/demo/announcer.ts',
+      'src/demo/device-frame.ts',
+      'src/demo/rules.ts',
+      'src/demo/scene.ts',
+      'src/demo/draw-gate.ts',
+      'src/demo/shapes.ts',
+      'src/demo/feed-data.ts',
+      'src/demo/avatar.ts',
+      'src/demo/photo.ts',
+      'src/demo/palette.ts',
+      'src/demo/links.ts',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'chrome', message: 'The try-it page must not use extension APIs.' }],
+          patterns: [
+            {
+              group: [
+                '**/platform',
+                '**/platform/**',
+                '**/background',
+                '**/background/**',
+                '**/intent',
+                '**/intent/**',
+                '**/popup',
+                '**/popup/**',
+                '**/shared/selectors',
+              ],
+              message:
+                'The try-it page must not import adapters, background, intent, popup or selectors.',
+            },
+            {
+              group: [
+                '**/shared/dom',
+                '**/shared/mount',
+                '**/shared/noise-layer',
+                '**/shared/reading-source',
+                '**/shared/report',
+                '**/shared/page',
+                '**/shared/start',
+                '**/content/tv',
+                '**/content/tv/**',
+                '**/content/phone',
+                '**/content/phone/**',
+              ],
+              message: 'The pure demo modules must not import DOM-using content modules.',
+            },
+            {
+              group: [
+                '**/demo/painter',
+                '**/demo/broadcast',
+                '**/demo/feed',
+                '**/demo/page',
+                '**/demo/devices',
+                '**/demo/page-controller',
+                '**/demo/main',
+              ],
+              message: 'The pure demo modules must not import DOM-using demo modules.',
+            },
+            {
+              // Sibling imports such as './page' do not match the globs above.
+              regex: '^\\./(painter|broadcast|feed|page|devices|page-controller|main)$',
+              message: 'The pure demo modules must not import DOM-using demo modules.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-globals': [
+        'error',
+        'chrome',
+        'eval',
+        'window',
+        'document',
+        'location',
+        'navigator',
+        'matchMedia',
+        'crypto',
+        'requestAnimationFrame',
+        'setTimeout',
+        'setInterval',
+        'performance',
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'Date', property: 'now', message: 'Pure demo logic must not read a clock.' },
+        {
+          object: 'performance',
+          property: 'now',
+          message: 'Pure demo logic must not read a clock.',
+        },
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Pure demo logic must not use a random source.',
+        },
+        { property: 'innerHTML', message: 'Build page DOM with createElement and textContent.' },
+        { property: 'outerHTML', message: 'Build page DOM with createElement and textContent.' },
+        {
+          property: 'insertAdjacentHTML',
+          message: 'Build page DOM with createElement and textContent.',
+        },
+        {
+          object: 'document',
+          property: 'write',
+          message: 'Build page DOM with createElement and textContent.',
         },
       ],
     },
