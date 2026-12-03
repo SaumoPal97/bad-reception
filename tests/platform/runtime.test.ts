@@ -73,6 +73,52 @@ describe('FakeRuntime', () => {
     expect(runtime.sent).toEqual([{ n: 1 }, { n: 2 }]);
   });
 
+  it('resolves sendMessage with the responder result and still records the message', async () => {
+    const runtime = new FakeRuntime();
+    const asked: unknown[] = [];
+    runtime.respondWith((message) => {
+      asked.push(message);
+      return { ok: true, echo: message };
+    });
+
+    await expect(runtime.sendMessage({ n: 1 })).resolves.toEqual({ ok: true, echo: { n: 1 } });
+    expect(runtime.sent).toEqual([{ n: 1 }]);
+    expect(asked).toEqual([{ n: 1 }]);
+  });
+
+  it('awaits a responder that returns a promise', async () => {
+    const runtime = new FakeRuntime();
+    runtime.respondWith(() => Promise.resolve('later'));
+
+    await expect(runtime.sendMessage({})).resolves.toBe('later');
+  });
+
+  it('resolves sendMessage with undefined when no responder is set', async () => {
+    const runtime = new FakeRuntime();
+
+    await expect(runtime.sendMessage({ n: 1 })).resolves.toBeUndefined();
+    runtime.respondWith(() => 'answer');
+    runtime.respondWith(undefined);
+    await expect(runtime.sendMessage({ n: 2 })).resolves.toBeUndefined();
+    expect(runtime.sent).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
+  it('still rejects a set rejection when a responder is set', async () => {
+    const runtime = new FakeRuntime();
+    const error = new Error('Could not establish connection.');
+    let calls = 0;
+    runtime.respondWith(() => {
+      calls += 1;
+      return 'answer';
+    });
+    runtime.rejectSendMessage(error, 1);
+
+    await expect(runtime.sendMessage({ n: 1 })).rejects.toBe(error);
+    expect(calls).toBe(0);
+    await expect(runtime.sendMessage({ n: 2 })).resolves.toBe('answer');
+    expect(runtime.sent).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
   it('fires install and startup listeners', () => {
     const runtime = new FakeRuntime();
     const heard: string[] = [];

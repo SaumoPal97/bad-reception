@@ -8,7 +8,7 @@ import type { StorageArea } from './storage';
 export { FakeAlarms, chromeAlarms } from './alarms';
 export type { AlarmInfo, Alarms } from './alarms';
 export { FAKE_EXTENSION_ID, FakeRuntime, chromeRuntime } from './runtime';
-export type { MessageListener, Runtime, Sender } from './runtime';
+export type { MessageListener, MessageResponder, Runtime, Sender } from './runtime';
 export { FakeStorage, chromeStorageLocal } from './storage';
 export type { StorageArea, StorageChange, StorageChangeListener } from './storage';
 

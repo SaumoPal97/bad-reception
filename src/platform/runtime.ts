@@ -71,13 +71,22 @@ export function chromeRuntime(): Runtime {
 export const FAKE_EXTENSION_ID = 'fake-extension-id';
 
 /**
+ * Answers a message given to `FakeRuntime.sendMessage`: returns the response,
+ * or a promise of it. A throw or a rejected promise makes `sendMessage` reject.
+ */
+export type MessageResponder = (message: unknown) => unknown;
+
+/**
  * In-memory runtime for tests, standing in for `chrome.runtime`.
  *
  * Invariants: `id` is fixed at construction; every `sendMessage` call is
- * recorded in `sent`, in call order, whether it resolves or rejects; while a
- * rejection is set, `sendMessage` rejects with that error, otherwise it
- * resolves with `undefined` and reaches no listener (the worker never messages
- * tabs, and content scripts only need the call recorded); `deliver` follows
+ * recorded in `sent`, in call order, whether it resolves or rejects, and before
+ * any responder runs; while a rejection is set, `sendMessage` rejects with that
+ * error and the responder is not called; otherwise, with a responder set by
+ * `respondWith`, it resolves with the responder's result (awaited when it is a
+ * promise); with no responder it resolves with `undefined`. `sendMessage` never
+ * reaches the message listeners (the worker never messages tabs, and content
+ * scripts only need the call recorded); `deliver` follows
  * Chrome's rules: every listener is called in registration order, the first
  * `respond` call wins, and when no listener responded synchronously or
  * returned `true` the promise resolves with `undefined`.
@@ -90,18 +99,35 @@ export class FakeRuntime implements Runtime {
   private readonly startupListeners: (() => void)[] = [];
   private sendError: unknown = undefined;
   private sendRejections = 0;
+  private responder: MessageResponder | undefined = undefined;
 
   /** Creates a runtime whose `id` is always `id`. */
   constructor(readonly id: string = FAKE_EXTENSION_ID) {}
 
-  /** Records the message, then rejects while a rejection is set or resolves with `undefined`. */
+  /**
+   * Records the message, then rejects while a rejection is set; otherwise
+   * resolves with the responder's result, or with `undefined` when no
+   * responder is set.
+   */
   async sendMessage(message: unknown): Promise<unknown> {
     this.sent.push(message);
     if (this.sendRejections > 0) {
       this.sendRejections -= 1;
       throw this.sendError;
     }
-    return undefined;
+    const responder = this.responder;
+    if (responder === undefined) return undefined;
+    const response: unknown = await responder(message);
+    return response;
+  }
+
+  /**
+   * Makes later `sendMessage` calls resolve with `responder(message)`, or
+   * resolve with `undefined` again when `responder` is `undefined`. A rejection
+   * set by `rejectSendMessage` still takes precedence.
+   */
+  respondWith(responder: MessageResponder | undefined): void {
+    this.responder = responder;
   }
 
   /** Registers a message listener. Listeners are never removed. */
