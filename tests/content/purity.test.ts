@@ -6,6 +6,7 @@ import { antennaPhase, startAntenna } from '../../src/content/shared/antenna-con
 import { GLYPH_HEIGHT, textBitmap } from '../../src/content/shared/bitmap-font';
 import { calmFlag } from '../../src/content/shared/calm';
 import { rgbFromHex } from '../../src/content/shared/colour';
+import { settleColumn, startColumnSettle } from '../../src/content/shared/column-settle';
 import { curveAt } from '../../src/content/shared/curve';
 import { slewSignal } from '../../src/content/shared/displayed';
 import { modelFrame, startModel } from '../../src/content/shared/effects-model';
@@ -48,6 +49,7 @@ const PURE_MODULES = [
   'shared/layout.ts',
   'shared/calm.ts',
   'shared/frame-layout.ts',
+  'shared/column-settle.ts',
   'shared/off-air.ts',
   'tv/look.ts',
   'tv/roll.ts',
@@ -128,6 +130,9 @@ const CALLS: { readonly [K in PureModule]: () => void } = {
   'shared/frame-layout.ts': () => {
     const box = { left: 0, top: 0, width: 1280, height: 800 };
     expect(frameLayout('tv', box).screen.width).toBe(1248);
+  },
+  'shared/column-settle.ts': () => {
+    expect(settleColumn(startColumnSettle(), null, 0).started).toBe(true);
   },
   'shared/off-air.ts': () => {
     expect(isBlocked(0, 'idle', true)).toBe(true);

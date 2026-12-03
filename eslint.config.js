@@ -230,6 +230,7 @@ export default [
       'src/content/shared/layout.ts',
       'src/content/shared/calm.ts',
       'src/content/shared/frame-layout.ts',
+      'src/content/shared/column-settle.ts',
       'src/content/shared/off-air.ts',
       'src/content/tv/look.ts',
       'src/content/tv/roll.ts',

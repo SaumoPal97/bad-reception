@@ -2497,3 +2497,15 @@
   - Centring rounds the body's left to a whole pixel, so the Screen's centre is within 0.5 px of the column's.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Worked out by hand for every example value.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 31 (Add the Column_Settle reducer, pure).
+- Built: `src/content/shared/column-settle.ts` with `COLUMN_MOVE_PX` (8), `COLUMN_SETTLE_MS` (300), `COLUMN_MEASURE_MS` (250), `PendingColumn`, `ColumnSettle`, `startColumnSettle`, `columnShift`, `settleColumn` and `settleDueMs`. `columnShift` is the larger of the left-edge and right-edge differences; a missing or broken box is far from any box and 0 from another missing one. `settleColumn` places the first measurement at once. A measurement within 8 px of the placed column changes nothing and clears any pending run. Any other measurement starts a run, or joins the current run when it is within 8 px of where that run began, and is placed once the run is 300 ms old. `settleDueMs` tells the Device when to measure again so a run is always finished. The module is listed in the effects scan, the purity test (with one call) and the pure-module ESLint block.
+- Tests: `tests/content/shared/column-settle.test.ts` (edge differences, the first placement, shifts of 8 px returning the same state, a move placed at exactly 300 ms, a column that keeps moving, a column that vanishes and returns within 300 ms, a NaN clock). `column-settle.property.test.ts` has Property 8 in three parts: columns within 8 px of the first never move it, at any times; from any history, a measurement within 8 px of `placed` never changes it; and from any history, a column measured from `t0` until at least `t0 + 300` ms is placed (within 8 px) with nothing left pending.
+- Decisions:
+  - "Stayed put" means within 8 px of where the run began, not of the previous sample, so a column drifting a few pixels per frame still starts a fresh wait once it has drifted 8 px.
+  - The latest measurement is placed, not the run's first, so the Handset lands where the column is now.
+  - The same state object comes back whenever nothing changes, so the Device can relayout only when `placed` changes identity.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
+- Kiro features used: specs, steering files, hooks.

@@ -120,7 +120,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - Example tests in `tests/content/shared/handset-frame.test.ts` (the operator's three measured columns at 1512 × 758, no column, a short window, a narrow window, a 1 × 1 window); Properties 6 and 7 in `handset-frame.property.test.ts`.
   - _Requirements: 11.1 to 11.8_
 
-- [ ] 31. Follow-up: add the Column_Settle reducer (pure)
+- [x] 31. Follow-up: add the Column_Settle reducer (pure)
   - Create `src/content/shared/column-settle.ts` as in the design; add it to the effects scan, the purity test and the pure-module ESLint block.
   - Example tests in `tests/content/shared/column-settle.test.ts`; Property 8 in `column-settle.property.test.ts`.
   - _Requirements: 12.3, 12.4_

@@ -18,6 +18,7 @@ const SCANNED = [
   'shared/bitmap-font.ts',
   'shared/calm.ts',
   'shared/colour.ts',
+  'shared/column-settle.ts',
   'shared/curve.ts',
   'shared/device.ts',
   'shared/displayed.ts',
