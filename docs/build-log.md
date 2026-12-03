@@ -2410,3 +2410,22 @@
 - Decisions beyond the spec: `actions/configure-pages` (operator-checked at `@v6`) is not used, as the design says: it only reports the base path to site generators, and the page uses relative paths. Adding it would also need `pages: read` on the build job.
 - Counterexamples and bugs: None found by reading. The workflow has not run.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and tasks: `try-it-page`, tasks 1 to 14 (summary entry for task 18). Tasks 12, 15, 16 and 17 were skipped in this run, as the owner asked; operator tasks 20 to 25 stay open.
+- Built:
+  - Pure_Demo_Modules in `src/demo/`: `options.ts`, `playback.ts`, `page-model.ts`, `announcer.ts`, `device-frame.ts`, `rules.ts`, `palette.ts`, `shapes.ts`, `scene.ts`, `draw-gate.ts`, `feed-data.ts`, `avatar.ts`, `photo.ts` and `links.ts`, with example and property tests (Properties 1 to 16) and the purity scan.
+  - DOM modules: `painter.ts`, `page.ts`, `broadcast.ts`, `feed.ts`, `devices.ts`, `page-controller.ts` and `main.ts`, plus `index.html` and `styles.css`.
+  - Build, check and deploy: `scripts/demo-config.mjs`, `scripts/demo.mjs`, `scripts/demo-check.mjs` (with `.d.mts` files), the `build:demo` and `demo` npm scripts, and `.github/workflows/pages.yml`.
+  - Tests added in tasks 13 and 14: `static-files`, `page`, `devices`, `page-controller` and `demo-scan` in `tests/demo/`, the `fake-env.ts` helper, and `demo-build` and `pages-workflow` in `tests/scripts/`.
+- The one change to an existing script: `scripts/dist-check.mjs` exports `FORBIDDEN_CODE` (task 10.2); the Build's behaviour is unchanged.
+- `src/popup/try-it.ts` already existed from popup task 7, so this spec did not create it. Task 19 sets its value.
+- Decisions this plan took beyond the design: `page-controller.ts` holds the page state so it is testable in Node; `pictureKindAt` and `PICTURE_WAIT_MS` live in `draw-gate.ts`; `pickSeeds` takes the `crypto` object; the renderer mount functions are passed to `mountTv` and `mountPhone` as parameters; `headlineScale` is a pure export of `page.ts`; `HOW_IT_WORKS_FACTS` is exported from `rules.ts`; the decay note is built only by the script and is not in `index.html`; `isValidRepoUrl` is exported from the Demo_Check; the Vite config is in `scripts/demo-config.mjs`; `tests/demo/fake-env.ts` drives frames by hand; `PAGE_PALETTE` is declared with `as const satisfies`; `PhotoKind` is defined in `feed-data.ts`. No automated test runs the full Demo_Build; the operator does that in task 23.
+- Decisions taken in this run, recorded in each task's entry above: the Device height also respects the viewport width; gradients on the Devices; shadows as `color-mix()` of palette colours; two decorative text pairs added to `TEXT_PAIRS`; a glass highlight on the Screen_Label; reception bars, a number and a dimming lamp outside the screens; a repaint when the Calm_Flag changes; the page loop kept running while a Broadcast exists; a window `resize` listener; `PageNodes` without `feed`; common-word brands left out of the brand scan; `configure-pages` not used.
+- Pages_Workflow action versions: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, as checked by the operator.
+- Reviewer findings: none yet. Task 17 (the reviewer check) was not run in this session.
+- Brand-name check (task 16): not done; it waits for the reviewer's first pass and the operator's web search.
+- Counterexamples from fast-check: none recorded. No test has been run in this session (file read and write tools only); the hooks run them after each task, and their results were not visible here.
+- Other deviations: none beyond those listed.
+- Kiro features used: specs, steering files, hooks.

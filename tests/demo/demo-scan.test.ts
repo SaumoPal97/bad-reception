@@ -107,7 +107,7 @@ const BRANDS = [
 /** The product words the page may use. */
 const ALLOWED_WORDS = ['YouTube', 'Chrome', 'GitHub', 'x.com', 'instagram.com'] as const;
 
-function escape(word: string): string {
+function escapeRegExp(word: string): string {
   return word.replace(/[.*+?^${}()|[\]\\&-]/g, '\\$&');
 }
 
@@ -115,7 +115,7 @@ function brandsIn(text: string): string[] {
   let rest = text;
   for (const word of ALLOWED_WORDS) rest = rest.split(word).join(' ');
   return BRANDS.filter((brand) =>
-    new RegExp(`(?<![\\w&-])${escape(brand)}(?![\\w&-])`, 'i').test(rest),
+    new RegExp(`(?<![\\w&-])${escapeRegExp(brand)}(?![\\w&-])`, 'i').test(rest),
   );
 }
 
