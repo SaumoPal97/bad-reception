@@ -5,10 +5,12 @@
  */
 export interface Sender {
   readonly id?: string;
-  readonly tab?: { readonly id?: number };
+  readonly tab?: { readonly id?: number; readonly windowId?: number };
   readonly frameId?: number;
   /** The sender document's lifecycle (`prerender`, `active`, `cached`, `pending_deletion`). */
   readonly documentLifecycle?: string;
+  /** The sender frame's URL. */
+  readonly url?: string;
 }
 
 /**

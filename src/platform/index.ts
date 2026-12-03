@@ -4,6 +4,8 @@ import { FAKE_EXTENSION_ID, FakeRuntime, chromeRuntime } from './runtime';
 import type { Runtime } from './runtime';
 import { FakeStorage, chromeStorageLocal } from './storage';
 import type { StorageArea } from './storage';
+import { FakeWindows, chromeWindows } from './windows';
+import type { Windows } from './windows';
 
 export { FakeAlarms, chromeAlarms } from './alarms';
 export type { AlarmInfo, Alarms } from './alarms';
@@ -11,6 +13,8 @@ export { FAKE_EXTENSION_ID, FakeRuntime, chromeRuntime } from './runtime';
 export type { MessageListener, MessageResponder, Runtime, Sender } from './runtime';
 export { FakeStorage, chromeStorageLocal } from './storage';
 export type { StorageArea, StorageChange, StorageChangeListener } from './storage';
+export { FakeWindows, chromeWindows } from './windows';
+export type { PopupWindowInfo, WindowFacts, Windows } from './windows';
 
 /** A source of the current time, in milliseconds since the epoch. */
 export interface Clock {
@@ -23,6 +27,12 @@ export interface Platform {
   readonly alarms: Alarms;
   readonly runtime: Runtime;
   readonly clock: Clock;
+  /**
+   * `chrome.windows`, used only by the service worker for the Phone_Window_Request
+   * (device-frame Requirement 13). Optional, so a platform built by hand for a content
+   * script or the popup needs none; without it the worker moves no tab.
+   */
+  readonly windows?: Windows;
 }
 
 /** A `Platform` made of Fakes, with their test controls visible. */
@@ -31,6 +41,7 @@ export interface FakePlatform extends Platform {
   readonly alarms: FakeAlarms;
   readonly runtime: FakeRuntime;
   readonly clock: FakeClock;
+  readonly windows: FakeWindows;
 }
 
 /**
@@ -72,7 +83,7 @@ export class FakeClock implements Clock {
 
 /**
  * Builds the real `Platform` over `chrome.storage.local`, `chrome.alarms`,
- * `chrome.runtime` and `Date.now`.
+ * `chrome.runtime`, `chrome.windows` and `Date.now`.
  *
  * Invariants: no `chrome` API is touched by this call or by importing this
  * module; each adapter reaches Chrome only when one of its members is used;
@@ -84,6 +95,7 @@ export function chromePlatform(): Platform {
     alarms: chromeAlarms(),
     runtime: chromeRuntime(),
     clock: systemClock(),
+    windows: chromeWindows(),
   };
 }
 
@@ -99,7 +111,7 @@ export interface FakePlatformOptions {
  * Builds a `Platform` of fresh, empty Fakes for tests.
  *
  * Invariants: every call returns new, independent Fakes (empty storage, no
- * alarms, no listeners, nothing sent); uses no Chrome API, DOM or real clock,
+ * alarms, no windows, no listeners, nothing sent); uses no Chrome API, DOM or real clock,
  * so it runs in plain Node.
  */
 export function fakePlatform(options: FakePlatformOptions = {}): FakePlatform {
@@ -108,5 +120,6 @@ export function fakePlatform(options: FakePlatformOptions = {}): FakePlatform {
     alarms: new FakeAlarms(),
     runtime: new FakeRuntime(options.id ?? FAKE_EXTENSION_ID),
     clock: new FakeClock(options.nowMs ?? 0),
+    windows: new FakeWindows(),
   };
 }

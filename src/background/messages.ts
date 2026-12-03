@@ -1,6 +1,8 @@
 import type { EngineConfig, RateOverrides } from '../engine';
 import type { Intent } from '../intent';
+import { siteForHost } from '../intent/hosts';
 import type { Event, PartialSettingsMessage } from './events';
+import type { PhoneWindowRequest } from './phone-window';
 
 /**
  * Who sent a message, as far as the validator needs to know. Declared here,
@@ -9,10 +11,12 @@ import type { Event, PartialSettingsMessage } from './events';
  */
 export interface Sender {
   readonly id?: string;
-  readonly tab?: { readonly id?: number };
+  readonly tab?: { readonly id?: number; readonly windowId?: number };
   readonly frameId?: number;
   /** The Document_Lifecycle; absent or undefined counts as `active`. */
   readonly documentLifecycle?: string;
+  /** The sender frame's URL; read only for the Phone_Window_Request. */
+  readonly url?: string;
 }
 
 /** A message's own fields, copied once so later checks never touch the original. */
@@ -330,6 +334,73 @@ export function validateMessage(
 ): Event | null {
   try {
     return validate(message, sender, extensionId);
+  } catch {
+    return null;
+  }
+}
+
+/** The Phone_Window_Request's `type`. */
+export const PHONE_WINDOW_MESSAGE_TYPE = 'phone-window';
+
+/** True when the value is a URL whose host is an Instagram or X host in TRACKED_HOSTS. */
+function isPhoneSiteUrl(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  let host: string;
+  try {
+    host = new URL(value).hostname;
+  } catch {
+    return false;
+  }
+  const site = siteForHost(host);
+  return site === 'instagram' || site === 'x';
+}
+
+function validatePhoneWindow(message: unknown, sender: unknown): PhoneWindowRequest | null {
+  const fields = plainFields(message);
+  if (fields === null || fields.get('type') !== PHONE_WINDOW_MESSAGE_TYPE) return null;
+  if (!hasExactly(fields, ['type', 'availHeight'])) return null;
+  const availHeight = fields.get('availHeight');
+  if (!isFiniteNumber(availHeight)) return null;
+  if (typeof sender !== 'object' || sender === null) return null;
+  const tab = ownValue(sender, 'tab');
+  const tabId = ownValue(tab, 'id');
+  const windowId = ownValue(tab, 'windowId');
+  if (!isIndex(tabId) || !isIndex(windowId) || ownValue(sender, 'frameId') !== 0) return null;
+  if (documentLifecycle(sender) !== 'active') return null;
+  if (!isPhoneSiteUrl(ownValue(sender, 'url'))) return null;
+  return {
+    tabId: noNegativeZero(tabId),
+    windowId: noNegativeZero(windowId),
+    availHeight: noNegativeZero(availHeight),
+  };
+}
+
+/**
+ * Turns an incoming Phone_Window_Request and its sender into a request the worker can
+ * act on, or rejects it with null (device-frame Requirement 13.3).
+ *
+ * Invariants:
+ * - pure and total: never throws for any message or sender, including throwing getters,
+ *   accessors and hostile or revoked proxies; runs no getter on the message or the
+ *   sender (fields are read as own data descriptors); uses no Chrome API, DOM, storage,
+ *   timer or clock; never mutates its inputs;
+ * - the message must be a plain object with exactly `type` `phone-window` and a finite
+ *   number `availHeight`;
+ * - the sender must be a tab's active top document: `frameId` exactly 0, a
+ *   Document_Lifecycle that is missing, undefined or `active`, a `tab.id` and a
+ *   `tab.windowId` that are safe integers of 0 or more, and a `url` whose host
+ *   `siteForHost` maps to `instagram` or `x`; so an extension page (no tab), a
+ *   sub-frame, a departing, cached or prerendered document, and any other site are
+ *   rejected;
+ * - an accepted request is a fresh `{ tabId, windowId, availHeight }` with `-0` as `0`;
+ * - `validateMessage` knows nothing of this type and rejects it.
+ */
+export function validatePhoneWindowRequest(
+  message: unknown,
+  sender: Sender,
+): PhoneWindowRequest | null {
+  try {
+    return validatePhoneWindow(message, sender);
   } catch {
     return null;
   }

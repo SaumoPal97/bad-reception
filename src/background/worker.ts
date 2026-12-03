@@ -1,7 +1,8 @@
 import { freshState, repairState, type StoredState } from '../engine';
 import type { Platform, Sender } from '../platform';
 import { reduceEvent, type Event } from './events';
-import { validateMessage } from './messages';
+import { validateMessage, validatePhoneWindowRequest } from './messages';
+import { planPhoneWindow, type PhoneWindowRequest } from './phone-window';
 
 /** The one storage key the Stored_State lives under. */
 export const STATE_KEY = 'state';
@@ -21,6 +22,34 @@ export type WorkerResponse =
   | { readonly ok: false };
 
 const REJECTED: WorkerResponse = { ok: false };
+
+/** What the worker sends back for an accepted Phone_Window_Request. */
+export interface PhoneWindowResponse {
+  readonly ok: true;
+  /** True when the tab was moved into a new Phone_Window. */
+  readonly moved: boolean;
+}
+
+/**
+ * Moves the request's tab into a Phone_Window when its window is `normal`. Reads and
+ * writes no storage. Never rejects: a missing adapter, a window that cannot be read
+ * and a failed move all leave the tab where it is.
+ */
+async function movePhoneWindow(
+  platform: Platform,
+  request: PhoneWindowRequest,
+): Promise<PhoneWindowResponse> {
+  const windows = platform.windows;
+  if (windows === undefined) return { ok: true, moved: false };
+  try {
+    const plan = planPhoneWindow(request, await windows.get(request.windowId));
+    if (plan === null) return { ok: true, moved: false };
+    await windows.create(plan);
+    return { ok: true, moved: true };
+  } catch {
+    return { ok: true, moved: false };
+  }
+}
 
 /** One unit of work for the queue. */
 type Job =
@@ -106,7 +135,10 @@ async function runJob(platform: Platform, job: Job): Promise<WorkerResponse> {
 }
 
 /** Calls `respond`, swallowing any error (for example a closed message channel). */
-function safeRespond(respond: (response: unknown) => void, response: WorkerResponse): void {
+function safeRespond(
+  respond: (response: unknown) => void,
+  response: WorkerResponse | PhoneWindowResponse,
+): void {
   try {
     respond(response);
   } catch {
@@ -142,6 +174,12 @@ function safeRespond(respond: (response: unknown) => void, response: WorkerRespo
  *   `alarms.get('tick')` finds none, even if the storage step failed;
  * - the `tick` and `focus-end` alarms only settle; any other alarm is ignored;
  * - the message listener returns `true` so the response is sent asynchronously;
+ * - a message that `validatePhoneWindowRequest` accepts is queued like any other
+ *   event but reads and writes no storage: the sender's window is read through
+ *   `platform.windows`, the tab is moved with `planPhoneWindow`'s plan only when
+ *   that window is `normal`, at most once per request, and the response is
+ *   `{ ok: true, moved }`; every error there is swallowed and leaves the tab
+ *   where it is; any other message goes through `validateMessage` as before;
  * - never sends a message to a tab or anywhere else.
  */
 export function startWorker(platform: Platform): void {
@@ -162,7 +200,12 @@ export function startWorker(platform: Platform): void {
   };
 
   platform.runtime.onMessage((message, sender, respond) => {
+    const phoneWindow = validatePhoneWindowRequest(message, sender);
     enqueue(async () => {
+      if (phoneWindow !== null) {
+        safeRespond(respond, await movePhoneWindow(platform, phoneWindow));
+        return;
+      }
       const response = await runSafely({ kind: 'message', message, sender });
       safeRespond(respond, response);
     });

@@ -152,7 +152,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - Property 12 in `tests/engine/phone-window-setting.property.test.ts`, with example tests.
   - _Requirements: 14.1 to 14.3_
 
-- [ ] 38. Follow-up: the windows adapter and the Phone_Window_Request in the worker
+- [x] 38. Follow-up: the windows adapter and the Phone_Window_Request in the worker
   - `src/platform/windows.ts` (`Windows`, `chromeWindows`, `FakeWindows`), `Platform.windows`; `src/background/phone-window.ts` (pure plan); `validatePhoneWindowRequest` in `src/background/messages.ts`; the worker path. The manifest's permissions are unchanged.
   - Example tests in `tests/platform/windows.test.ts` and `tests/background/phone-window.test.ts`; Property 10 in `tests/background/phone-window.property.test.ts`.
   - _Requirements: 13.3 to 13.6_
