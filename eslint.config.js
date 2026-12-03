@@ -229,6 +229,8 @@ export default [
       'src/content/shared/hiss-gain.ts',
       'src/content/shared/layout.ts',
       'src/content/shared/calm.ts',
+      'src/content/shared/frame-layout.ts',
+      'src/content/shared/off-air.ts',
       'src/content/tv/look.ts',
       'src/content/tv/roll.ts',
       'src/content/tv/sign-off.ts',
@@ -253,6 +255,7 @@ export default [
             {
               group: [
                 '**/shared/mount',
+                '**/shared/device',
                 '**/shared/selectors',
                 '**/shared/dom',
                 '**/shared/noise-layer',
@@ -273,7 +276,7 @@ export default [
             },
             {
               // Sibling imports such as './mount' or './renderer' do not match the globs above.
-              regex: '^\\./(mount|selectors|dom|noise-layer|reading-source|report|page|start)$',
+              regex: '^\\./(mount|device|selectors|dom|noise-layer|reading-source|report|page|start)$',
               message: 'The effects logic must not import DOM-using content modules.',
             },
             {

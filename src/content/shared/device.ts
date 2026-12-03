@@ -1,0 +1,826 @@
+/**
+ * The Device (device-frame spec): the old television cabinet (YouTube) or the old handset
+ * (Instagram, X) drawn around the whole window, and the off-air block at signal 0.
+ *
+ * Two of our own fixed Shadow_Hosts are added to `document.documentElement`:
+ * - the frame host (`bad-reception-device`, z-index DEVICE_Z_INDEX): the Frame_Strips with
+ *   their drawing, the rounded inner screen corners, the Own_Controls, the off-air line
+ *   plate and a polite live region. The host itself takes no pointer events; the strips
+ *   and controls do, so nothing under them can be clicked, while the Screen hole passes
+ *   every event to the page;
+ * - the Off_Air_Cover (`bad-reception-cover`, z-index COVER_Z_INDEX), attached only while
+ *   Blocked: one opaque element over the Screen that takes pointer events. It sits under
+ *   the Whole_Screen_Treatment (TREATMENT_Z_INDEX), so the renderer's sign-off, test card
+ *   or No Service panel is what shows, and nothing of the site can show through.
+ *
+ * Every decision comes from the pure modules: `frameLayout`/`bareLayout` place the parts,
+ * `deviceView` decides the block, the lamp and the bars, `swallowsEvent`, `preventsEvent`
+ * and `preventsKey` decide the Input_Filter, and `planPause`/`planResume` decide the media.
+ * This module only applies them.
+ *
+ * Page contact: while Blocked it pauses the page's playing media (and resumes exactly those
+ * when the block lifts), leaves fullscreen, and stops input in the capture phase on the
+ * window. It never adds attributes, classes or styles to a page node, never removes or
+ * moves one, never navigates, reloads or touches `beforeunload`. Nodes are built with
+ * `createElement` and `createElementNS` only; pixel lettering is painted on canvases from
+ * the Bitmap_Font, and the only DOM text is the live region's Message.
+ */
+
+import { textBitmap } from './bitmap-font';
+import {
+  createEl,
+  createErrorGuard,
+  createShadowHost,
+  createSvgEl,
+  listen,
+  setStyle,
+  setText,
+  type ShadowHost,
+} from './dom';
+import { bareLayout, frameLayout, type DeviceKind, type FrameLayout } from './frame-layout';
+import type { Box } from './layout';
+import {
+  MAKER_BADGE,
+  OFF_AIR_ANNOUNCEMENT,
+  OFF_AIR_PHONE_LINE,
+  OFF_AIR_TV_LINE,
+} from './messages';
+import {
+  FILTERED_EVENTS,
+  deviceView,
+  planPause,
+  planResume,
+  preventsEvent,
+  preventsKey,
+  swallowsEvent,
+  type DeviceInput,
+  type MediaFacts,
+} from './off-air';
+
+/** The frame host's element name. */
+export const DEVICE_HOST_TAG = 'bad-reception-device';
+
+/** The Off_Air_Cover host's element name. */
+export const COVER_HOST_TAG = 'bad-reception-cover';
+
+/** The frame host's stacking order: above everything on the page. */
+export const DEVICE_Z_INDEX = 2147483647;
+
+/** The Whole_Screen_Treatment's stacking order: under the frame, over the cover. */
+export const TREATMENT_Z_INDEX = 2147483646;
+
+/** The Off_Air_Cover's stacking order: under the treatment, over the page. */
+export const COVER_Z_INDEX = 2147483645;
+
+/** A drag on the antenna counts once its path reaches this many CSS px. */
+export const ANTENNA_DRAG_PX = 12;
+
+/** While Blocked, the page's media is swept at most this often (plus on every `play`). */
+const MEDIA_SWEEP_MS = 250;
+
+/** The inner screen corner radius, in CSS px. */
+const CORNER_RADIUS: Readonly<Record<DeviceKind, number>> = { tv: 14, phone: 6 };
+
+/** Device options (device-frame Requirement 10.1). */
+export interface DeviceOptions {
+  readonly kind: DeviceKind;
+  /** Draw the TV_Cabinet or Handset; when false the Screen is the whole viewport. */
+  readonly windowFrame: boolean;
+  /** Block the site at a displayed zero; when false the page is never Blocked. */
+  readonly offAirBlock: boolean;
+  /** Called with the event's time for each counted use of an Own_Control. */
+  readonly onUse: (nowMs: number) => void;
+  /** Called once after the Device has torn itself down because something threw. */
+  readonly onError?: () => void;
+}
+
+/** A mounted Device. */
+export interface DeviceHandle {
+  /** The current Screen in viewport coordinates. */
+  screen(): Box;
+  /** Applies one frame's or reading's input; writes only what changed. */
+  update(input: DeviceInput): void;
+  /** Lifts any block (resuming what it paused), removes every listener and both hosts. */
+  destroy(): void;
+}
+
+// ---------------------------------------------------------------------------------------
+// Colours and CSS
+// ---------------------------------------------------------------------------------------
+
+const TV = {
+  bezel: '#3b2a1d',
+  bezelLight: '#5a412d',
+  rim: '#120d09',
+  strip: '#4a3424',
+  stripDark: '#2c1e14',
+  brass: '#c9a25a',
+  brassLight: '#f0dca0',
+  brassDark: '#6e5022',
+  grille: '#1b130d',
+  lamp: '#f2a83c',
+  cover: '#101210',
+  lineInk: '#eef0dc',
+  linePlate: '#22241f',
+} as const;
+
+const PHONE = {
+  body: '#353d46',
+  bodyLight: '#4d5763',
+  rim: '#15191d',
+  key: '#5c6773',
+  lcdPale: '#c4ccae',
+  lcdDark: '#2b3326',
+  cover: '#c4ccae',
+} as const;
+
+const FOCUS_RING = '#f2f5dc';
+const FOCUS_OUTER = '#101210';
+
+const SHARED_CSS = [
+  '.br-frame { position: absolute; inset: 0; pointer-events: none; }',
+  '.br-strip { position: absolute; box-sizing: border-box; overflow: hidden; pointer-events: auto; }',
+  '.br-corner { position: absolute; pointer-events: auto; }',
+  '.br-row { position: absolute; inset: 0; display: flex; align-items: center; }',
+  '.br-control { all: initial; box-sizing: border-box; display: inline-flex;' +
+    ' align-items: center; justify-content: center; flex: none; width: 44px; height: 40px;' +
+    ' border-radius: 6px; cursor: pointer; pointer-events: auto; touch-action: none; }',
+  '.br-control svg { display: block; pointer-events: none; }',
+  `.br-control:focus-visible { outline: 2px solid ${FOCUS_RING}; outline-offset: 2px;` +
+    ` box-shadow: 0 0 0 4px ${FOCUS_OUTER}; }`,
+  ".br-control[aria-disabled='true'] { cursor: default; }",
+  '.br-bitmap { display: block; flex: none; image-rendering: pixelated; }',
+  '.br-line { position: absolute; box-sizing: border-box; pointer-events: none; }',
+  '.br-live { position: absolute; width: 1px; height: 1px; overflow: hidden;' +
+    ' clip-path: inset(50%); white-space: nowrap; }',
+  '.br-cover { position: absolute; inset: 0; pointer-events: auto; }',
+].join('\n');
+
+const TV_CSS = [
+  `.br-tv .br-strip { background: linear-gradient(180deg, ${TV.bezelLight} 0%, ${TV.bezel} 35%,` +
+    ` ${TV.stripDark} 100%); }`,
+  `.br-tv .br-strip--top { box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.28),` +
+    ` inset 0 -2px 0 ${TV.rim}; }`,
+  `.br-tv .br-strip--left { box-shadow: inset 1px 0 0 rgba(255, 236, 200, 0.18),` +
+    ` inset -2px 0 0 ${TV.rim}; }`,
+  `.br-tv .br-strip--right { box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.45),` +
+    ` inset 2px 0 0 ${TV.rim}; }`,
+  // The control strip: a wood-grain ledge with a lit top edge.
+  `.br-tv .br-strip--bottom { background:` +
+    ` repeating-linear-gradient(93deg, rgba(0, 0, 0, 0.1) 0 2px, transparent 2px 9px),` +
+    ` repeating-linear-gradient(88deg, rgba(255, 220, 170, 0.05) 0 1px, transparent 1px 13px),` +
+    ` linear-gradient(180deg, ${TV.strip} 0%, ${TV.stripDark} 100%);` +
+    ` box-shadow: inset 0 2px 0 ${TV.rim}, inset 0 3px 0 rgba(255, 236, 200, 0.2),` +
+    ` inset 0 -1px 0 rgba(0, 0, 0, 0.6); }`,
+  '.br-tv .br-row { gap: 14px; padding: 0 22px; }',
+  `.br-tv .br-screw { position: absolute; width: 7px; height: 7px; border-radius: 50%;` +
+    ` background: radial-gradient(circle at 35% 30%, ${TV.brassLight}, ${TV.brassDark} 75%);` +
+    ` box-shadow: 0 1px 1px rgba(0, 0, 0, 0.6); }`,
+  `.br-tv .br-screw::after { content: ''; position: absolute; left: 1px; right: 1px; top: 3px;` +
+    ` height: 1px; background: rgba(0, 0, 0, 0.65); transform: rotate(35deg); }`,
+  `.br-tv .br-badge { padding: 4px 6px; border-radius: 3px; background: ${TV.stripDark};` +
+    ` box-shadow: inset 0 0 0 1px ${TV.brassDark}, 0 1px 0 rgba(255, 236, 200, 0.15); }`,
+  `.br-tv .br-grille { flex: 1 1 auto; min-width: 0; height: 26px; border-radius: 4px;` +
+    ` background: repeating-linear-gradient(180deg, ${TV.grille} 0 2px, ${TV.strip} 2px 4px);` +
+    ` box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 236, 200, 0.12); }`,
+  `.br-tv .br-knob { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%;` +
+    ` background: radial-gradient(circle at 35% 30%, ${TV.brassLight} 0%, ${TV.brass} 45%,` +
+    ` ${TV.brassDark} 100%); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6),` +
+    ` inset 0 -2px 2px rgba(0, 0, 0, 0.35); }`,
+  `.br-tv .br-knob::after { content: ''; position: absolute; left: 13px; top: 3px; width: 2px;` +
+    ` height: 9px; border-radius: 1px; background: ${TV.stripDark}; }`,
+  '.br-tv .br-knob--second::after { transform: rotate(-60deg); transform-origin: 1px 11px; }',
+  `.br-tv .br-lamp-ring { flex: none; width: 14px; height: 14px; border-radius: 50%;` +
+    ` background: ${TV.rim}; display: flex; align-items: center; justify-content: center; }`,
+  `.br-tv .br-lamp { width: 8px; height: 8px; border-radius: 50%; background: ${TV.lamp};` +
+    ` box-shadow: 0 0 5px 1px rgba(242, 168, 60, 0.7); }`,
+  `.br-tv .br-control { background: ${TV.stripDark};` +
+    ` box-shadow: inset 0 0 0 1px ${TV.brassDark}; }`,
+  `.br-tv .br-line { background: ${TV.linePlate}; border-radius: 4px; }`,
+  `.br-tv .br-cover { background: ${TV.cover}; }`,
+].join('\n');
+
+const PHONE_CSS = [
+  `.br-phone .br-strip { background: linear-gradient(180deg, ${PHONE.bodyLight} 0%,` +
+    ` ${PHONE.body} 40%, ${PHONE.rim} 100%); }`,
+  `.br-phone .br-strip--left { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.16),` +
+    ` inset -1px 0 0 ${PHONE.rim}, inset -3px 0 0 rgba(0, 0, 0, 0.35); }`,
+  `.br-phone .br-strip--right { box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.5),` +
+    ` inset 1px 0 0 ${PHONE.rim}, inset 3px 0 0 rgba(0, 0, 0, 0.35); }`,
+  `.br-phone .br-strip--top { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22),` +
+    ` inset 0 -1px 0 ${PHONE.rim}; }`,
+  `.br-phone .br-strip--bottom { box-shadow: inset 0 1px 0 ${PHONE.rim},` +
+    ` inset 0 2px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.6); }`,
+  '.br-phone .br-row { gap: 12px; padding: 0 16px; justify-content: space-between; }',
+  `.br-phone .br-seam { position: absolute; left: 0; right: 0; height: 1px;` +
+    ` background: rgba(0, 0, 0, 0.45); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1); }`,
+  `.br-phone .br-earpiece { width: 56px; height: 6px; border-radius: 3px; background:` +
+    ` repeating-linear-gradient(90deg, ${PHONE.rim} 0 3px, #262c32 3px 5px);` +
+    ` box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.12); }`,
+  `.br-phone .br-lcd { flex: none; display: flex; align-items: flex-end; padding: 2px 3px;` +
+    ` background: ${PHONE.lcdPale}; box-shadow: 0 0 0 1px ${PHONE.rim}; }`,
+  `.br-phone .br-softkey { flex: none; width: 46px; height: 16px; border-radius: 8px;` +
+    ` background: linear-gradient(180deg, ${PHONE.key}, ${PHONE.body});` +
+    ` box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2); }`,
+  `.br-phone .br-badge { padding: 3px 5px; border-radius: 2px; background: ${PHONE.rim}; }`,
+  `.br-phone .br-control { background: ${PHONE.rim};` +
+    ` box-shadow: inset 0 0 0 1px ${PHONE.key}; }`,
+  `.br-phone .br-line { background: ${PHONE.lcdPale}; border: 2px solid ${PHONE.lcdDark}; }`,
+  `.br-phone .br-cover { background: ${PHONE.cover}; }`,
+].join('\n');
+
+// ---------------------------------------------------------------------------------------
+// Drawing helpers
+// ---------------------------------------------------------------------------------------
+
+/** A canvas holding `text` in the Bitmap_Font at a whole `scale`, in `ink`, transparent ground. */
+function bitmapCanvas(doc: Document, text: string, scale: number, ink: string): HTMLCanvasElement {
+  const bitmap = textBitmap(text);
+  const canvas = createEl(doc, 'canvas', { className: 'br-bitmap' });
+  canvas.width = Math.max(1, bitmap.width * scale);
+  canvas.height = Math.max(1, bitmap.height * scale);
+  setStyle(canvas, 'width', `${canvas.width}px`);
+  setStyle(canvas, 'height', `${canvas.height}px`);
+  const ctx = canvas.getContext('2d');
+  if (ctx !== null) {
+    ctx.fillStyle = ink;
+    for (let y = 0; y < bitmap.height; y += 1) {
+      for (let x = 0; x < bitmap.width; x += 1) {
+        if (bitmap.bits[y * bitmap.width + x] === 1) ctx.fillRect(x * scale, y * scale, scale, scale);
+      }
+    }
+  }
+  return canvas;
+}
+
+function decor(doc: Document, className: string): HTMLDivElement {
+  return createEl(doc, 'div', { className, attrs: { 'aria-hidden': 'true' } });
+}
+
+/** The rabbit-ears antenna drawing: a dome base and two telescopic rods with ball tips. */
+function antennaSvg(doc: Document): SVGSVGElement {
+  const svg = createSvgEl(doc, 'svg', {
+    width: '40',
+    height: '36',
+    viewBox: '0 0 40 36',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+  const rod = (x2: string, y2: string): SVGLineElement =>
+    createSvgEl(doc, 'line', {
+      x1: '20',
+      y1: '27',
+      x2,
+      y2,
+      stroke: TV.brassLight,
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+    });
+  svg.append(
+    rod('7', '4'),
+    rod('33', '3'),
+    createSvgEl(doc, 'circle', { cx: '7', cy: '4', r: '2', fill: TV.brassLight }),
+    createSvgEl(doc, 'circle', { cx: '33', cy: '3', r: '2', fill: TV.brassLight }),
+    createSvgEl(doc, 'path', { d: 'M8 34 Q20 18 32 34 Z', fill: '#22241f' }),
+    createSvgEl(doc, 'path', {
+      d: 'M12 31 Q20 22 28 31',
+      fill: 'none',
+      stroke: 'rgba(255, 236, 200, 0.35)',
+      'stroke-width': '1',
+    }),
+    createSvgEl(doc, 'circle', { cx: '20', cy: '27', r: '2.2', fill: TV.brass }),
+  );
+  return svg;
+}
+
+/** The raise-phone drawing: a small handset with an up arrow beside it. Flat, hard-edged. */
+function raiseSvg(doc: Document): SVGSVGElement {
+  const svg = createSvgEl(doc, 'svg', {
+    width: '30',
+    height: '24',
+    viewBox: '0 0 30 24',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    'shape-rendering': 'crispEdges',
+  });
+  svg.append(
+    createSvgEl(doc, 'rect', { x: '4', y: '5', width: '9', height: '16', fill: PHONE.lcdPale }),
+    createSvgEl(doc, 'rect', { x: '6', y: '8', width: '5', height: '5', fill: PHONE.lcdDark }),
+    createSvgEl(doc, 'rect', { x: '7', y: '1', width: '2', height: '4', fill: PHONE.lcdPale }),
+    createSvgEl(doc, 'rect', { x: '21', y: '6', width: '2', height: '14', fill: PHONE.lcdPale }),
+    createSvgEl(doc, 'rect', { x: '19', y: '8', width: '6', height: '2', fill: PHONE.lcdPale }),
+    createSvgEl(doc, 'rect', { x: '17', y: '10', width: '2', height: '2', fill: PHONE.lcdPale }),
+    createSvgEl(doc, 'rect', { x: '25', y: '10', width: '2', height: '2', fill: PHONE.lcdPale }),
+  );
+  return svg;
+}
+
+/** The handset's five reception bars, hard-edged, filled up to `bars`. */
+interface Bars {
+  readonly svg: SVGSVGElement;
+  set(bars: number): void;
+}
+
+function receptionBars(doc: Document): Bars {
+  const svg = createSvgEl(doc, 'svg', {
+    width: '29',
+    height: '12',
+    viewBox: '0 0 29 12',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    'shape-rendering': 'crispEdges',
+  });
+  const rects: SVGRectElement[] = [];
+  for (let i = 0; i < 5; i += 1) {
+    const h = 4 + 2 * i;
+    const rect = createSvgEl(doc, 'rect', {
+      x: String(i * 6 + 0.5),
+      y: String(12 - h + 0.5),
+      width: '4',
+      height: String(h - 1),
+      stroke: PHONE.lcdDark,
+      'stroke-width': '1',
+      fill: PHONE.lcdDark,
+    });
+    rects.push(rect);
+    svg.append(rect);
+  }
+  let shown = -1;
+  return {
+    svg,
+    set(bars) {
+      const n = Math.max(0, Math.min(5, Math.round(bars)));
+      if (n === shown) return;
+      shown = n;
+      rects.forEach((rect, i) => rect.setAttribute('fill', i < n ? PHONE.lcdDark : 'none'));
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------
+// The Device
+// ---------------------------------------------------------------------------------------
+
+function px(value: number): string {
+  return `${Number.isFinite(value) ? value : 0}px`;
+}
+
+function placeEl(el: HTMLElement, box: Box): void {
+  setStyle(el, 'left', px(box.left));
+  setStyle(el, 'top', px(box.top));
+  setStyle(el, 'width', px(Math.max(0, box.width)));
+  setStyle(el, 'height', px(Math.max(0, box.height)));
+}
+
+function viewportOf(win: Window): Box {
+  const el = win.document.documentElement;
+  const width = el.clientWidth > 0 ? el.clientWidth : win.innerWidth;
+  const height = el.clientHeight > 0 ? el.clientHeight : win.innerHeight;
+  return { left: 0, top: 0, width, height };
+}
+
+function mediaFacts(el: HTMLMediaElement): MediaFacts {
+  return { paused: el.paused, ended: el.ended };
+}
+
+/** A handle that does nothing, for a Device that could not be built. */
+function inertDevice(win: Window): DeviceHandle {
+  return {
+    screen: () => bareLayout(viewportOf(win)).screen,
+    update() {},
+    destroy() {},
+  };
+}
+
+/**
+ * Mounts the Device.
+ *
+ * Invariants:
+ * - adds exactly two nodes to the page, both our own Shadow_Hosts on `documentElement`:
+ *   the frame host at once (with `windowFrame` it draws the TV_Cabinet or the Handset at
+ *   every signal), and the Off_Air_Cover only while Blocked; never touches another node
+ *   except to pause and resume media and leave fullscreen while Blocked;
+ * - places every part from `frameLayout(kind, viewport)` (or `bareLayout` with
+ *   `windowFrame` off) on each `update` and on `resize`; nothing is drawn inside the
+ *   Screen except, while Blocked, the off-air line plate;
+ * - `update` applies `deviceView(input)`: the lamp's opacity, the bars, whether a use of
+ *   an Own_Control counts (`aria-disabled` while not), and the block. Entering the block
+ *   attaches the cover over the Screen, shows the off-air line, announces
+ *   OFF_AIR_ANNOUNCEMENT once in the live region, adds the Input_Filter (one capture,
+ *   non-passive listener per FILTERED_EVENTS type on the window), pauses the media
+ *   `planPause` names and leaves fullscreen; while Blocked a capture `play` listener and a
+ *   sweep at most every 250 ms keep the media paused; leaving the block undoes all of it
+ *   and resumes exactly the media `planResume` names, each once;
+ * - the Input_Filter stops an event only when `swallowsEvent(blocked, own)` is true, where
+ *   `own` means its composed path holds one of our controls, and prevents its default only
+ *   as `preventsKey` (key events) or `preventsEvent` (others) say;
+ * - the Antenna_Control counts one use per pointer drag of ANTENNA_DRAG_PX and per keyboard
+ *   click; the Raise_Phone_Control counts every click; each counted use calls
+ *   `options.onUse(event.timeStamp)` only while the last view's `controlUsable` is true;
+ * - any throw tears the Device down (lifting the block) and calls `options.onError` once,
+ *   with nothing logged; `destroy` is idempotent. A Device that cannot be built calls
+ *   `onError` and returns a handle that does nothing.
+ */
+export function mountDevice(win: Window, options: DeviceOptions): DeviceHandle {
+  try {
+    return buildDevice(win, options);
+  } catch {
+    try {
+      options.onError?.();
+    } catch {
+      // Swallowed: the Effects never raise an uncaught error or log.
+    }
+    return inertDevice(win);
+  }
+}
+
+function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
+  const doc = win.document;
+  const { kind } = options;
+  const css = [SHARED_CSS, kind === 'tv' ? TV_CSS : PHONE_CSS].join('\n');
+  const kindClass = kind === 'tv' ? 'br-tv' : 'br-phone';
+
+  const frameHost: ShadowHost = createShadowHost(doc, {
+    tagName: DEVICE_HOST_TAG,
+    position: 'fixed',
+    css,
+    zIndex: DEVICE_Z_INDEX,
+    mount: doc.documentElement,
+  });
+  const coverHost: ShadowHost = createShadowHost(doc, {
+    tagName: COVER_HOST_TAG,
+    position: 'fixed',
+    css,
+    zIndex: COVER_Z_INDEX,
+    mount: doc.documentElement,
+  });
+  // The cover's own sheet says `.br-tv .br-cover`, so the wrapper carries the kind.
+  coverHost.layers.className = `br-layers ${kindClass}`;
+  const coverFill = createEl(doc, 'div', { className: 'br-cover' });
+  coverHost.layers.appendChild(coverFill);
+  // The cover must take pointer events: the wrapper's rule says none, so it is lifted here.
+  setStyle(coverHost.layers, 'pointer-events', 'auto');
+  setStyle(coverFill, 'pointer-events', 'auto');
+
+  // The frame sits beside the aria-hidden wrapper, so its controls stay accessible.
+  const frame = createEl(doc, 'div', { className: `br-frame ${kindClass}` });
+  frameHost.root.appendChild(frame);
+
+  const strips = {
+    top: decor(doc, 'br-strip br-strip--top'),
+    right: decor(doc, 'br-strip br-strip--right'),
+    bottom: createEl(doc, 'div', { className: 'br-strip br-strip--bottom' }),
+    left: decor(doc, 'br-strip br-strip--left'),
+  };
+  const corners = [0, 1, 2, 3].map(() => decor(doc, 'br-corner'));
+  const radius = CORNER_RADIUS[kind];
+  const rimColour = kind === 'tv' ? TV.rim : PHONE.rim;
+  const fillColour = kind === 'tv' ? TV.bezel : PHONE.body;
+  const cornerAt = ['100% 100%', '0% 100%', '100% 0%', '0% 0%'];
+  corners.forEach((corner, i) => {
+    setStyle(
+      corner,
+      'background',
+      `radial-gradient(circle at ${cornerAt[i] ?? '0% 0%'}, transparent ${radius - 1.5}px,` +
+        ` ${rimColour} ${radius - 1}px, ${rimColour} ${radius}px, ${fillColour} ${radius + 0.5}px)`,
+    );
+  });
+
+  // Controls: the only focusable, named elements we add.
+  const controls = new Set<EventTarget>();
+  let usable = false;
+  const guard = createErrorGuard(() => teardown(), options.onError);
+  const use = (nowMs: number): void => {
+    if (usable) options.onUse(nowMs);
+  };
+
+  const control = createEl(doc, 'button', {
+    className: 'br-control',
+    attrs: {
+      type: 'button',
+      'aria-label': kind === 'tv' ? 'Adjust antenna' : 'Raise phone',
+    },
+  });
+  control.append(kind === 'tv' ? antennaSvg(doc) : raiseSvg(doc));
+  controls.add(control);
+
+  const removers: (() => void)[] = [];
+  const stopHere = (event: Event): void => event.stopPropagation();
+  for (const type of [
+    'pointerdown',
+    'pointermove',
+    'pointerup',
+    'pointercancel',
+    'mousedown',
+    'mouseup',
+    'click',
+    'dblclick',
+    'auxclick',
+    'keydown',
+    'keyup',
+  ]) {
+    removers.push(listen(control, type, stopHere, guard));
+  }
+  if (kind === 'tv') {
+    let drag: { x: number; y: number; path: number; counted: boolean } | null = null;
+    removers.push(
+      listen<PointerEvent>(
+        control,
+        'pointerdown',
+        (event) => {
+          drag = { x: event.clientX, y: event.clientY, path: 0, counted: false };
+          try {
+            control.setPointerCapture(event.pointerId);
+          } catch {
+            // A pointer that cannot be captured still drags while it stays on the button.
+          }
+        },
+        guard,
+      ),
+      listen<PointerEvent>(
+        control,
+        'pointermove',
+        (event) => {
+          const current = drag;
+          if (current === null) return;
+          current.path += Math.hypot(event.clientX - current.x, event.clientY - current.y);
+          current.x = event.clientX;
+          current.y = event.clientY;
+          if (!current.counted && current.path >= ANTENNA_DRAG_PX) {
+            current.counted = true;
+            use(event.timeStamp);
+          }
+        },
+        guard,
+      ),
+      listen(
+        control,
+        'pointerup',
+        () => {
+          drag = null;
+        },
+        guard,
+      ),
+      listen(
+        control,
+        'pointercancel',
+        () => {
+          drag = null;
+        },
+        guard,
+      ),
+      // Enter and Space on the button give a click with detail 0; a plain mouse click does not count.
+      listen<MouseEvent>(
+        control,
+        'click',
+        (event) => {
+          if (event.detail === 0) use(event.timeStamp);
+        },
+        guard,
+      ),
+    );
+  } else {
+    removers.push(listen<MouseEvent>(control, 'click', (event) => use(event.timeStamp), guard));
+  }
+
+  // The drawings on the strips.
+  const row = createEl(doc, 'div', { className: 'br-row' });
+  const badgeInk = kind === 'tv' ? TV.brassLight : PHONE.lcdPale;
+  const badge = decor(doc, 'br-badge');
+  badge.appendChild(bitmapCanvas(doc, MAKER_BADGE, kind === 'tv' ? 2 : 1, badgeInk));
+  let lamp: HTMLDivElement | null = null;
+  let bars: Bars | null = null;
+  if (kind === 'tv') {
+    const lampRing = decor(doc, 'br-lamp-ring');
+    lamp = decor(doc, 'br-lamp');
+    lampRing.appendChild(lamp);
+    row.append(
+      badge,
+      decor(doc, 'br-grille'),
+      decor(doc, 'br-knob'),
+      decor(doc, 'br-knob br-knob--second'),
+      lampRing,
+      control,
+    );
+    for (const [left, top] of [
+      ['5px', '6px'],
+      ['calc(100% - 12px)', '6px'],
+      ['5px', 'calc(100% - 13px)'],
+      ['calc(100% - 12px)', 'calc(100% - 13px)'],
+    ] as const) {
+      const screw = decor(doc, 'br-screw');
+      setStyle(screw, 'left', left);
+      setStyle(screw, 'top', top);
+      strips.bottom.appendChild(screw);
+    }
+  } else {
+    row.append(decor(doc, 'br-softkey'), badge, control, decor(doc, 'br-softkey'));
+    const topRow = decor(doc, 'br-row');
+    const lcd = decor(doc, 'br-lcd');
+    bars = receptionBars(doc);
+    lcd.appendChild(bars.svg);
+    const spacer = decor(doc, '');
+    setStyle(spacer, 'width', '35px');
+    topRow.append(lcd, decor(doc, 'br-earpiece'), spacer);
+    setStyle(topRow, 'justify-content', 'space-between');
+    strips.top.appendChild(topRow);
+    for (const strip of [strips.left, strips.right]) {
+      for (const top of ['30%', '70%']) {
+        const seam = decor(doc, 'br-seam');
+        setStyle(seam, 'top', top);
+        strip.appendChild(seam);
+      }
+    }
+  }
+  strips.bottom.appendChild(row);
+
+  if (options.windowFrame) {
+    frame.append(strips.top, strips.right, strips.bottom, strips.left, ...corners);
+  }
+
+  // The off-air line plate and the live region.
+  const line = decor(doc, 'br-line');
+  line.hidden = true;
+  frame.appendChild(line);
+  let lineScale = 0;
+  const live = createEl(doc, 'div', {
+    className: 'br-live',
+    attrs: { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' },
+  });
+  frameHost.root.appendChild(live);
+
+  // Layout.
+  let layout: FrameLayout = options.windowFrame
+    ? frameLayout(kind, viewportOf(win))
+    : bareLayout(viewportOf(win));
+  const relayout = (): void => {
+    const viewport = viewportOf(win);
+    layout = options.windowFrame ? frameLayout(kind, viewport) : bareLayout(viewport);
+    placeEl(strips.top, layout.top);
+    placeEl(strips.right, layout.right);
+    placeEl(strips.bottom, layout.bottom);
+    placeEl(strips.left, layout.left);
+    const s = layout.screen;
+    const r = Math.min(radius, Math.floor(s.width / 2), Math.floor(s.height / 2));
+    const spots: readonly Box[] = [
+      { left: s.left, top: s.top, width: r, height: r },
+      { left: s.left + s.width - r, top: s.top, width: r, height: r },
+      { left: s.left, top: s.top + s.height - r, width: r, height: r },
+      { left: s.left + s.width - r, top: s.top + s.height - r, width: r, height: r },
+    ];
+    corners.forEach((corner, i) => {
+      const spot = spots[i];
+      if (spot !== undefined) placeEl(corner, spot);
+    });
+    coverHost.place(s);
+    if (!line.hidden) placeLine();
+  };
+
+  const placeLine = (): void => {
+    const s = layout.screen;
+    const scale = s.width >= 720 ? 3 : 2;
+    if (scale !== lineScale) {
+      lineScale = scale;
+      const ink = kind === 'tv' ? TV.lineInk : PHONE.lcdDark;
+      const text = kind === 'tv' ? OFF_AIR_TV_LINE : OFF_AIR_PHONE_LINE;
+      line.replaceChildren(bitmapCanvas(doc, text, scale, ink));
+    }
+    const bitmap = textBitmap(kind === 'tv' ? OFF_AIR_TV_LINE : OFF_AIR_PHONE_LINE);
+    const pad = 4 * scale;
+    const border = kind === 'phone' ? 4 : 0;
+    const w = bitmap.width * scale + 2 * pad + border;
+    const h = bitmap.height * scale + 2 * pad + border;
+    setStyle(line, 'padding', `${pad}px`);
+    placeEl(line, {
+      left: Math.round(s.left + (s.width - w) / 2),
+      top: Math.round(s.top + s.height - h - Math.max(8, s.height * 0.06)),
+      width: w,
+      height: h,
+    });
+    setStyle(line, 'visibility', w <= s.width && h <= s.height ? 'visible' : 'hidden');
+  };
+
+  // The block.
+  let blocked = false;
+  let ledger: readonly HTMLMediaElement[] = [];
+  let sweptAtMs = Number.NEGATIVE_INFINITY;
+  const blockRemovers: (() => void)[] = [];
+
+  const fromOwnControl = (event: Event): boolean =>
+    event.composedPath().some((node) => controls.has(node));
+
+  const onInput = (event: Event): void => {
+    if (!swallowsEvent(blocked, fromOwnControl(event))) return;
+    event.stopImmediatePropagation();
+    if (!event.cancelable) return;
+    if (event.type.startsWith('key')) {
+      if (preventsKey(event as KeyboardEvent)) event.preventDefault();
+    } else if (preventsEvent(event.type)) {
+      event.preventDefault();
+    }
+  };
+
+  const sweep = (): void => {
+    sweptAtMs = win.performance.now();
+    const media = Array.from(doc.querySelectorAll<HTMLMediaElement>('video, audio'));
+    const plan = planPause(
+      media.map((el) => [el, mediaFacts(el)] as const),
+      ledger,
+    );
+    ledger = plan.ledger;
+    for (const el of plan.pause) {
+      try {
+        el.pause();
+      } catch {
+        // An element that cannot be paused is skipped.
+      }
+    }
+  };
+
+  const leaveFullscreen = (): void => {
+    if (doc.fullscreenElement === null) return;
+    try {
+      doc.exitFullscreen().catch(() => undefined);
+    } catch {
+      // A document that cannot leave fullscreen keeps the block on the frame's own layers.
+    }
+  };
+
+  const enterBlock = (): void => {
+    blocked = true;
+    coverHost.place(layout.screen);
+    coverHost.attach();
+    line.hidden = false;
+    placeLine();
+    setText(live, OFF_AIR_ANNOUNCEMENT);
+    for (const type of FILTERED_EVENTS) {
+      blockRemovers.push(listen(win, type, onInput, guard, { capture: true, passive: false }));
+    }
+    blockRemovers.push(
+      listen(doc, 'play', () => sweep(), guard, { capture: true, passive: true }),
+      listen(doc, 'fullscreenchange', () => leaveFullscreen(), guard),
+    );
+    sweep();
+    leaveFullscreen();
+  };
+
+  const leaveBlock = (): void => {
+    blocked = false;
+    while (blockRemovers.length > 0) blockRemovers.pop()?.();
+    coverHost.detach();
+    line.hidden = true;
+    live.replaceChildren();
+    const resume = planResume(ledger, (el) => (el.isConnected ? mediaFacts(el) : null));
+    ledger = [];
+    for (const el of resume) {
+      try {
+        el.play().catch(() => undefined);
+      } catch {
+        // An element that cannot be played again is left paused.
+      }
+    }
+  };
+
+  let destroyed = false;
+  function teardown(): void {
+    if (destroyed) return;
+    destroyed = true;
+    if (blocked) {
+      try {
+        leaveBlock();
+      } catch {
+        // Tearing down must finish.
+      }
+    }
+    while (removers.length > 0) removers.pop()?.();
+    frameHost.detach();
+    coverHost.detach();
+  }
+
+  removers.push(listen(win, 'resize', () => relayout(), guard));
+  relayout();
+  frameHost.attach();
+
+  return {
+    screen: () => {
+      if (destroyed) return bareLayout(viewportOf(win)).screen;
+      return (options.windowFrame ? frameLayout(kind, viewportOf(win)) : bareLayout(viewportOf(win)))
+        .screen;
+    },
+    update(input) {
+      guard.run(() => {
+        if (destroyed) return;
+        const view = deviceView(input);
+        usable = view.controlUsable;
+        control.setAttribute('aria-disabled', usable ? 'false' : 'true');
+        if (lamp !== null) setStyle(lamp, 'opacity', view.lamp.toFixed(3));
+        bars?.set(view.bars);
+        relayout();
+        if (view.blocked && !blocked) enterBlock();
+        else if (!view.blocked && blocked) leaveBlock();
+        else if (blocked && win.performance.now() - sweptAtMs >= MEDIA_SWEEP_MS) sweep();
+      });
+    },
+    destroy: teardown,
+  };
+}

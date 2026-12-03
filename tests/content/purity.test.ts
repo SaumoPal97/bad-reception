@@ -10,10 +10,12 @@ import { curveAt } from '../../src/content/shared/curve';
 import { slewSignal } from '../../src/content/shared/displayed';
 import { modelFrame, startModel } from '../../src/content/shared/effects-model';
 import { guardStep, startGuard } from '../../src/content/shared/flash-guard';
+import { frameLayout } from '../../src/content/shared/frame-layout';
 import { hissGain } from '../../src/content/shared/hiss-gain';
 import { intersects } from '../../src/content/shared/layout';
 import { MESSAGES, NO_SERVICE } from '../../src/content/shared/messages';
 import { noiseFrame } from '../../src/content/shared/noise';
+import { isBlocked } from '../../src/content/shared/off-air';
 import { ALL_COLOURS } from '../../src/content/shared/palette';
 import { readingForSignal } from '../../src/content/shared/reading';
 import { noiseTick } from '../../src/content/shared/schedule';
@@ -45,6 +47,8 @@ const PURE_MODULES = [
   'shared/hiss-gain.ts',
   'shared/layout.ts',
   'shared/calm.ts',
+  'shared/frame-layout.ts',
+  'shared/off-air.ts',
   'tv/look.ts',
   'tv/roll.ts',
   'tv/sign-off.ts',
@@ -120,6 +124,13 @@ const CALLS: { readonly [K in PureModule]: () => void } = {
   },
   'shared/calm.ts': () => {
     expect(calmFlag(false, true)).toBe(true);
+  },
+  'shared/frame-layout.ts': () => {
+    const box = { left: 0, top: 0, width: 1280, height: 800 };
+    expect(frameLayout('tv', box).screen.width).toBe(1248);
+  },
+  'shared/off-air.ts': () => {
+    expect(isBlocked(0, 'idle', true)).toBe(true);
   },
   'tv/look.ts': () => {
     expect(tvLook(readingForSignal(100), false).snow).toBe(0);

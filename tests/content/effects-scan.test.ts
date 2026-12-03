@@ -19,16 +19,19 @@ const SCANNED = [
   'shared/calm.ts',
   'shared/colour.ts',
   'shared/curve.ts',
+  'shared/device.ts',
   'shared/displayed.ts',
   'shared/dom.ts',
   'shared/effects-model.ts',
   'shared/flash-guard.ts',
+  'shared/frame-layout.ts',
   'shared/hiss-gain.ts',
   'shared/layout.ts',
   'shared/messages.ts',
   'shared/mount.ts',
   'shared/noise-layer.ts',
   'shared/noise.ts',
+  'shared/off-air.ts',
   'shared/palette.ts',
   'shared/reading.ts',
   'shared/renderer-types.ts',
@@ -67,6 +70,7 @@ const SHELL = [
  * in shared/mount.ts finds the elements and passes them in.
  */
 const RENDERER_FILES: ReadonlySet<string> = new Set([
+  'shared/device.ts',
   'shared/dom.ts',
   'shared/noise-layer.ts',
   'shared/renderer-types.ts',
@@ -80,11 +84,24 @@ const RENDERER_FILES: ReadonlySet<string> = new Set([
   'phone/renderer.ts',
 ]);
 
-/** The two controls, whose own handlers may stop an event at our button (13.4). */
+/**
+ * The two controls, whose own handlers may stop an event at our button (13.4), and the
+ * Device, whose Own_Controls do the same and whose Input_Filter stops and cancels input
+ * while the site is Blocked (device-frame Requirement 7).
+ */
 const EVENT_CANCEL_ALLOWED: ReadonlySet<string> = new Set([
   'tv/antenna-control.ts',
   'phone/indicator.ts',
+  'shared/device.ts',
 ]);
+
+/**
+ * The one file that may pause and resume the page's media: the Device, only while the
+ * site is Blocked and when the block lifts (device-frame Requirement 8). The renderers
+ * still never pause or play anything.
+ */
+const MEDIA_CONTROL_ALLOWED: ReadonlySet<string> = new Set(['shared/device.ts']);
+const MEDIA_CONTROL_LABELS: ReadonlySet<string> = new Set(['.pause(', '.play(']);
 
 /**
  * Approximation of "no `classList`, `setAttribute`, `style`, `remove()` or `replaceWith`
@@ -241,7 +258,10 @@ function matching(rules: readonly Rule[], code: string): string[] {
 function scanFile(path: string, source: string): string[] {
   const code = stripComments(source, true);
   const withStrings = stripComments(source);
-  const found = [...matching(CODE_RULES, code), ...matching(STRING_RULES, withStrings)];
+  const codeRules = MEDIA_CONTROL_ALLOWED.has(path)
+    ? CODE_RULES.filter(([label]) => !MEDIA_CONTROL_LABELS.has(label))
+    : CODE_RULES;
+  const found = [...matching(codeRules, code), ...matching(STRING_RULES, withStrings)];
   if (!EVENT_CANCEL_ALLOWED.has(path)) found.push(...matching([EVENT_CANCEL], code));
   if (SELECTOR_VALUE_FILES.has(path)) found.push(...matching(SELECTOR_VALUE_RULES, code));
   if (path !== TEXT_WRITER) found.push(...matching([TEXT_ASSIGNMENT], code));
