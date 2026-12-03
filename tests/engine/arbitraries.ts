@@ -1,6 +1,13 @@
 import * as fc from 'fast-check';
-import type { EngineConfig } from '../../src/engine/config';
+import {
+  DEFAULT_CONFIG,
+  createConfig,
+  validateConfig,
+  type EngineConfig,
+} from '../../src/engine/config';
+import type { FocusSession } from '../../src/engine/focus';
 import type { ViewingContext } from '../../src/engine/sanitise';
+import type { RateOverrides, Settings, StoredState, TabEntry } from '../../src/engine/state';
 
 /** Number of runs for every property test. */
 export const PROPERTY_RUNS = 200;
@@ -90,3 +97,320 @@ export const anyConfigArb: fc.Arbitrary<EngineConfig> = fc.record({
   focusSessionMinutes: anyConfigNumber(),
   demoMultiplier: anyConfigNumber(),
 });
+
+/** Replaces -0 with 0, as repairState does, so generated states survive JSON unchanged. */
+function noNegativeZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
+const CONFIG_KEYS = Object.keys(DEFAULT_CONFIG) as (keyof EngineConfig)[];
+
+/** A finite time in milliseconds: realistic clock readings and wide doubles. Never -0. */
+export const timeMsArb: fc.Arbitrary<number> = fc
+  .oneof(
+    fc.double({ min: 1_600_000_000_000, max: 2_000_000_000_000, noNaN: true }).map(Math.round),
+    fc.constantFrom(0, 1, 1_700_000_000_000),
+    fc.double({ min: -1e13, max: 1e13, noNaN: true }),
+  )
+  .map(noNegativeZero);
+
+interface TabSeed {
+  readonly id: number;
+  readonly context: TabEntry['context'];
+  readonly ageMs: number;
+}
+
+/** How long before settledAtMs a tab last reported, with the stale-limit edges included. */
+const tabAgeMsArb: fc.Arbitrary<number> = fc.oneof(
+  fc.constantFrom(0, 1, 9_999, 10_000, 24_999, 25_000, 25_001),
+  fc.double({ min: 0, max: 60_000, noNaN: true }),
+  fc.double({ min: 0, max: WEEK_MS, noNaN: true }),
+);
+
+const tabSeedArb: fc.Arbitrary<TabSeed> = fc.record({
+  id: fc.oneof(fc.nat({ max: 40 }), fc.nat()),
+  context: fc.constantFrom(...(['passive', 'intentional'] as const)),
+  ageMs: tabAgeMsArb,
+});
+
+/** No tabs, a few tabs, or many tabs, each with a distinct id. */
+const tabSeedsArb: fc.Arbitrary<readonly TabSeed[]> = fc.oneof(
+  fc.constant<readonly TabSeed[]>([]),
+  fc.uniqueArray(tabSeedArb, { selector: (seed) => seed.id, minLength: 1, maxLength: 3 }),
+  fc.uniqueArray(tabSeedArb, { selector: (seed) => seed.id, minLength: 4, maxLength: 30 }),
+);
+
+interface FocusSeed {
+  readonly status: FocusSession['status'];
+  readonly startOffsetMs: number;
+  readonly lengthMs: number;
+}
+
+/** No session, or a running, completed or abandoned one starting near settledAtMs. */
+const focusSeedArb: fc.Arbitrary<FocusSeed | null> = fc.oneof(
+  fc.constant(null),
+  fc.record({
+    status: fc.constantFrom(...(['running', 'completed', 'abandoned'] as const)),
+    startOffsetMs: fc.oneof(
+      fc.constantFrom(0, 25_000, 1_500_000),
+      fc.double({ min: -3_600_000, max: 3_600_000, noNaN: true }),
+    ),
+    lengthMs: fc.oneof(
+      fc.constantFrom(25_000, 1_500_000),
+      fc.double({ min: 1, max: 7_200_000, noNaN: true }),
+    ),
+  }),
+);
+
+function focusFromSeed(seed: FocusSeed | null, settledAtMs: number): FocusSession | null {
+  if (seed === null) {
+    return null;
+  }
+  return {
+    status: seed.status,
+    startedAtMs: noNegativeZero(settledAtMs - seed.startOffsetMs),
+    lengthMs: seed.lengthMs,
+  };
+}
+
+function toOverrides(partial: Partial<EngineConfig>): RateOverrides {
+  const overrides: { [field: string]: number } = {};
+  for (const [key, value] of Object.entries(partial)) {
+    if (typeof value === 'number') {
+      overrides[key] = noNegativeZero(value);
+    }
+  }
+  return overrides;
+}
+
+/** Non-empty overrides (some or all fields of a valid config) that pass validateConfig. */
+export const validRateOverridesArb: fc.Arbitrary<RateOverrides> = fc
+  .record({ config: validConfigArb, keys: fc.subarray(CONFIG_KEYS, { minLength: 1 }) })
+  .map(({ config, keys }) => {
+    const partial: { -readonly [K in keyof EngineConfig]?: number } = {};
+    for (const key of keys) {
+      partial[key] = config[key];
+    }
+    return partial;
+  })
+  .filter((partial) => validateConfig(createConfig(partial)).ok)
+  .map(toOverrides);
+
+/** Valid settings: every flag combination, with empty or valid overrides. */
+export const settingsArb: fc.Arbitrary<Settings> = fc
+  .record({
+    demoMode: fc.boolean(),
+    calmEffects: fc.boolean(),
+    muteEffectsSound: fc.boolean(),
+    rateOverrides: fc.oneof(fc.constant<RateOverrides>({}), validRateOverridesArb),
+  })
+  .map((settings) => ({ ...settings, rateOverrides: { ...settings.rateOverrides } }));
+
+/**
+ * A valid Stored_State (Requirement 1): empty and many-tab maps with every
+ * lastReportMs at or before settledAtMs, running, completed, abandoned or null
+ * focus, demo mode on and off, and empty or valid overrides. Plain objects only,
+ * never -0, so it survives structuredClone and a JSON round trip unchanged.
+ */
+export const storedStateArb: fc.Arbitrary<StoredState> = fc
+  .record({
+    signal: signalArb,
+    settledAtMs: timeMsArb,
+    tabSeeds: tabSeedsArb,
+    focusSeed: focusSeedArb,
+    settings: settingsArb,
+  })
+  .map(({ signal, settledAtMs, tabSeeds, focusSeed, settings }): StoredState => {
+    const tabs: { [tabId: string]: TabEntry } = {};
+    for (const seed of tabSeeds) {
+      tabs[String(seed.id)] = {
+        context: seed.context,
+        lastReportMs: noNegativeZero(settledAtMs - seed.ageMs),
+      };
+    }
+    const focus = focusFromSeed(focusSeed, settledAtMs);
+    return { version: 1, signal: noNegativeZero(signal), settledAtMs, tabs, focus, settings };
+  });
+
+const badNumberArb: fc.Arbitrary<number> = fc.constantFrom(
+  NaN,
+  Infinity,
+  -Infinity,
+  -0,
+  -1,
+  101,
+  150,
+  1e308,
+  -1e308,
+);
+
+/** Values of the wrong type for most fields, plus out-of-range and non-finite numbers. */
+const WRONG_TYPE_VALUES: readonly unknown[] = [undefined, null, true, false, '', 'abc', '42'];
+
+const wrongTypeArb: fc.Arbitrary<unknown> = fc.oneof(
+  fc.constantFrom(...WRONG_TYPE_VALUES),
+  badNumberArb,
+  fc.double(),
+  fc.string(),
+  fc.array(fc.integer(), { maxLength: 3 }),
+  fc.constant(null).map(() => ({})),
+);
+
+const STATE_FIELDS = ['version', 'signal', 'settledAtMs', 'tabs', 'focus', 'settings'] as const;
+const SETTINGS_FLAGS = ['demoMode', 'calmEffects', 'muteEffectsSound'] as const;
+const BAD_TAB_KEYS = [
+  '-1',
+  '1.5',
+  'abc',
+  '01',
+  '007',
+  '',
+  ' 7',
+  '7 ',
+  '1e3',
+  'NaN',
+  'Infinity',
+  '9007199254740993',
+  '__proto__',
+  'constructor',
+] as const;
+
+const BAD_CONTEXTS: readonly unknown[] = ['away', 'untracked', 'PASSIVE', '', 1, null];
+const ANY_STATUSES: readonly unknown[] = [
+  'running',
+  'completed',
+  'abandoned',
+  'paused',
+  'RUNNING',
+  '',
+  3,
+];
+const BAD_OVERRIDES: readonly unknown[] = [
+  { loudness: 3 },
+  { passiveDrainPerMinute: 1.5 },
+  { passiveDrainPerMinute: 2, intentionalDrainPerMinute: 2 },
+  { demoMultiplier: 0 },
+];
+
+const badTabEntryArb: fc.Arbitrary<unknown> = fc.oneof(
+  wrongTypeArb,
+  fc.record({
+    context: fc.constantFrom(...BAD_CONTEXTS),
+    lastReportMs: fc.double(),
+  }),
+  fc.record({
+    context: fc.constantFrom('passive', 'intentional'),
+    lastReportMs: fc.oneof(badNumberArb, wrongTypeArb),
+  }),
+);
+
+const badFocusArb: fc.Arbitrary<unknown> = fc.oneof(
+  wrongTypeArb,
+  fc.record({
+    status: fc.constantFrom(...ANY_STATUSES),
+    startedAtMs: fc.oneof(timeMsArb, badNumberArb, wrongTypeArb),
+    lengthMs: fc.oneof(fc.constantFrom(0, -0, -1, 1_500_000), badNumberArb, wrongTypeArb),
+  }),
+);
+
+const badOverridesArb: fc.Arbitrary<unknown> = fc.oneof(
+  wrongTypeArb,
+  fc.constantFrom(...BAD_OVERRIDES),
+  fc
+    .record({ field: fc.constantFrom(...CONFIG_KEYS), value: wrongTypeArb })
+    .map(({ field, value }) => ({ [field]: value })),
+  validRateOverridesArb.map((overrides) => ({ ...overrides, extraField: 1 })),
+);
+
+/**
+ * Any value repairState may meet: non-objects, arbitrary values, valid states
+ * with one field replaced by a wrong type or a bad number, extra fields and a
+ * different version, bad tab keys, bad and future Tab_Entries, bad focus
+ * sessions, non-boolean flags and invalid overrides.
+ */
+export const junkValueArb: fc.Arbitrary<unknown> = fc.oneof(
+  fc.anything(),
+  wrongTypeArb,
+  fc
+    .record({
+      state: storedStateArb,
+      field: fc.constantFrom(...STATE_FIELDS),
+      junk: wrongTypeArb,
+    })
+    .map(({ state, field, junk }) => ({ ...state, [field]: junk })),
+  fc
+    .record({
+      state: storedStateArb,
+      field: fc.constantFrom('signal', 'settledAtMs'),
+      junk: badNumberArb,
+    })
+    .map(({ state, field, junk }) => ({ ...state, [field]: junk })),
+  fc
+    .record({ state: storedStateArb, extra: fc.string(), junk: fc.anything() })
+    .map(({ state, extra, junk }) => ({ ...state, version: 2, [extra]: junk })),
+  fc
+    .record({ state: storedStateArb, key: fc.constantFrom(...BAD_TAB_KEYS) })
+    .map(({ state, key }) => ({
+      ...state,
+      tabs: { ...state.tabs, [key]: { context: 'passive', lastReportMs: state.settledAtMs } },
+    })),
+  fc
+    .record({ state: storedStateArb, id: fc.nat(), entry: badTabEntryArb })
+    .map(({ state, id, entry }) => ({ ...state, tabs: { ...state.tabs, [String(id)]: entry } })),
+  fc
+    .record({
+      state: storedStateArb,
+      id: fc.nat(),
+      aheadMs: fc.double({ min: 1, max: WEEK_MS, noNaN: true }),
+    })
+    .map(({ state, id, aheadMs }) => ({
+      ...state,
+      tabs: {
+        ...state.tabs,
+        [String(id)]: { context: 'intentional', lastReportMs: state.settledAtMs + aheadMs },
+      },
+    })),
+  fc
+    .record({ state: storedStateArb, focus: badFocusArb })
+    .map(({ state, focus }) => ({ ...state, focus })),
+  fc
+    .record({
+      state: storedStateArb,
+      flag: fc.constantFrom(...SETTINGS_FLAGS),
+      junk: wrongTypeArb,
+    })
+    .map(({ state, flag, junk }) => ({
+      ...state,
+      settings: { ...state.settings, [flag]: junk },
+    })),
+  fc
+    .record({ state: storedStateArb, overrides: badOverridesArb })
+    .map(({ state, overrides }) => ({
+      ...state,
+      settings: { ...state.settings, rateOverrides: overrides },
+    })),
+);
+
+/**
+ * Any clock reading: realistic and wide finite values (so against a state from
+ * storedStateArb it is often a backward jump), NaN and both infinities.
+ */
+export const clockArb: fc.Arbitrary<number> = fc.oneof(
+  timeMsArb,
+  fc.double(),
+  fc.constantFrom(NaN, Infinity, -Infinity, 0, -1, Number.MAX_VALUE, -Number.MAX_VALUE),
+);
+
+/**
+ * A clock reading relative to a base time: unchanged, a little or a lot later,
+ * a backward jump of up to a week, or not finite.
+ */
+export function clockNearArb(baseMs: number): fc.Arbitrary<number> {
+  return fc.oneof(
+    fc.constant(baseMs),
+    fc.double({ min: 0, max: 120_000, noNaN: true }).map((deltaMs) => baseMs + deltaMs),
+    fc.double({ min: 0, max: 2 * WEEK_MS, noNaN: true }).map((deltaMs) => baseMs + deltaMs),
+    fc.double({ min: 0, max: WEEK_MS, noNaN: true }).map((deltaMs) => baseMs - deltaMs),
+    fc.constantFrom(NaN, Infinity, -Infinity),
+  );
+}

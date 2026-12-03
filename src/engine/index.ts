@@ -31,4 +31,15 @@ export {
   type AntennaState,
   type AntennaUse,
 } from './antenna';
+export {
+  STATE_VERSION,
+  activeConfig,
+  freshState,
+  repairState,
+  type RateOverrides,
+  type Settings,
+  type StoredState,
+  type TabEntry,
+} from './state';
+export { HEARTBEAT_MS, STALE_LIMIT_MS, combinedContextAt, effectiveTime, settle } from './settle';
 export { STAGE_THRESHOLDS, stageForSignal, type Stage } from '../content/shared/stages';
