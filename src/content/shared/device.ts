@@ -693,7 +693,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   );
   let lamp: HTMLDivElement | null = null;
   let bars: Bars | null = null;
-  const handset: HandsetParts | null = null;
+  let handset: HandsetParts | null = null;
   if (kind === 'tv') {
     const lampRing = decor(doc, 'br-lamp-ring');
     lamp = decor(doc, 'br-lamp');

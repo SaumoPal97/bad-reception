@@ -41,10 +41,10 @@ describe('confineIndicator (try-it-page task 26.2)', () => {
     expect(placeFor({ left: 40, top: 725, width: 280, height: 420 })).toBeNull();
   });
 
-  it('keeps it inside a screen cut by the top of the viewport, without the step-up', () => {
-    // 26 px of the screen show at the top. The plate is clamped flush with the viewport's
-    // top, so it fits, but a 2 px step-up would leave the viewport and the screen.
-    const feed: Box = { left: 40, top: -394, width: 280, height: 420 };
+  it('keeps it inside a screen cut by the top of the viewport', () => {
+    // 40 px of the screen show at the top. The plate sits LAYOUT_MARGIN (8 px) below the
+    // visible top and is 20 px tall, so it ends at 28 px and fits.
+    const feed: Box = { left: 40, top: -380, width: 280, height: 420 };
     const placed = placeFor(feed);
     expect(placed).not.toBeNull();
     if (placed === null) return;
@@ -54,6 +54,25 @@ describe('confineIndicator (try-it-page task 26.2)', () => {
     expect(placed.top).toBeGreaterThanOrEqual(area.top);
     expect(placed.top + INDICATOR_HEIGHT).toBeLessThanOrEqual(area.top + area.height);
     expect(placed.top - placed.lift).toBeGreaterThanOrEqual(area.top);
+  });
+
+  it('shows it when the visible part is exactly as tall as the margin and the plate', () => {
+    // 28 px = 8 px margin + 20 px plate: the plate's bottom edge touches the screen's.
+    const placed = placeFor({ left: 40, top: -392, width: 280, height: 420 });
+    expect(placed).toEqual({ left: 320 - 8 - INDICATOR_WIDTH, top: 8, lift: RAISE_PX });
+  });
+
+  it('hides it when the visible part is too short for the margin and the plate', () => {
+    // 26 px show at the top. The plate would run from 8 to 28 px, 2 px past the screen, and
+    // the placement does not move it up against the margin, so it is hidden.
+    expect(placeFor({ left: 40, top: -394, width: 280, height: 420 })).toBeNull();
+  });
+
+  it('drops the step-up when it would leave the visible part of the screen', () => {
+    // 21 px of the screen show at the bottom. The plate is clamped to the viewport's bottom
+    // (720 to 740 px) and fits, but stepping up 2 px would leave the screen at 719 px.
+    const placed = placeFor({ left: 40, top: 719, width: 280, height: 420 });
+    expect(placed).toEqual({ left: 320 - 8 - INDICATOR_WIDTH, top: 720, lift: 0 });
   });
 
   it('leaves the placement alone with no Feed_Region (the viewport is the anchor)', () => {

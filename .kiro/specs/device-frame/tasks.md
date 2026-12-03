@@ -109,6 +109,11 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - Example tests in `tests/content/shared/handset-layout.test.ts` and a property test in `handset-layout.property.test.ts`. The Frame_Layout properties are unchanged.
   - _Requirements: 2.1 to 2.5, 3.1 to 3.4_
 
+- [x] 29. Follow-up: fix the two operator failures after tasks 26.1, 26.2 and 28
+  - `tests/content/phone/confine.test.ts`: the example with a 26 px visible part expected a plate that cannot fit (8 px margin + 20 px plate = 28 px), so `confineIndicator` was right to hide it. Replace it with a 40 px example, add the 28 px exact fit, the 26 px too-small case and the dropped step-up case as their own examples.
+  - `src/content/shared/device.ts`: declare `handset` with `let`, as the phone branch assigns it (TS2588).
+  - _Requirements: 2.1 to 2.5, 3.1 to 3.4_
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
