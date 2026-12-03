@@ -1,0 +1,108 @@
+# Implementation Plan
+
+## Overview
+
+Pure modules first (Frame_Layout, the off-air logic) with their property tests, then the Device DOM module, the Phone_Renderer option and the hook wiring, then the scans, the fixture, the changes to other specs and the small items. The operator tasks at the end stay open for the operator.
+
+## Tasks
+
+- [x] 1. Implement the Frame_Layout
+  - Create `src/content/shared/frame-layout.ts` with `DeviceKind`, `StripSizes`, `FRAME_STRIPS`, `MIN_FULL_FRAME`, `MIN_SCREEN_SHARE_FULL`, `MIN_SCREEN_SHARE_EDGE`, `FrameLayout`, `frameLayout` and `bareLayout`, as in the design. Doc comment with invariants on every export.
+  - Example tests in `tests/content/shared/frame-layout.test.ts`: 1280 × 800 TV gives the Screen `{16, 16, 1248, 728}`; 480 × 360 phone gives `{10, 28, 460, 276}`; a 100 × 60 TV window shrinks the strips; a NaN viewport counts as 1 × 1.
+  - _Requirements: 1.1 to 1.6_
+
+- [x] 2. Write property test for the Frame_Layout (Property 1)
+  - Create `tests/content/shared/frame-layout.property.test.ts`.
+  - **Property 1: The Screen fits the window**
+  - **Validates: Requirements 1.1 to 1.6**
+
+- [x] 3. Implement the off-air logic
+  - Create `src/content/shared/off-air.ts` with `LAMP_MIN`, `lampLevel`, `isBlocked`, `DeviceInput`, `DeviceView`, `deviceView`, `FILTERED_EVENTS`, `swallowsEvent`, `preventsEvent`, `KeyFacts`, `preventsKey`, `MediaFacts`, `isPlaying`, `planPause` and `planResume`, as in the design.
+  - Example tests in `tests/content/shared/off-air.test.ts`.
+  - _Requirements: 2.3, 3.2, 6.1 to 6.4, 7.1, 7.2, 8.1 to 8.3_
+
+- [x] 4. Write property test for the block decision (Property 2)
+  - In `tests/content/shared/off-air.property.test.ts`.
+  - **Property 2: Blocked exactly at a displayed zero with no Burst**
+  - **Validates: Requirements 6.1, 6.3, 6.4, 10.1**
+
+- [x] 5. Write property test for the cover and the Input_Filter (Property 3)
+  - **Property 3: The cover and the Input_Filter follow the block**
+  - **Validates: Requirements 6.2, 7.1 to 7.4**
+
+- [x] 6. Write property test for media pausing (Property 4)
+  - **Property 4: Pausing and resuming media is exact**
+  - **Validates: Requirements 8.1 to 8.3**
+
+- [x] 7. Write property test for the frame and its lamp (Property 5)
+  - **Property 5: The frame is always there and its lamp dims with the signal**
+  - **Validates: Requirements 2.3, 3.2, 4.1**
+
+- [x] 8. Add the off-air Messages
+  - In `src/content/shared/messages.ts` add `MAKER_BADGE` ("BAD RECEPTION"), `OFF_AIR_TV_LINE` ("BACK ON AIR AFTER A BREAK"), `OFF_AIR_PHONE_LINE` ("NO SERVICE - TRY AGAIN LATER") and `OFF_AIR_ANNOUNCEMENT`, and list them in `MESSAGES` so the Bitmap_Font property covers them.
+  - _Requirements: 9.1, 9.2_
+
+- [x] 9. Implement the Device frame host with the TV_Cabinet and the Handset
+  - Create `src/content/shared/device.ts` with `DeviceOptions`, `DeviceHandle` and `mountDevice`: the frame host, the strips placed from `frameLayout` (or `bareLayout`), the rounded corner pieces, the TV_Cabinet and Handset drawings, the badge, the lamp, the bars and both Own_Controls with their use rules.
+  - _Requirements: 2.1 to 2.5, 3.1 to 3.4, 4.1 to 4.5_
+
+- [x] 10. Add the Off_Air_Cover, the off-air line and the announcement
+  - In `device.ts`: the cover host under the treatment, the Bitmap_Font line plate and the once-per-block live region.
+  - _Requirements: 6.2, 9.1 to 9.3_
+
+- [x] 11. Add the Input_Filter, media pausing and fullscreen exit
+  - In `device.ts`: capture listeners from `FILTERED_EVENTS`, `planPause`/`planResume`, the capture `play` listener, `exitFullscreen`, and teardown that lifts the block.
+  - _Requirements: 7.1 to 7.4, 8.1 to 8.4, 9.4_
+
+- [x] 12. Add the `screen` option to the Phone_Renderer
+  - `PhoneRendererOptions.screen` in `renderer-types.ts`; use it in the read phase of `src/content/phone/renderer.ts`.
+  - _Requirements: 5.3, 5.4_
+
+- [x] 13. Wire the Device into the Effects_Hook
+  - In `src/content/shared/mount.ts`: `createEffectsHook(options)`, `mountEffects`, the Device per Mode, the Whole_Screen_Treatment on every YouTube page plus the player renderer on watch and Shorts, the phone renderer over the Screen with no avoid boxes, `showControl: false` while the frame is on, Device updates from frames and notifications, and fail-open teardown.
+  - _Requirements: 4.1, 5.1 to 5.3, 6.3, 10.1_
+
+- [x] 14. Update the source scans and lint lists
+  - Add the new files to `tests/content/effects-scan.test.ts`, allow `.pause(`, `.play(` and event cancelling in `device.ts` only (besides the two renderer controls), and add the two pure modules to the pure-module ESLint block and `tests/content/purity.test.ts`.
+  - _Requirements: 4.2, 4.5, 9.4_
+
+- [x] 15. Add `view=window` to the browser-check fixture
+  - `tests/browser/fixture/params.ts`, `fixture.ts` and `tests/browser/params.test.ts`.
+  - _Requirements: 10.3_
+
+- [x] 16. Amend the reception-effects spec and its tests
+  - Change, where they stand, the requirements, design text and tests that state the old rules, pointing to this spec.
+  - _Requirements: 10.5_
+
+- [x] 17. Change the popup and try-it wording and the try-it spec
+  - The popup's zero-signal Activity_Text, its requirement and test; the try-it spec's wording about blocking, "judge" to "visitor", the footer line, and the note that the page mounts the renderers directly (any hook use passes both Device options as false).
+  - _Requirements: 10.2, 10.4_
+
+- [x] 18. Remove every mention of a contest, a hackathon, the event's name, judges or a submission
+  - Across `.kiro/`, `src/`, `tests/`, `scripts/` and the try-it page.
+  - _Requirements: 10.8_
+
+- [x] 19. Make Property 14 cheaper without weakening it
+  - `tests/content/shared/effects-model.property.test.ts`.
+  - _Requirements: 10.7_
+
+- [x] 20. Keep the popup's height free
+  - Check `src/popup/popup.css` and add `tests/popup/popup-css.test.ts`.
+  - _Requirements: 10.6_
+
+- [x] 21. Checkpoint - Static review of the device-frame changes
+  - Re-read every changed file for imports, strict types, the scans and lint rules. Record the result in `docs/build-log.md`.
+
+- [ ] 22. Operator verification: `npm test` passes
+- [ ] 23. Operator verification: `npm run lint` passes
+- [ ] 24. Operator verification: `npm run build` passes, with the dist check
+- [ ] 25. Operator verification: `npm run build:demo` passes, or reports only what the try-it page's own open tasks leave missing
+- [ ] 26. Operator verification: screenshots of the frame at each stage on the fixture
+  - `npm run fixture:serve`, then `?mode=tv&view=window&signal=S` and `?mode=phone&view=window&signal=S` for S = 90, 70, 50, 30, 10, 0, plus `calm=1` at 50 and 0. Check: the frame at every stage, the page untouched inside the Screen at 90, the effects over the whole Screen, the lamp dimming, the bars, the opaque test card and No Service at 0 with the off-air line, and that the page under the cover takes no clicks, wheel or keys while the antenna and raise-phone controls still work.
+- [ ] 27. Operator verification: real YouTube and Instagram
+  - Load `dist/` in Chrome. On YouTube home, watch (also fullscreen) and Shorts, and on a logged-in Instagram feed: the frame at full signal, the whole-screen effects, and at signal 0 (demo mode slider) the block: no clicks, scrolling or keys reach the site, the video pauses and resumes after a burst or when signal returns, fullscreen is left, and closing the tab and browser shortcuts work.
+
+## Notes
+
+- Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
+- Tasks 22 to 27 are for the operator and stay unticked.
