@@ -2429,3 +2429,11 @@
 - Counterexamples from fast-check: none recorded. No test has been run in this session (file read and write tools only); the hooks run them after each task, and their results were not visible here.
 - Other deviations: none beyond those listed.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 19 (Set REPO_URL and TRY_IT_URL).
+- Built: in one change, `REPO_URL` in `src/demo/links.ts` is `https://github.com/SaumoPal97/bad-reception` and `TRY_IT_URL` in `src/popup/try-it.ts` is `https://saumopal97.github.io/bad-reception/`, as the owner named them. Nothing else changed. By reading: `isRepoUrl` accepts the address (owner of letters and digits, repository of letters and a hyphen), `pagesUrlFor` gives the TRY_IT_URL above, `readRepoUrl` matches the single `export const REPO_URL = '…';` line, and `tests/demo/links.test.ts`, `tests/scripts/demo-check.test.ts` and `tests/popup/try-it.test.ts` accept the new values. The page now shows the Source_Link, and the popup shows its Try_It_Link.
+- Still for the operator: turn on GitHub Pages with the source "GitHub Actions" in the repository settings.
+- Counterexamples and bugs: None found by reading. Not run (file tools only).
+- Kiro features used: specs, steering files, hooks.

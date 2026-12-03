@@ -300,7 +300,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Append an entry to `docs/build-log.md` for the completed task groups, in the format of the existing entries: what was added; the one change to `scripts/dist-check.mjs`; whether `src/popup/try-it.ts` was created here or already existed from popup task 7; the decisions this plan took beyond the design (`page-controller.ts`, `pictureKindAt` and `PICTURE_WAIT_MS` in `draw-gate.ts`, `pickSeeds`, renderer mount functions passed as parameters, `headlineScale`, `HOW_IT_WORKS_FACTS`, the decay note kept out of `index.html`, `isValidRepoUrl` exported from the Demo_Check, `scripts/demo-config.mjs`, `tests/demo/fake-env.ts`, `PAGE_PALETTE` declared with `as const satisfies`, `PhotoKind` defined in `feed-data.ts`, and no automated test running the full Demo_Build); the action versions chosen for the Pages_Workflow; the reviewer's findings; the brand-name check result once the operator reports it; any counterexamples fast-check found; and any other deviation from this spec.
   - _Requirements: 21.5_
 
-- [ ] 19. Set REPO_URL and TRY_IT_URL
+- [x] 19. Set REPO_URL and TRY_IT_URL
   - Blocked until the operator names the GitHub owner and repository. Do not guess them.
   - In one change, set `REPO_URL` in `src/demo/links.ts` to `https://github.com/<owner>/<repo>` and `TRY_IT_URL` in `src/popup/try-it.ts` to `https://<owner in lower case>.github.io/<repo>/`. Change nothing else. `tests/demo/links.test.ts` and Property 11 must still pass, and `readRepoUrl` must read the new value.
   - The operator also turns on GitHub Pages with the source "GitHub Actions" in the repository settings (a one-time manual setting, not code).

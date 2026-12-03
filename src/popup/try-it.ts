@@ -8,4 +8,4 @@
  * Invariants: either `''` or an absolute URL whose scheme is `https:` (Requirement 13.3).
  * It is only ever used as a link's `href`; the popup never fetches it (Requirement 13.4).
  */
-export const TRY_IT_URL: string = '';
+export const TRY_IT_URL: string = 'https://saumopal97.github.io/bad-reception/';

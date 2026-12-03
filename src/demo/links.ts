@@ -8,7 +8,7 @@
  * (Requirement 5.2). The Demo_Build reads this line as text, so it stays a single
  * `export const REPO_URL = '…';` line.
  */
-export const REPO_URL = '';
+export const REPO_URL = 'https://github.com/SaumoPal97/bad-reception';
 
 /** The fixed start of every non-empty REPO_URL. */
 const REPO_PREFIX = 'https://github.com/';
