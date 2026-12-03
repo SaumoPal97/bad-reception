@@ -2367,3 +2367,13 @@
 - Decisions beyond the spec: the mounts take small target records (`TvTarget`, `PhoneTarget`) instead of `PageNodes` and the Broadcast, and return a `MountedDevice` (`handle` and `model()`), so the tests can read each Device's model without a DOM.
 - Counterexamples and bugs: None found by reading. Not run (file tools only).
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 13.7 (Implement the page controller).
+- Built: `src/demo/page-controller.ts` with `createPageController(inputs)`, `PageWriter`, `BroadcastPort`, `ControllerInputs` and `PageController`. It holds the state from the design's `main.ts` steps 3, 5, 6 and 7: `viewFor` (one `pageModel` and one clock step per timestamp, cached; a `done` sample ends the Playback at 100), `step` (apply, Stage_Announcer, Broadcast frame and mute, waking every renderer handle when the Live_Reading, Calm_Flag or mute setting changed) and the handlers `onSlider`, `onDecay`, `onCalm`, `onSound`, `onReducedMotion` and `onHidden`. It also exposes `state()` and `clockMs()` for tests. `tests/demo/page-controller.test.ts` covers the task's example list.
+- Decisions beyond the spec:
+  - The page loop keeps running while a Broadcast exists, calm or not. The design's keep-running rule stops it in calm mode, but its draw-gate note asks for the still frame to be repainted once a second so the captured stream keeps delivering frames; both cannot hold, and the repaint is what keeps the TV's picture current.
+  - The controller takes a `requestStep` input (the page loop's `wake`), because the loop is started after the controller and needs its `step`.
+- Counterexamples and bugs: None found by reading. Not run (file tools only).
+- Kiro features used: specs, steering files, hooks.
