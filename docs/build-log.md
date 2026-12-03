@@ -2343,3 +2343,11 @@
   - The Signal_Panel also shows five reception bars and the number beside the Stage_Name, all `aria-hidden`, and the TV's lamp dims with the Shown_Signal (`lampOpacity`). These sit outside the screens, so Requirement 18.6 still holds.
 - Counterexamples and bugs: None found by reading. Not run (file tools only).
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 13.4 (Implement the Broadcast).
+- Built: `src/demo/broadcast.ts` with `Broadcast`, `startBroadcast(doc, slot)` and `BROADCAST_VOLUME` (0.5). A detached 640 × 480 canvas is painted at once with the calm still frame. `captureStream(30)` is tried in try/catch, and on success a muted, `playsInline`, `autoplay`, `aria-hidden` video at volume 0.5 shows the stream in the slot, with `play()` called once and its rejection caught. While pending, each page frame asks `pictureKindAt`, with the wait counted from the first frame time. On `canvas` the video is removed, its tracks are stopped and the canvas goes in the slot. `frame` paints `sceneAt(calm ? CALM_SCENE_MS : floor(nowMs))` when `shouldDrawBroadcast` allows. `setMuted` changes only `muted`.
+- Decisions beyond the spec: the Broadcast also repaints on the first frame after the Calm_Flag changes, so turning calm on shows the still frame at once instead of up to 33 ms later, and turning it off restarts the motion at once. This adds at most one paint per frame.
+- Counterexamples and bugs: None found by reading. Not run (file tools only); the capture and fallback paths need the browser check.
+- Kiro features used: specs, steering files, hooks.

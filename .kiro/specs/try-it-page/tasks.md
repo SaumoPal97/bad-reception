@@ -235,7 +235,7 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
   - Doc comment on every public function stating its invariants.
   - _Requirements: 3.1, 3.2, 3.7, 4.2, 4.6, 5.3, 5.4, 7.1, 7.7, 9.4, 12.6, 13.5, 14.3, 14.4, 14.5, 15.1, 15.6, 15.7, 16.1, 16.3, 16.5, 18.6, 21.4, 21.5_
 
-- [ ] 13.4 Implement the Broadcast
+- [x] 13.4 Implement the Broadcast
   - Create `src/demo/broadcast.ts` with `Broadcast` and `startBroadcast(doc, slot)`, as in the design: a detached 640 × 480 Broadcast_Canvas painted at once; `captureStream(30)` inside `try`/`catch`; on success a Broadcast_Video in `slot` (`muted`, `defaultMuted`, `playsInline`, `autoplay`, volume 0.5, `aria-hidden="true"`, `srcObject` the stream) and `play()` with its rejection caught; the Picture_Source chosen with `pictureKindAt`, counting `waitedMs` on page-frame timestamps; on `canvas` the video removed and the canvas placed in `slot`, `aria-hidden`. `frame(nowMs, calm)` paints `sceneAt(calm ? CALM_SCENE_MS : floor(nowMs))` when `shouldDrawBroadcast` allows. `setMuted` sets `muted` only; the volume stays 0.5. Nothing plays, pauses or seeks the video afterwards.
   - Doc comment on every public function stating its invariants.
   - _Requirements: 10.1, 10.9, 10.10, 10.11, 10.12, 14.6, 15.2, 15.3, 15.4, 15.5, 16.3, 19.1, 20.4_
