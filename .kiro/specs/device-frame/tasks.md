@@ -114,7 +114,33 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - `src/content/shared/device.ts`: declare `handset` with `let`, as the phone branch assigns it (TS2588).
   - _Requirements: 2.1 to 2.5, 3.1 to 3.4_
 
+- [x] 30. Follow-up: lay out a phone-sized Handset (pure)
+  - Product owner finding: on a real wide window the handset stretched around a 1500 px window looks wrong; it must be the size and shape of a phone, with the site showing only inside a phone-sized screen.
+  - In `src/content/shared/frame-layout.ts` add `HandsetSite`, `ScreenLimits`, `HANDSET_SCREEN_LIMITS`, `HANDSET_DEFAULT_SCREEN_WIDTH`, `HANDSET_MIN_KEYPAD_SCREEN`, `HANDSET_BODY`, `HANDSET_DECK`, `DeckKind`, `HandsetPartBoxes`, `HandsetFrame` and `handsetFrame`, as in the design. `frameLayout`, `bareLayout` and `handsetLayout` are unchanged.
+  - Example tests in `tests/content/shared/handset-frame.test.ts` (the operator's three measured columns at 1512 × 758, no column, a short window, a narrow window, a 1 × 1 window); Properties 6 and 7 in `handset-frame.property.test.ts`.
+  - _Requirements: 11.1 to 11.8_
+
+- [ ] 31. Follow-up: add the Column_Settle reducer (pure)
+  - Create `src/content/shared/column-settle.ts` as in the design; add it to the effects scan, the purity test and the pure-module ESLint block.
+  - Example tests in `tests/content/shared/column-settle.test.ts`; Property 8 in `column-settle.property.test.ts`.
+  - _Requirements: 12.3, 12.4_
+
+- [ ] 32. Follow-up: add the Main_Column finder
+  - `pickMainColumn` and `findMainColumn` in `src/content/shared/selectors.ts`, with example tests for `pickMainColumn` in `tests/content/shared/main-column.test.ts`.
+  - _Requirements: 12.1_
+
+- [ ] 33. Follow-up: draw the phone-sized Handset with its Backdrop
+  - In `src/content/shared/device.ts`: `DeviceOptions.handset`, the layout from `handsetFrame`, the Backdrop pieces, the rounded shell, the full Keypad_Deck and the Deck_Strip from one set of part elements, the wheel and touch guard, `screen()` from the current layout, and the measuring and settling of the Main_Column with its timer, MutationObserver and listeners, all removed on teardown. The TV_Cabinet is unchanged.
+  - _Requirements: 3.1, 4.3, 5.3, 11.9, 12.2 to 12.4_
+
+- [ ] 34. Follow-up: wire the Main_Column into the hook and the fixture
+  - `src/content/shared/mount.ts` passes `handset` with the site's limits and `findMainColumn` to the phone Device. The fixture's `mode=phone&view=window` passes the X limits and the feed column's box.
+  - _Requirements: 10.3, 12.1, 12.2_
+
+- [ ] 35. Operator verification: the phone-sized Handset in a browser
+  - `?mode=phone&view=window&signal=S` on the fixture for S = 100, 50, 10 and 0, at 1512 × 758, 1280 × 800, 800 × 500 and 360 × 740; then logged-in instagram.com home and /reels and x.com home at 1512 × 758. Check: the Handset over the column at its measured width, the Backdrop opaque and inert (no clicks or wheel scrolling from it), the site usable inside the Screen above zero, every phone treatment and the No Service cover inside the Screen, the Handset staying still while the feed loads and moving once after navigation, the Deck_Strip on a short window, and no overlap at any size.
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
-- Tasks 22 to 27 are for the operator and stay unticked.
+- Tasks 22 to 27 and 35 are for the operator and stay unticked until the operator has run them.

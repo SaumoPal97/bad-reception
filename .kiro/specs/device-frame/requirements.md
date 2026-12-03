@@ -4,7 +4,7 @@
 
 The product owner tried the extension on real YouTube and Instagram and changed the direction (see `product.md`, `effects-style.md` and `accessibility.md`). Two things change:
 
-1. A device is drawn around the whole browser window on every page of a tracked site, at every stage including full signal: an old television cabinet on YouTube, an old handset on Instagram and X. The effects now cover the whole area inside it, not parts of the page.
+1. A device is drawn on every page of a tracked site, at every stage including full signal: an old television cabinet around the whole browser window on YouTube, and on Instagram and X a phone-sized handset over the site's main column, with the rest of the window covered by a dark backdrop. The effects now cover the whole screen of the device, not parts of the page.
 2. At signal 0 the site is off the air and blocked: the screen is opaque, the site gets no input, its media is paused, until signal returns or an antenna or raise-phone burst runs.
 
 This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the Device module beside it. The renderers from the `reception-effects` spec are reused as they are, with one new option on the Phone_Renderer. The try-it page mounts the renderers directly and is not affected. The rules in `reception-effects` that said nothing is ever blocked, that overlays never take pointer events, that the page's navigation and controls are never covered and that audio is never stopped are amended where they stand, pointing here.
@@ -13,10 +13,15 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 
 - **Device**: the TV_Cabinet or the Handset, drawn by `src/content/shared/device.ts`.
 - **TV_Cabinet**: the old television drawn around the window on YouTube.
-- **Handset**: the old mobile phone drawn around the window on Instagram and X.
-- **Frame_Strips**: the four parts of the Device around the Screen: top, bottom, left and right.
-- **Screen**: the area of the viewport inside the Frame_Strips, from `frameLayout`. The site shows through it at its normal size.
-- **Frame_Layout**: the pure function `frameLayout(kind, viewport)` in `src/content/shared/frame-layout.ts`.
+- **Handset**: the old, phone-sized candy-bar mobile phone drawn over the Main_Column on Instagram and X (Requirement 11). Before task 30 it was drawn around the whole window.
+- **Frame_Strips**: the four parts of the Device around the Screen: top, bottom, left and right. On the Handset they are the part of the body above the Screen, the Keypad_Deck below it, and the two sides.
+- **Screen**: the area inside the Frame_Strips, from `frameLayout` (TV) or `handsetFrame` (Handset). The site shows through it at its normal size. On the Handset it is a phone-sized window over the Main_Column.
+- **Frame_Layout**: the pure function `frameLayout(kind, viewport)` in `src/content/shared/frame-layout.ts`. It lays out the TV_Cabinet.
+- **Handset_Layout**: the pure function `handsetFrame(viewport, column, limits, badge)` in the same module: the Handset's body, Screen, Frame_Strips, parts and Backdrop.
+- **Main_Column**: the box of the site's main content column, from `findMainColumn` in the Selector_Module (Requirement 12).
+- **Backdrop**: the plain, very dark, opaque cover over every part of the window outside the Handset's body.
+- **Keypad_Deck**: the Handset's bottom strip: the full deck (two soft keys, a D-pad, a 4 × 3 keypad and the Raise_Phone_Control) or, on a short window, the Deck_Strip of task 28 (soft keys, D-pad, one row of twelve keys and the control).
+- **Column_Settle**: the pure reducer `settleColumn` in `src/content/shared/column-settle.ts` that decides when the Handset follows a moved Main_Column.
 - **Whole_Screen_Treatment**: the TV_Renderer's Viewport_Screen treatment, or the Phone_Renderer's feed layers, fitted to the whole Screen.
 - **Displayed_Signal**: the signal of the Displayed_Reading from `modelFrame` (reception-effects).
 - **Burst**: an antenna or raise-phone burst; running while `modelFrame`'s phase is `burst`.
@@ -38,7 +43,9 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 - **Fail open.** If the hook or the Device throws, every renderer, the Device and the block are torn down, so an error can never leave the site stuck behind a cover.
 - **Two TV renderers on watch and Shorts pages.** The Whole_Screen_Treatment covers the whole Screen on every YouTube page; on watch and Shorts pages the player renderer stays underneath, drawing the degraded picture inside the player (also in fullscreen).
 - **Keys.** While Blocked, key events that do not come from an Own_Control are stopped in the capture phase. Their default is prevented only for keys that would act on the page (Enter, Space, arrows, Page Up and Down, Home, End, Backspace and printable characters) and only with no Ctrl, Alt or Meta held. Tab, Escape and function keys keep their defaults, so focus can reach our controls and browser shortcuts are untouched.
-- **Frame and screen strip sizes.** TV: 16 px top and sides, 56 px bottom. Handset: 10 px sides, 28 px top, 56 px bottom. On a window smaller than the strips allow, the strips shrink so the Screen keeps at least half of each dimension.
+- **Frame and screen strip sizes.** TV: 16 px top and sides, 56 px bottom. On a window smaller than the strips allow, the strips shrink so the Screen keeps at least half of each dimension. The Handset's sizes are in Requirement 11 (task 30); its old window-wide strips (10 px sides, 28 px top, 56 px bottom) survive only as the 56 px Deck_Strip.
+- **The Handset goes to the content (task 30).** The page is never rescaled or restyled, so the Handset is placed over the Main_Column, which the operator measured on the real sites at 1512 × 758: Instagram home posts (`main article`) 470 px wide at x = 330, Instagram Reels' visible `main video` 406 × 726 centred, and X's `[data-testid="primaryColumn"]` 600 px wide at x = 399. Only the column's horizontal extent is used: the Screen is as tall as the window allows.
+- **Settling (task 30).** The Main_Column is measured again on resize, on in-page navigation (a changed `location.href` or `popstate`) and at most every 250 ms while the page's DOM changes. The Handset moves only after the column has moved more than 8 px and then stayed within 8 px of its new place for 300 ms, so it never jitters. A move is a jump, never an animation.
 
 ## Requirements
 
@@ -47,6 +54,8 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 **User Story:** As a viewer, I want the device to frame the window without swallowing it, so that the site stays usable on any window size.
 
 #### Acceptance Criteria
+
+Since task 30 this requirement lays out the TV_Cabinet only; `frameLayout('phone', …)` is kept for its 56 px bottom strip, which is the Deck_Strip. The Handset is laid out by Requirement 11.
 
 1. THE Frame_Layout SHALL be a pure, total function of the Device kind and the viewport box, with no DOM, clock or Chrome access.
 2. THE Frame_Layout SHALL return the Screen and the four Frame_Strips, all inside the viewport, with the Screen of positive width and height for any viewport whose width and height are at least 1 px; a non-finite or smaller size SHALL count as 1 px.
@@ -73,7 +82,7 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 
 #### Acceptance Criteria
 
-1. ON every Instagram and X page the content script runs on, THE Device SHALL draw the Handset: a body edge along the sides, a top strip with an earpiece slot and the reception bars, and a bottom strip with two soft-key shapes, the maker's badge and the Raise_Phone_Control.
+1. ON every Instagram and X page the content script runs on, THE Device SHALL draw the Handset over the Main_Column as Requirements 11 and 12 say: an upright, phone-sized candy-bar body with, above the Screen, the reception bars, the maker's badge and an earpiece grille, and below it the Keypad_Deck with two soft keys, a D-pad, a 4 × 3 keypad with Bitmap_Font digits and the Raise_Phone_Control, drawn in the style of the try-it page's handset (amended by task 30).
 2. THE reception bars SHALL show `5 − stage` of the Displayed_Reading, hard-edged, with no gradient.
 3. THE Raise_Phone_Control SHALL be a native button named "Raise phone"; each activation (click, tap, Enter or Space) SHALL count one use.
 4. THE Handset SHALL be drawn with CSS and SVG built through `createElement` and `createElementNS` only, with seams and a highlight, using no real maker's marks.
@@ -86,7 +95,7 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 
 1. THE Device SHALL be present at every signal from 0 to 100, including full signal, and on every page of a tracked site, while the Classification is tracked; it SHALL be removed when the page is untracked or the content script stops.
 2. THE Device SHALL be one fixed host on `document.documentElement` with an open shadow root, above the page; every injected node SHALL be inside that shadow root.
-3. THE Frame_Strips SHALL take pointer events, so nothing under them can be clicked; the Screen area of the frame host SHALL take none.
+3. THE Frame_Strips SHALL take pointer events, so nothing under them can be clicked; the Screen area of the frame host SHALL take none. On the Handset the Backdrop SHALL take pointer events too, and a wheel or touch scroll that starts on the Backdrop or the Handset's body SHALL NOT scroll the page (task 30).
 4. AT stage 0 with no Burst, THE page inside the Screen SHALL be untouched: no treatment host is attached and the frame draws nothing inside the Screen.
 5. THE Device SHALL never remove, move or rewrite a node of the page, and SHALL never navigate or reload it.
 
@@ -98,7 +107,7 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 
 1. IN Mode `tv`, from stage 1 THE Whole_Screen_Treatment SHALL cover the entire Screen on every YouTube page, with no gap for the masthead or side guide.
 2. ON watch and Shorts pages THE player renderer SHALL keep drawing the degraded picture inside the player, underneath the Whole_Screen_Treatment.
-3. IN Mode `phone`, THE LCD treatment, the image reveal, the Searching_Panel and the No_Service_Panel SHALL cover the entire Screen; no navigation is left uncovered.
+3. IN Mode `phone`, THE LCD treatment, the image reveal, the Searching_Panel and the No_Service_Panel SHALL cover the entire Screen; no navigation is left uncovered. Since task 30 the Screen is the Handset's phone-sized screen, so every phone treatment and the Off_Air_Cover stay inside it and nothing of them is drawn on the Backdrop.
 4. THE Phone_Renderer SHALL accept an optional `screen` box getter that, when given, replaces the Feed_Region's box as the area its feed layers cover; with it left out the renderer behaves as before.
 
 ### Requirement 6: Off-air block
@@ -153,9 +162,40 @@ This spec changes the Effects_Hook (`src/content/shared/mount.ts`) and adds the 
 
 1. THE module `src/content/shared/mount.ts` SHALL export `createEffectsHook(options)` with Device_Options `windowFrame` and `offAirBlock` (both default true), and `mountEffects` SHALL equal the hook with the defaults. With `windowFrame` false the Screen is the whole viewport and the renderers show their own controls; with `offAirBlock` false the page is never Blocked.
 2. THE try-it page SHALL keep mounting the renderers directly, so it shows no window frame and no block; its spec SHALL say that any use of the hook there passes both options as false.
-3. THE browser-check fixture SHALL accept `view=window` in both modes, which mounts the Device with the Whole_Screen_Treatment over the fixture page, block included.
+3. THE browser-check fixture SHALL accept `view=window` in both modes, which mounts the Device with the Whole_Screen_Treatment over the fixture page, block included. In phone mode the Handset is placed over the fixture feed's column.
 4. THE popup and the try-it page SHALL NOT say that nothing is ever blocked; where they describe zero they SHALL say the site is off the air and blocked until signal returns.
 5. THE `reception-effects` requirements, design and tests that state the old rules (nothing blocked, overlays never take pointer events, the page's controls and navigation never covered, audio never stopped) SHALL be amended where they stand, pointing to this spec.
 6. THE popup stylesheet SHALL NOT fix the height of `html` or `body`, so Chrome can grow the popup when a session's outcome text appears.
 7. THE Property 14 test in `tests/content/shared/effects-model.property.test.ts` SHALL run well under its 5 second timeout without weakening what it checks.
 8. THE specs, code, comments and try-it page SHALL describe Bad Reception as a product in its own right; the try-it page addresses a visitor.
+
+### Requirement 11: The phone-sized Handset (task 30)
+
+**User Story:** As an Instagram or X user on a wide window, I want the handset to be the size and shape of a phone, so that it reads as a phone and not as a frame stretched around the window.
+
+#### Acceptance Criteria
+
+1. THE Handset_Layout SHALL be a pure, total function of the viewport box, the Main_Column box (or null), the Screen width limits and the badge size, with no DOM, clock or Chrome access; sizes that are not finite or below 1 count as 1 and non-finite offsets as 0, as in Requirement 1.
+2. THE Screen width SHALL be the Main_Column's width rounded to a whole pixel and limited to 360 to 480 px on Instagram and 360 to 600 px on X; with no Main_Column it SHALL be 420 px. The body SHALL be the Screen width plus a 12 px side either side.
+3. THE body SHALL stand 12 px below the window's top and end 12 px above its bottom; above the Screen it has a 44 px part with the earpiece grille centred and, under it, the reception bars' LCD window at the left and the maker's badge centred; below the Screen it has the full Keypad_Deck (162 px) whenever that leaves the Screen at least 320 px tall, and the 56 px Deck_Strip otherwise.
+4. WHEN the window is too short even for the Deck_Strip, THE margins, the top part and the Deck_Strip SHALL shrink together so that the Screen keeps at least half the window's height.
+5. WHEN the window is narrower than the body, THE body SHALL take the whole window (no margins) and the sides shrink to at most a quarter of the width each, so that no Backdrop is left.
+6. THE Screen SHALL lie inside the body and the body inside the window, both with positive width and height, and the Backdrop pieces together with the body SHALL cover the window exactly, without overlapping each other or the body.
+7. THE Screen's centre SHALL be the Main_Column's centre (within half a pixel of rounding) whenever the body fits there inside the window, and otherwise the nearest position that keeps the body inside the window; with no Main_Column it SHALL be the window's centre.
+8. THE parts SHALL not overlap one another; the full Keypad_Deck places two soft keys and a D-pad in one row with the Raise_Phone_Control at the right, and the 4 × 3 keypad under them; any part except the LCD window and the control that does not fit is left out, and from a 48 px wide window whose parts are at full size every part lies inside its strip.
+9. THE Backdrop SHALL be a plain, very dark, opaque colour, above the page and under the body, taking pointer events, hidden from screen readers, with no gradient, motion or text.
+
+### Requirement 12: Following the Main_Column (task 30)
+
+**User Story:** As an Instagram or X user, I want the handset to sit over the posts wherever the site puts them, and to stay still while the page shifts a little.
+
+#### Acceptance Criteria
+
+1. THE Selector_Module SHALL export `findMainColumn(doc, site)`: on Instagram the box of the first `main article` in the viewport, else the box of the largest visible `main video`, else null; on X the box of the first visible `[data-testid="primaryColumn"]`, else null. It reads the page only, never throws and logs nothing. The choice SHALL be made by a pure `pickMainColumn` tested in Node.
+2. THE Device SHALL measure the Main_Column when it is mounted, on `resize`, on in-page navigation (`popstate`, or a changed `location.href` seen by a later measurement request), when the document becomes visible, and at most every 250 ms while a MutationObserver on the document reports changes; it SHALL measure nothing while the document is hidden.
+3. THE Column_Settle SHALL place the first measurement at once; after that it SHALL never move the Handset for a measured column within 8 px of the placed one (left and right edges, a missing column counting as far from any box); a column more than 8 px away SHALL be placed once it has stayed within 8 px of where that run began for at least 300 ms, and the Device SHALL measure again when that time is due so it always catches up.
+4. THE Handset SHALL be laid out from the placed column only, so a column that moves and comes back within 300 ms never moves it.
+
+## Notes for task 30
+
+- The Screen is taller than it is wide where the window allows: at the operator's 1512 × 758 window the Instagram Screen is 470 × 528. X's 600 px column gives a 600 × 528 Screen; the owner's width rule (take the column's width, up to 600 px) comes first.

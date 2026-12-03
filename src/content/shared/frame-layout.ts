@@ -334,3 +334,323 @@ export function handsetLayout(top: Size, bottom: Size, badge: Size): HandsetLayo
     bottom: { control, softKeys: nav.softKeys, dpad: nav.dpad, keys },
   };
 }
+
+// ---------------------------------------------------------------------------------------
+// The phone-sized Handset over the Main_Column (device-frame task 30)
+// ---------------------------------------------------------------------------------------
+
+/** The two social sites the Handset is drawn on. */
+export type HandsetSite = 'instagram' | 'x';
+
+/** The least and most Screen width, in CSS px. */
+export interface ScreenLimits {
+  readonly min: number;
+  readonly max: number;
+}
+
+/**
+ * The Screen width limits per site (device-frame Requirement 11.2): Instagram's 470 px
+ * posts and 406 px Reels fit 360..480; X's 600 px primary column fits 360..600.
+ */
+export const HANDSET_SCREEN_LIMITS: Readonly<Record<HandsetSite, ScreenLimits>> = Object.freeze({
+  instagram: Object.freeze({ min: 360, max: 480 }),
+  x: Object.freeze({ min: 360, max: 600 }),
+});
+
+/** The Screen width with no Main_Column found. */
+export const HANDSET_DEFAULT_SCREEN_WIDTH = 420;
+
+/** The full Keypad_Deck is drawn only while it leaves the Screen at least this tall. */
+export const HANDSET_MIN_KEYPAD_SCREEN = 320;
+
+/** The Handset body's sizes, in CSS px. */
+export const HANDSET_BODY = Object.freeze({
+  /** Gap between the window's top or bottom edge and the body. */
+  margin: 12,
+  /** The body's width either side of the Screen. */
+  side: 12,
+  /** The part above the Screen: earpiece grille, then the LCD window and the badge. */
+  top: 44,
+  /** The full Keypad_Deck: nav row and 4 × 3 keypad. */
+  keypadDeck: 162,
+  /** The Deck_Strip of task 28: the phone kind's full bottom strip. */
+  stripDeck: FRAME_STRIPS.phone.bottom,
+  /** The share of the window's height the Screen always keeps. */
+  minScreenShare: 0.5,
+  /** Where the earpiece grille and the LCD row sit in the full top part. */
+  earpieceTop: 7,
+  lcdTop: 24,
+});
+
+/** The full Keypad_Deck's parts, in CSS px, relative to the deck's top-left corner. */
+export const HANDSET_DECK = Object.freeze({
+  /** Where the nav row (and the control) starts. */
+  padTop: 10,
+  navHeight: 40,
+  dpad: Object.freeze({ width: 36, height: 36 }),
+  softKey: Object.freeze({ width: 48, height: 14 }),
+  /** Gap between a soft key and the D-pad. */
+  navGap: 14,
+  key: Object.freeze({ width: 56, height: 18 }),
+  keyColumnGap: 16,
+  keyRowGap: 6,
+  keyColumns: 3,
+  /** Where the keypad's first row starts. */
+  keypadTop: 58,
+});
+
+/** Which Keypad_Deck the Handset has. */
+export type DeckKind = 'keypad' | 'strip';
+
+/** Where the Handset's parts go, in viewport coordinates. */
+export interface HandsetPartBoxes {
+  readonly lcd: Box;
+  readonly badge: Box | null;
+  readonly earpiece: Box | null;
+  /** The two soft keys, or none. */
+  readonly softKeys: readonly Box[];
+  readonly dpad: Box | null;
+  /** The twelve keys in HANDSET_KEY_CAPS order, or none. */
+  readonly keys: readonly Box[];
+  readonly control: Box;
+}
+
+/**
+ * The phone-sized Handset's layout. `top`, `bottom`, `left` and `right` are the part above
+ * the Screen, the Keypad_Deck and the two sides; `scale` is the vertical shrink (1 unless
+ * the window is too short for even the Deck_Strip).
+ */
+export interface HandsetFrame extends FrameLayout {
+  readonly body: Box;
+  /** The pieces of the window outside the body, each with a positive area. */
+  readonly backdrop: readonly Box[];
+  readonly deck: DeckKind;
+  readonly parts: HandsetPartBoxes;
+}
+
+function clampTo(value: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, value));
+}
+
+/** The column's centre and width, or null when it cannot be used. */
+function usableColumn(column: Box | null): { readonly centre: number; readonly width: number } | null {
+  if (column === null) return null;
+  const { left, width } = column;
+  if (typeof left !== 'number' || typeof width !== 'number') return null;
+  if (!Number.isFinite(left) || !Number.isFinite(width) || !(width > 0)) return null;
+  const centre = left + width / 2;
+  return Number.isFinite(centre) ? { centre, width } : null;
+}
+
+function usableLimits(limits: ScreenLimits): ScreenLimits {
+  const min =
+    typeof limits.min === 'number' && Number.isFinite(limits.min) && limits.min >= 1
+      ? Math.round(limits.min)
+      : 1;
+  const max =
+    typeof limits.max === 'number' && Number.isFinite(limits.max) ? Math.round(limits.max) : min;
+  return { min, max: Math.max(min, max) };
+}
+
+/** A box moved by an origin's left and top. */
+function offsetBox(b: Box, origin: Box): Box {
+  return box(origin.left + b.left, origin.top + b.top, b.width, b.height);
+}
+
+/** The parts above the Screen, at full size: earpiece row, then the LCD window and badge. */
+function fullTopParts(
+  top: Box,
+  inset: number,
+  badge: Size,
+): Pick<HandsetPartBoxes, 'lcd' | 'badge' | 'earpiece'> {
+  const P = HANDSET_PARTS;
+  const B = HANDSET_BODY;
+  const right = top.left + top.width - inset;
+  const lcd = box(top.left + inset, top.top + B.lcdTop, P.lcd.width, P.lcd.height);
+  const earLeft = top.left + Math.round((top.width - P.earpiece.width) / 2);
+  const earpiece =
+    earLeft >= top.left + inset && earLeft + P.earpiece.width <= right
+      ? box(earLeft, top.top + B.earpieceTop, P.earpiece.width, P.earpiece.height)
+      : null;
+  const plate = usableSize(badge);
+  const badgeLeft = top.left + Math.round((top.width - plate.width) / 2);
+  const badgeOk =
+    plate.width > 0 &&
+    plate.height > 0 &&
+    plate.height <= P.lcd.height &&
+    badgeLeft >= rightEdge(lcd) + P.clearGap &&
+    badgeLeft + plate.width <= right;
+  const badgeBox = badgeOk
+    ? box(badgeLeft, lcd.top + centredTop(P.lcd.height, plate.height), plate.width, plate.height)
+    : null;
+  return { lcd, badge: badgeBox, earpiece };
+}
+
+/** The full Keypad_Deck's parts: nav row with the control at the right, keypad below. */
+function keypadParts(
+  deck: Box,
+  inset: number,
+): Pick<HandsetPartBoxes, 'softKeys' | 'dpad' | 'keys' | 'control'> {
+  const P = HANDSET_PARTS;
+  const D = HANDSET_DECK;
+  const control = box(
+    deck.left + Math.max(0, deck.width - inset - P.control.width),
+    deck.top + D.padTop,
+    P.control.width,
+    P.control.height,
+  );
+  const navWidth = 2 * D.softKey.width + 2 * D.navGap + D.dpad.width;
+  const navLeft = deck.left + Math.round((deck.width - navWidth) / 2);
+  const navFits = navLeft >= deck.left + inset && navLeft + navWidth + P.clearGap <= control.left;
+  let softKeys: readonly Box[] = [];
+  let dpad: Box | null = null;
+  if (navFits) {
+    const dpadLeft = navLeft + D.softKey.width + D.navGap;
+    const dpadTop = deck.top + D.padTop + Math.floor((D.navHeight - D.dpad.height) / 2);
+    const softTop = dpadTop + Math.floor((D.dpad.height - D.softKey.height) / 2);
+    dpad = box(dpadLeft, dpadTop, D.dpad.width, D.dpad.height);
+    softKeys = [
+      box(navLeft, softTop, D.softKey.width, D.softKey.height),
+      box(dpadLeft + D.dpad.width + D.navGap, softTop, D.softKey.width, D.softKey.height),
+    ];
+  }
+  const padWidth = D.keyColumns * D.key.width + (D.keyColumns - 1) * D.keyColumnGap;
+  const padLeft = deck.left + Math.round((deck.width - padWidth) / 2);
+  const padFits = padLeft >= deck.left + inset && padLeft + padWidth <= deck.left + deck.width - inset;
+  const keys = padFits
+    ? HANDSET_KEY_CAPS.map((_, i) =>
+        box(
+          padLeft + (i % D.keyColumns) * (D.key.width + D.keyColumnGap),
+          deck.top + D.keypadTop + Math.floor(i / D.keyColumns) * (D.key.height + D.keyRowGap),
+          D.key.width,
+          D.key.height,
+        ),
+      )
+    : [];
+  return { softKeys, dpad, keys, control };
+}
+
+/**
+ * The phone-sized Handset over the Main_Column (device-frame Requirement 11).
+ *
+ * `column` is the Main_Column's box in the viewport's coordinates (only its `left` and
+ * `width` are used), `limits` the site's Screen width limits and `badge` the maker's badge
+ * plate's size.
+ *
+ * Invariants:
+ * - pure, deterministic and total: the viewport is sanitised as in `frameLayout`; a column
+ *   with a non-finite `left`, a non-finite `width` or a width not above 0 counts as none;
+ *   limits that are not finite count as 1 (min) and min (max), and max is never below min;
+ * - the Screen width is `clamp(round(column width), min, max)`, or `clamp(420, min, max)`
+ *   with no column; when that plus 2 × 12 px fits in the viewport the body is that wide,
+ *   12 px from the top and bottom, and its left is `clamp(round(centre − width / 2), left,
+ *   right − width)` with `centre` the column's centre or the viewport's; otherwise the body
+ *   is the whole viewport, with sides of `min(12, floor(W / 4))` and no margins;
+ * - the full Keypad_Deck (162 px) is used exactly when it leaves the Screen at least 320 px
+ *   tall, the 56 px Deck_Strip otherwise; margins, the 44 px top part and the deck shrink
+ *   by one `scale` (floored) only so the Screen keeps at least half the viewport's height;
+ * - the Screen lies inside the body and the body inside the viewport, both with positive
+ *   width and height; `top`, `left`, `right`, `bottom` and the Screen tile the body; the
+ *   `backdrop` pieces (above, below, left and right of the body, each kept only with a
+ *   positive area) and the body tile the viewport;
+ * - the parts: at full top height the earpiece grille centred and, under it, the LCD window
+ *   at the side inset and the badge centred, each left out when it does not fit; with a
+ *   shrunk top part, `handsetLayout`'s top strip; the full deck has a nav row (soft key,
+ *   D-pad, soft key) centred and clear of the control at the right, and a 4 × 3 keypad under
+ *   it; the Deck_Strip is `handsetLayout`'s bottom strip; no two parts overlap and each part
+ *   except the LCD window and the control lies inside its strip;
+ * - no field is −0; with whole-pixel viewport and column edges every edge is whole.
+ */
+export function handsetFrame(
+  viewport: Box,
+  column: Box | null,
+  limits: ScreenLimits,
+  badge: Size,
+): HandsetFrame {
+  const B = HANDSET_BODY;
+  const x = offset(viewport.left);
+  const y = offset(viewport.top);
+  const w = side(viewport.width);
+  const h = side(viewport.height);
+  const lim = usableLimits(limits);
+  const col = usableColumn(column);
+
+  // Width and horizontal position.
+  const want = clampTo(
+    col === null ? HANDSET_DEFAULT_SCREEN_WIDTH : Math.round(col.width),
+    lim.min,
+    lim.max,
+  );
+  const fits = want + 2 * B.side <= w;
+  const sideW = fits ? B.side : Math.min(B.side, Math.floor(w / 4));
+  const bodyW = fits ? want + 2 * B.side : w;
+  const screenW = bodyW - 2 * sideW;
+  const centre = col === null ? x + w / 2 : col.centre;
+  const bodyLeft = fits ? clampTo(Math.round(centre - bodyW / 2), x, x + w - bodyW) : x;
+
+  // Height: the deck, then one shrink for every vertical part if the window is very short.
+  const margin = fits ? B.margin : 0;
+  const deck: DeckKind =
+    h - 2 * margin - B.top - B.keypadDeck >= HANDSET_MIN_KEYPAD_SCREEN ? 'keypad' : 'strip';
+  const deckFull = deck === 'keypad' ? B.keypadDeck : B.stripDeck;
+  const chrome = 2 * margin + B.top + deckFull;
+  const scale = Math.min(1, (h * (1 - B.minScreenShare)) / chrome);
+  const m = Math.floor(margin * scale);
+  const t = Math.floor(B.top * scale);
+  const d = Math.floor(deckFull * scale);
+  const bodyTop = y + m;
+  const bodyH = h - 2 * m;
+  const screenTop = bodyTop + t;
+  const screenH = bodyH - t - d;
+
+  const body = box(bodyLeft, bodyTop, bodyW, bodyH);
+  const screen = box(bodyLeft + sideW, screenTop, screenW, screenH);
+  const top = box(bodyLeft, bodyTop, bodyW, t);
+  const bottom = box(bodyLeft, screenTop + screenH, bodyW, d);
+  const left = box(bodyLeft, screenTop, sideW, screenH);
+  const right = box(bodyLeft + sideW + screenW, screenTop, sideW, screenH);
+  const backdrop = [
+    box(x, y, w, m),
+    box(x, y + h - m, w, m),
+    box(x, bodyTop, bodyLeft - x, bodyH),
+    box(bodyLeft + bodyW, bodyTop, x + w - bodyLeft - bodyW, bodyH),
+  ].filter((piece) => piece.width > 0 && piece.height > 0);
+
+  // Parts.
+  const strips = handsetLayout(
+    { width: top.width, height: top.height },
+    { width: bottom.width, height: bottom.height },
+    badge,
+  );
+  const topParts =
+    t >= B.top
+      ? fullTopParts(top, sideW, badge)
+      : {
+          lcd: offsetBox(strips.top.lcd, top),
+          badge: strips.top.badge === null ? null : offsetBox(strips.top.badge, top),
+          earpiece: strips.top.earpiece === null ? null : offsetBox(strips.top.earpiece, top),
+        };
+  const deckParts =
+    deck === 'keypad'
+      ? keypadParts(bottom, sideW)
+      : {
+          softKeys: strips.bottom.softKeys.map((b) => offsetBox(b, bottom)),
+          dpad: strips.bottom.dpad === null ? null : offsetBox(strips.bottom.dpad, bottom),
+          keys: strips.bottom.keys.map((b) => offsetBox(b, bottom)),
+          control: offsetBox(strips.bottom.control, bottom),
+        };
+
+  return {
+    viewport: box(x, y, w, h),
+    screen,
+    top,
+    right,
+    bottom,
+    left,
+    scale,
+    body,
+    backdrop,
+    deck,
+    parts: { ...topParts, ...deckParts },
+  };
+}
