@@ -11,6 +11,8 @@ export interface Sender {
   readonly id?: string;
   readonly tab?: { readonly id?: number };
   readonly frameId?: number;
+  /** The Document_Lifecycle; absent or undefined counts as `active`. */
+  readonly documentLifecycle?: string;
 }
 
 /** A message's own fields, copied once so later checks never touch the original. */
@@ -30,6 +32,11 @@ const CONFIG_FIELDS: { readonly [K in keyof EngineConfig]: true } = {
 };
 
 const SETTINGS_FLAGS = ['demoMode', 'calmEffects', 'muteEffectsSound'] as const;
+
+/** The Document_Lifecycle values Chrome puts on a sender. */
+const DOCUMENT_LIFECYCLES = ['prerender', 'active', 'cached', 'pending_deletion'] as const;
+
+type DocumentLifecycle = (typeof DOCUMENT_LIFECYCLES)[number];
 
 type SettingsFlag = (typeof SETTINGS_FLAGS)[number];
 
@@ -61,6 +68,10 @@ function isIntent(value: unknown): value is Intent {
 
 function isSettingsFlag(key: string): key is SettingsFlag {
   return (SETTINGS_FLAGS as readonly string[]).includes(key);
+}
+
+function isDocumentLifecycle(value: unknown): value is DocumentLifecycle {
+  return typeof value === 'string' && (DOCUMENT_LIFECYCLES as readonly string[]).includes(value);
 }
 
 function isConfigField(key: string): boolean {
@@ -115,16 +126,51 @@ function ownValue(target: unknown, key: string): unknown {
   return 'value' in descriptor ? descriptor.value : UNREADABLE;
 }
 
-/** The sender's tab id when it is a top-frame tab with a safe integer id of 0 or more. */
-function reportTabId(sender: unknown): number | null {
+/** True for a safe integer of 0 or more. */
+function isIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/** Where a report came from, once its sender is accepted. */
+interface ReportSource {
+  readonly tabId: number;
+  /** True for a Departing_Document, whose report always counts as not viewing. */
+  readonly departing: boolean;
+}
+
+/**
+ * The sender's Document_Lifecycle: `active` when absent or undefined, the
+ * string when it is one of the four known ones, otherwise null (an accessor,
+ * a non-string or an unknown string). Never runs a getter.
+ */
+function documentLifecycle(sender: unknown): DocumentLifecycle | null {
+  const lifecycle = ownValue(sender, 'documentLifecycle');
+  if (lifecycle === undefined) {
+    return 'active';
+  }
+  return isDocumentLifecycle(lifecycle) ? lifecycle : null;
+}
+
+/**
+ * The report's source when the sender is a tab (safe integer id of 0 or more,
+ * safe integer `frameId` of 0 or more) and either its active top document
+ * (`frameId` 0, lifecycle `active`) or a Departing_Document (lifecycle
+ * `pending_deletion` or `cached`, any `frameId`); otherwise null.
+ */
+function reportSource(sender: unknown): ReportSource | null {
   const tabId = ownValue(ownValue(sender, 'tab'), 'id');
-  if (ownValue(sender, 'frameId') !== 0) {
+  const frameId = ownValue(sender, 'frameId');
+  if (!isIndex(tabId) || !isIndex(frameId)) {
     return null;
   }
-  if (typeof tabId !== 'number' || !Number.isSafeInteger(tabId) || tabId < 0) {
-    return null;
+  const lifecycle = documentLifecycle(sender);
+  if (lifecycle === 'pending_deletion' || lifecycle === 'cached') {
+    return { tabId: noNegativeZero(tabId), departing: true };
   }
-  return noNegativeZero(tabId);
+  if (lifecycle === 'active' && frameId === 0) {
+    return { tabId: noNegativeZero(tabId), departing: false };
+  }
+  return null;
 }
 
 /** True when the sender is one of the extension's own pages: its id and no tab. */
@@ -180,7 +226,10 @@ function parseSettings(value: unknown): PartialSettingsMessage | null {
   return settings;
 }
 
-/** The Event for a well-formed report from a top-frame tab, otherwise null. */
+/**
+ * The Event for a well-formed report from an accepted tab sender, otherwise
+ * null. A Departing_Document's report always gets `visible` false.
+ */
 function validateReport(fields: Fields, sender: unknown): Event | null {
   if (!hasExactly(fields, ['type', 'intent', 'visible'])) {
     return null;
@@ -190,11 +239,11 @@ function validateReport(fields: Fields, sender: unknown): Event | null {
   if (!isIntent(intent) || typeof visible !== 'boolean') {
     return null;
   }
-  const tabId = reportTabId(sender);
-  if (tabId === null) {
+  const source = reportSource(sender);
+  if (source === null) {
     return null;
   }
-  return { kind: 'report', tabId, intent, visible };
+  return { kind: 'report', tabId: source.tabId, intent, visible: visible && !source.departing };
 }
 
 /** The Event for a well-formed Control_Message, ignoring the sender, otherwise null. */
@@ -252,8 +301,16 @@ function validate(message: unknown, sender: unknown, extensionId: unknown): Even
  *   `report`, `get-state`, `start-focus`, `cancel-focus`, `update-settings` or
  *   `set-signal` and whose other fields are exactly the ones that type defines;
  * - `report` needs `intent` `passive`, `intentional` or `untracked` and a boolean
- *   `visible`, and is accepted only when `sender.frameId` is 0 and `sender.tab.id`
- *   is a safe integer of 0 or more; it gives `{ kind: 'report', tabId, intent, visible }`;
+ *   `visible`, and a sender whose `tab.id` and `frameId` are safe integers of 0
+ *   or more; the sender's Document_Lifecycle (`documentLifecycle`, read as an
+ *   own data field without running a getter; absent or undefined counts as
+ *   `active`) must be `active` with `frameId` 0, or `pending_deletion` or
+ *   `cached` (a Departing_Document) with any `frameId`; `prerender`, an
+ *   `active` sender with a non-zero `frameId`, an accessor, a non-string and
+ *   any other string are rejected;
+ * - an accepted report gives `{ kind: 'report', tabId, intent, visible }`, with
+ *   `visible` false for a Departing_Document whatever the message said, so such
+ *   a report can only remove its tab's entry, never add or refresh one;
  * - a Control_Message is accepted only when `sender.id` equals a non-empty
  *   `extensionId` and `sender.tab` is absent or undefined;
  * - `update-settings` needs `settings` to be a plain object with one or more of

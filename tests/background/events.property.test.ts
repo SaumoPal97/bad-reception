@@ -424,12 +424,22 @@ interface HiddenReportCase {
  * runs subtract different pairs of times. As the Settler's own Property 2 test
  * explains, those subtractions are exact only when every time lies in one
  * binade; for doubles of very different size the rounding, scaled by the demo
- * multiplier and rate, exceeds SIGNAL_TOLERANCE. Real clock readings are
+ * multiplier and rate, exceeds the Tolerance. Real clock readings are
  * integer milliseconds near 1.7e12, so the cases are kept to [2^40, 2^41) ms
  * (late 2004 to late 2039), where every difference is exact.
  */
 const EXACT_MIN_MS = 2 ** 40;
 const EXACT_MAX_MS = 2 ** 41;
+
+/*
+ * The engine's Tolerance, used only by Property 11 (design.md, Requirement 10.4).
+ * Inside the Exact_Clock_Range every time subtraction the two runs make is
+ * exact, so the only rounding left is in multiplying a duration by a rate and
+ * the demo multiplier, about 1e-13 on a signal of at most 100, well inside 1e-9.
+ * Property 6 keeps the looser SIGNAL_TOLERANCE because its clocks are not
+ * restricted to that range.
+ */
+const TOLERANCE = 1e-9;
 
 function inExactRange(ms: number): boolean {
   return ms >= EXACT_MIN_MS && ms < EXACT_MAX_MS;
@@ -1099,7 +1109,7 @@ describe('reduceEvent properties', () => {
     fc.assert(
       fc.property(hiddenReportCaseArb, (scenario) => {
         const { withReport, withoutReport } = laterSignals(scenario);
-        expect(withReport).toBeGreaterThanOrEqual(withoutReport - SIGNAL_TOLERANCE);
+        expect(withReport).toBeGreaterThanOrEqual(withoutReport - TOLERANCE);
       }),
       runs,
     );
@@ -1111,7 +1121,7 @@ describe('reduceEvent properties', () => {
     let raised = 0;
     for (const scenario of fc.sample(hiddenReportCaseArb, { numRuns: PROPERTY_RUNS, seed: 11 })) {
       const { withReport, withoutReport } = laterSignals(scenario);
-      if (withReport > withoutReport + SIGNAL_TOLERANCE) {
+      if (withReport > withoutReport + TOLERANCE) {
         raised += 1;
       }
     }
@@ -1120,6 +1130,10 @@ describe('reduceEvent properties', () => {
 
   // Feature: extension-shell, Property 12: A report changes only its own tab
   // Validates: Requirements 10.1, 10.3
+  // Property 12 also covers Requirement 10.5 at the reducer level: notViewingReportArb
+  // gives hidden reports (what the validator makes of a Departing_Document's report),
+  // and expectOnlyOwnTabChanged asserts such a report leaves no entry for its tab
+  // and every other tab equal to the settled state, so it adds or refreshes none.
   it('Property 12: a report changes only its own tab', () => {
     fc.assert(
       fc.property(reportCaseArb, (scenario) => {

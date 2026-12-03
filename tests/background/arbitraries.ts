@@ -279,12 +279,82 @@ export const messageArb: fc.Arbitrary<unknown> = fc.oneof(
   { arbitrary: junkMessageArb, weight: 2 },
 );
 
-/** A content script in the top frame of a tab: the only sender a report is accepted from. */
-export const tabSenderArb: fc.Arbitrary<Sender> = tabIdArb.map((tabId): Sender => ({
-  id: TEST_EXTENSION_ID,
-  tab: { id: tabId },
-  frameId: 0,
-}));
+/**
+ * A sender as Chrome may hand it over, with a `documentLifecycle` of any type.
+ * Sender declares the field as a string; the validator must cope with anything.
+ */
+type RawSender = Omit<Sender, 'documentLifecycle'> & { readonly documentLifecycle?: unknown };
+
+/** Stands for a sender that has no `documentLifecycle` field at all. Never reaches a sender. */
+const NO_LIFECYCLE: unique symbol = Symbol('no documentLifecycle field');
+
+/** The Document_Lifecycle values that count as `active`: missing, undefined and `active`. */
+const ACTIVE_LIFECYCLES: readonly unknown[] = [NO_LIFECYCLE, undefined, 'active'];
+
+/** The Document_Lifecycle values of a Departing_Document. */
+const DEPARTING_LIFECYCLES = ['pending_deletion', 'cached'] as const;
+
+/** Every Document_Lifecycle string Chrome defines. */
+const KNOWN_LIFECYCLES: readonly unknown[] = ['prerender', 'active', 'cached', 'pending_deletion'];
+
+/** A content-script sender in a tab, with the given frame and Document_Lifecycle. Plain data. */
+function contentSender(tabId: number, frameId: number, lifecycle: unknown): Sender {
+  const sender: RawSender =
+    lifecycle === NO_LIFECYCLE
+      ? { id: TEST_EXTENSION_ID, tab: { id: tabId }, frameId }
+      : { id: TEST_EXTENSION_ID, tab: { id: tabId }, frameId, documentLifecycle: lifecycle };
+  return sender as Sender;
+}
+
+/** Any frame id that is a safe integer of 0 or more, with 0 and small ids over-represented. */
+const anyFrameIdArb: fc.Arbitrary<number> = fc.oneof(
+  fc.constant(0),
+  fc.integer({ min: 1, max: 100 }),
+  fc.maxSafeNat(),
+);
+
+/** A frame id that is a safe integer above 0. */
+const nonZeroFrameIdArb: fc.Arbitrary<number> = fc.oneof(
+  fc.integer({ min: 1, max: 100 }),
+  fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+);
+
+/** Tab or frame ids that are not safe integers of 0 or more. */
+const BAD_IDS: readonly number[] = [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53];
+
+/** A `documentLifecycle` string that is none of the four Chrome defines. */
+const unknownLifecycleArb: fc.Arbitrary<unknown> = fc.oneof(
+  fc.constantFrom('', 'Active', 'PENDING_DELETION', 'pending-deletion', 'bfcache', ' active'),
+  fc.string().filter((value) => !KNOWN_LIFECYCLES.includes(value)),
+);
+
+/** A `documentLifecycle` value that is present but not a string (undefined counts as missing). */
+const nonStringLifecycleArb: fc.Arbitrary<unknown> = fc.oneof(
+  fc.constantFrom<unknown>(null, 0, 1, true, false, Number.NaN),
+  fc.anything().filter((value) => typeof value !== 'string' && value !== undefined),
+);
+
+/**
+ * A content script in the top frame of a tab whose Document_Lifecycle is
+ * missing, undefined or `active`: the only sender a Viewing report is accepted
+ * from with `visible` kept.
+ */
+export const tabSenderArb: fc.Arbitrary<Sender> = fc
+  .record({ tabId: tabIdArb, lifecycle: fc.constantFrom(...ACTIVE_LIFECYCLES) })
+  .map(({ tabId, lifecycle }) => contentSender(tabId, 0, lifecycle));
+
+/**
+ * A Departing_Document: a content script in a tab whose Document_Lifecycle is
+ * `pending_deletion` or `cached`, with any frame id. Its report is accepted with
+ * `visible` forced to false.
+ */
+export const departingSenderArb: fc.Arbitrary<Sender> = fc
+  .record({
+    tabId: fc.oneof({ arbitrary: tabIdArb, weight: 3 }, { arbitrary: fc.maxSafeNat(), weight: 1 }),
+    frameId: anyFrameIdArb,
+    lifecycle: fc.constantFrom(...DEPARTING_LIFECYCLES),
+  })
+  .map(({ tabId, frameId, lifecycle }) => contentSender(tabId, frameId, lifecycle));
 
 /** One of the extension's own pages: the only sender a Control_Message is accepted from. */
 export const pageSenderArb: fc.Arbitrary<Sender> = fc.constantFrom<Sender>(
@@ -292,11 +362,55 @@ export const pageSenderArb: fc.Arbitrary<Sender> = fc.constantFrom<Sender>(
   { id: TEST_EXTENSION_ID, tab: undefined },
 );
 
-/** Senders that are well-formed objects but allowed to send neither kind of message. */
+/**
+ * Report senders with a tab that the validator must reject for their frame or
+ * Document_Lifecycle: a non-top frame that is active (or has no lifecycle), a
+ * `prerender` document in any frame, an unknown lifecycle string, a lifecycle
+ * that is not a string, and a Departing_Document whose tab or frame id is not
+ * a safe integer of 0 or more.
+ */
+const wrongLifecycleSenderArb: fc.Arbitrary<Sender> = fc.oneof(
+  fc
+    .record({
+      tabId: tabIdArb,
+      frameId: nonZeroFrameIdArb,
+      lifecycle: fc.constantFrom(...ACTIVE_LIFECYCLES),
+    })
+    .map(({ tabId, frameId, lifecycle }) => contentSender(tabId, frameId, lifecycle)),
+  fc
+    .record({ tabId: tabIdArb, frameId: anyFrameIdArb })
+    .map(({ tabId, frameId }) => contentSender(tabId, frameId, 'prerender')),
+  fc
+    .record({
+      tabId: tabIdArb,
+      frameId: anyFrameIdArb,
+      lifecycle: fc.oneof(unknownLifecycleArb, nonStringLifecycleArb),
+    })
+    .map(({ tabId, frameId, lifecycle }) => contentSender(tabId, frameId, lifecycle)),
+  fc
+    .record({
+      tabId: fc.constantFrom(...BAD_IDS),
+      frameId: anyFrameIdArb,
+      lifecycle: fc.constantFrom(...DEPARTING_LIFECYCLES),
+    })
+    .map(({ tabId, frameId, lifecycle }) => contentSender(tabId, frameId, lifecycle)),
+  fc
+    .record({
+      tabId: tabIdArb,
+      frameId: fc.constantFrom(...BAD_IDS),
+      lifecycle: fc.constantFrom(...DEPARTING_LIFECYCLES),
+    })
+    .map(({ tabId, frameId, lifecycle }) => contentSender(tabId, frameId, lifecycle)),
+);
+
+/**
+ * Senders that are well-formed objects but allowed to send neither kind of
+ * message. Each has a tab or lacks the extension id, so none is an extension page.
+ */
 export const wrongSenderArb: fc.Arbitrary<Sender> = fc.oneof(
   fc.integer({ min: 1, max: 100 }).map((frameId): Sender => ({ tab: { id: 3 }, frameId })),
   fc
-    .constantFrom(-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53)
+    .constantFrom(...BAD_IDS)
     .map((id): Sender => ({ id: TEST_EXTENSION_ID, tab: { id }, frameId: 0 })),
   fc.constantFrom<Sender>(
     {},
@@ -306,6 +420,7 @@ export const wrongSenderArb: fc.Arbitrary<Sender> = fc.oneof(
     { id: 'another-extension-id', tab: { id: 3 }, frameId: 1 },
     { id: TEST_EXTENSION_ID, tab: {}, frameId: 1 },
   ),
+  { arbitrary: wrongLifecycleSenderArb, weight: 3 },
 );
 
 /** Any value at all as a sender. */
@@ -314,10 +429,11 @@ const senderValueArb: fc.Arbitrary<unknown> = fc.oneof(junkValueArb, fc.anything
 /** Sender values of any shape, typed as Sender only because Chrome's type says so. */
 export const junkSenderArb: fc.Arbitrary<Sender> = senderValueArb.map((value) => value as Sender);
 
-/** Any sender: allowed tabs and pages, wrong senders and junk. */
+/** Any sender: allowed tabs and pages, departing documents, wrong senders and junk. */
 export const senderArb: fc.Arbitrary<Sender> = fc.oneof(
   { arbitrary: tabSenderArb, weight: 2 },
   { arbitrary: pageSenderArb, weight: 2 },
+  { arbitrary: departingSenderArb, weight: 1 },
   { arbitrary: wrongSenderArb, weight: 1 },
   { arbitrary: junkSenderArb, weight: 1 },
 );
@@ -328,8 +444,13 @@ export interface AcceptedMessage {
   readonly sender: Sender;
 }
 
-/** A well-formed message paired with a sender the validator accepts it from. */
+/**
+ * A well-formed message paired with a sender the validator accepts it from:
+ * a report from an active top frame or (less often) a Departing_Document, or
+ * a Control_Message from an extension page.
+ */
 export const acceptedMessageArb: fc.Arbitrary<AcceptedMessage> = fc.oneof(
-  fc.record({ message: reportMessageArb, sender: tabSenderArb }),
-  fc.record({ message: controlMessageArb, sender: pageSenderArb }),
+  { arbitrary: fc.record({ message: reportMessageArb, sender: tabSenderArb }), weight: 3 },
+  { arbitrary: fc.record({ message: reportMessageArb, sender: departingSenderArb }), weight: 1 },
+  { arbitrary: fc.record({ message: controlMessageArb, sender: pageSenderArb }), weight: 3 },
 );

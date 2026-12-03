@@ -45,6 +45,83 @@ describe('validateMessage', () => {
     expect(validateMessage({ ...report, visible: 'yes' }, tabSender, EXTENSION_ID)).toBeNull();
   });
 
+  describe('Document_Lifecycle of a report sender', () => {
+    const hidden = { type: 'report', intent: 'passive', visible: false };
+    const departing: Sender = {
+      tab: { id: 7 },
+      frameId: 3,
+      documentLifecycle: 'pending_deletion',
+    };
+
+    it('accepts a hidden report from a departing document in a non-zero frame', () => {
+      expect(validateMessage(hidden, departing, EXTENSION_ID)).toEqual({
+        kind: 'report',
+        tabId: 7,
+        intent: 'passive',
+        visible: false,
+      });
+    });
+
+    it('turns a departing document viewing report into a hidden one', () => {
+      expect(validateMessage(report, departing, EXTENSION_ID)).toEqual({
+        kind: 'report',
+        tabId: 7,
+        intent: 'passive',
+        visible: false,
+      });
+      const cached: Sender = { tab: { id: 7 }, frameId: 0, documentLifecycle: 'cached' };
+      expect(validateMessage(report, cached, EXTENSION_ID)).toEqual({
+        kind: 'report',
+        tabId: 7,
+        intent: 'passive',
+        visible: false,
+      });
+    });
+
+    it('accepts an active top document report unchanged, with or without the field', () => {
+      const active: Sender = { ...tabSender, documentLifecycle: 'active' };
+      const unlabelled: Sender = { tab: { id: 7 }, frameId: 0 };
+      const expected = { kind: 'report', tabId: 7, intent: 'passive', visible: true };
+      expect(validateMessage(report, active, EXTENSION_ID)).toEqual(expected);
+      expect(validateMessage(report, unlabelled, EXTENSION_ID)).toEqual(expected);
+    });
+
+    it('rejects an active document in a non-zero frame and any prerender document', () => {
+      const sub: Sender = { tab: { id: 7 }, frameId: 3, documentLifecycle: 'active' };
+      expect(validateMessage(hidden, sub, EXTENSION_ID)).toBeNull();
+      for (const frameId of [0, 5]) {
+        const prerender: Sender = { tab: { id: 7 }, frameId, documentLifecycle: 'prerender' };
+        expect(validateMessage(hidden, prerender, EXTENSION_ID)).toBeNull();
+      }
+    });
+
+    it('rejects an unknown or non-string lifecycle', () => {
+      const zombie: Sender = { tab: { id: 7 }, frameId: 0, documentLifecycle: 'zombie' };
+      const numeric: unknown = { tab: { id: 7 }, frameId: 0, documentLifecycle: 7 };
+      expect(validateMessage(hidden, zombie, EXTENSION_ID)).toBeNull();
+      expect(validateMessage(hidden, numeric as Sender, EXTENSION_ID)).toBeNull();
+    });
+
+    it('rejects a lifecycle getter without running it', () => {
+      let ran = false;
+      const sender: Sender = {
+        tab: { id: 7 },
+        frameId: 0,
+        get documentLifecycle(): string {
+          ran = true;
+          return 'active';
+        },
+      };
+      expect(validateMessage(hidden, sender, EXTENSION_ID)).toBeNull();
+      expect(ran).toBe(false);
+    });
+
+    it('rejects a departing document with a negative or fractional frameId', () => {
+      expect(validateMessage(hidden, { ...departing, frameId: -1 }, EXTENSION_ID)).toBeNull();
+      expect(validateMessage(hidden, { ...departing, frameId: 1.5 }, EXTENSION_ID)).toBeNull();
+    });
+  });
+
   it('accepts get-state from an extension page', () => {
     expect(validateMessage({ type: 'get-state' }, pageSender, EXTENSION_ID)).toEqual({
       kind: 'get-state',

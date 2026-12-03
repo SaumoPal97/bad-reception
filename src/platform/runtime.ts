@@ -7,6 +7,8 @@ export interface Sender {
   readonly id?: string;
   readonly tab?: { readonly id?: number };
   readonly frameId?: number;
+  /** The sender document's lifecycle (`prerender`, `active`, `cached`, `pending_deletion`). */
+  readonly documentLifecycle?: string;
 }
 
 /**

@@ -314,6 +314,58 @@ describe('startWorker', () => {
     expect(platform.runtime.sent).toEqual([]);
   });
 
+  it('drops the tab entry when the departing old document reports hidden', async () => {
+    const platform = fakePlatform({ nowMs: T0 });
+    await platform.storage.set(STATE_KEY, { ...freshState(T0), signal: 50 });
+    startWorker(platform);
+    // The sender values Chromium 159 gave when a tab went from YouTube to example.org.
+    const tabId = 1869914194;
+    const top: Sender = {
+      id: platform.runtime.id,
+      tab: { id: tabId },
+      frameId: 0,
+      documentLifecycle: 'active',
+    };
+    const departing: Sender = {
+      id: platform.runtime.id,
+      tab: { id: tabId },
+      frameId: 3,
+      documentLifecycle: 'pending_deletion',
+    };
+
+    const viewing = okState(await send(platform, report('passive'), top));
+    expect(viewing.tabs).toEqual({ [String(tabId)]: { context: 'passive', lastReportMs: T0 } });
+
+    platform.clock.advance(10_000);
+    const first = await send(platform, report('passive', false), departing);
+    const second = await send(platform, report('passive', false), departing);
+    expect(first.ok).toBe(true);
+    const left = okState(second);
+    expect(left.tabs).toEqual({});
+    expect(await stored(platform)).toEqual(left);
+
+    // With no tracked tab left, a minute later the signal has refilled, not drained.
+    platform.clock.advance(MINUTE);
+    const later = okState(await send(platform, GET_STATE, popup(platform)));
+    expect(later.signal).toBeGreaterThan(left.signal);
+    expect(later.signal).toBeCloseTo(left.signal + 1, 9);
+  });
+
+  it('never adds a tab entry for a viewing report from a departing document', async () => {
+    const platform = await installed();
+    for (const frameId of [0, 3]) {
+      const departing: Sender = {
+        id: platform.runtime.id,
+        tab: { id: 5 },
+        frameId,
+        documentLifecycle: 'pending_deletion',
+      };
+      const state = okState(await send(platform, report('passive'), departing));
+      expect(state.tabs).toEqual({});
+    }
+    expect((await stored(platform)).tabs).toEqual({});
+  });
+
   it('continues from storage alone in a fresh worker over the same storage', async () => {
     const first = await installed();
     okState(await send(first, report('passive'), tab(first, 7)));

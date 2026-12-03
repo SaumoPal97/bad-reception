@@ -13,6 +13,7 @@ import { PROPERTY_RUNS, clockArb, junkValueArb, storedStateArb } from '../engine
 import {
   TEST_EXTENSION_ID,
   controlMessageArb,
+  departingSenderArb,
   extraFieldMessageArb,
   junkMessageArb,
   messageArb,
@@ -277,7 +278,7 @@ const wellFormedObjectArb: fc.Arbitrary<object> = wellFormedMessageArb.filter(is
 
 const hostileMessageRecipeArb = hostileRecipeArb(wellFormedObjectArb);
 
-const senderRecipeArb = hostileRecipeArb(fc.oneof(tabSenderArb, pageSenderArb));
+const senderRecipeArb = hostileRecipeArb(fc.oneof(tabSenderArb, departingSenderArb, pageSenderArb));
 
 /** A plain description of a sender: an ordinary one, or a recipe for a hostile one. */
 type SenderSpec =
@@ -298,8 +299,8 @@ const senderSpecArb: fc.Arbitrary<SenderSpec> = fc.oneof(
 
 /**
  * The sender a spec describes. A hostile spec gives an allowed sender (a top-frame
- * tab or an extension page) made hostile at the top level or in its `tab`.
- * Call only inside a property predicate.
+ * tab, a Departing_Document or an extension page) made hostile at the top level or
+ * in its `tab`. Call only inside a property predicate.
  */
 function buildSender(spec: SenderSpec): Sender {
   if (spec.kind === 'plain') {
@@ -474,12 +475,55 @@ interface MessageAndSender {
 /** A well-formed message paired with a sender that may not send it. */
 const wrongSenderMessageArb: fc.Arbitrary<MessageAndSender> = fc.oneof(
   fc.record({ message: reportMessageArb, sender: fc.oneof(pageSenderArb, wrongSenderArb) }),
-  fc.record({ message: controlMessageArb, sender: fc.oneof(tabSenderArb, wrongSenderArb) }),
+  fc.record({
+    message: controlMessageArb,
+    sender: fc.oneof(tabSenderArb, departingSenderArb, wrongSenderArb),
+  }),
 );
+
+const REPORT_INTENTS = ['passive', 'intentional', 'untracked'] as const;
+
+/** The fields of a well-formed Page_Report message. */
+interface ReportFields {
+  readonly intent: (typeof REPORT_INTENTS)[number];
+  readonly visible: boolean;
+}
+
+const reportFieldsArb: fc.Arbitrary<ReportFields> = fc.record({
+  intent: fc.constantFrom(...REPORT_INTENTS),
+  visible: fc.boolean(),
+});
+
+/** The fields of a Viewing report: visible, with intent passive or intentional. */
+const viewingFieldsArb: fc.Arbitrary<ReportFields> = fc.record({
+  intent: fc.constantFrom(...(['passive', 'intentional'] as const)),
+  visible: fc.constant(true),
+});
+
+function reportMessage({ intent, visible }: ReportFields): unknown {
+  return { type: 'report', intent, visible };
+}
+
+/**
+ * True when a plain sender is the active top document of a tab: `frameId` 0 and
+ * a `documentLifecycle` that is missing, undefined or `active`.
+ */
+function isActiveTopSender(sender: unknown): boolean {
+  if (!isObject(sender)) {
+    return false;
+  }
+  const lifecycle = ownField(sender, 'documentLifecycle');
+  return ownField(sender, 'frameId') === 0 && (lifecycle === undefined || lifecycle === 'active');
+}
+
+/** Top-frame and departing senders that carry an own `documentLifecycle` field. */
+const lifecycleSenderArb: fc.Arbitrary<object> = fc
+  .oneof(tabSenderArb, departingSenderArb)
+  .filter((sender) => Object.hasOwn(sender, 'documentLifecycle'));
 
 describe('Property 8: repair and validation never throw', () => {
   // Feature: extension-shell, Property 8: Repair and validation never throw
-  // Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
   it('repairState returns a valid, repair-stable Stored_State for any value and clock', () => {
     fc.assert(
       fc.property(junkValueArb, clockArb, clockArb, (value, nowMs, laterMs) => {
@@ -490,7 +534,7 @@ describe('Property 8: repair and validation never throw', () => {
   });
 
   // Feature: extension-shell, Property 8: Repair and validation never throw
-  // Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
   it('repairState survives throwing getters, proxies and foreign prototypes', () => {
     fc.assert(
       fc.property(stateRecipeArb, clockArb, clockArb, (recipe, nowMs, laterMs) => {
@@ -501,7 +545,7 @@ describe('Property 8: repair and validation never throw', () => {
   });
 
   // Feature: extension-shell, Property 8: Repair and validation never throw
-  // Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
   it('repairState returns an equal new object for an already-valid Stored_State', () => {
     fc.assert(
       fc.property(storedStateArb, clockArb, (state, nowMs) => {
@@ -514,7 +558,7 @@ describe('Property 8: repair and validation never throw', () => {
   });
 
   // Feature: extension-shell, Property 8: Repair and validation never throw
-  // Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
   it('validateMessage returns null or a well-formed Event, never mutating the message', () => {
     fc.assert(
       fc.property(messageArb, senderSpecArb, extensionIdArb, (message, spec, extensionId) => {
@@ -530,7 +574,7 @@ describe('Property 8: repair and validation never throw', () => {
   });
 
   // Feature: extension-shell, Property 8: Repair and validation never throw
-  // Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
   it('validateMessage rejects hostile messages without running their getters', () => {
     fc.assert(
       fc.property(
@@ -556,7 +600,7 @@ describe('Property 8: repair and validation never throw', () => {
   });
 
   // Feature: extension-shell, Property 8: Repair and validation never throw
-  // Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
   it('validateMessage rejects extra-field and junk messages from any sender', () => {
     fc.assert(
       fc.property(
@@ -572,11 +616,86 @@ describe('Property 8: repair and validation never throw', () => {
   });
 
   // Feature: extension-shell, Property 8: Repair and validation never throw
-  // Validates: Requirements 2.11, 2.12, 9.3, 9.6, 9.7
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
   it('validateMessage rejects a well-formed message from a sender that may not send it', () => {
     fc.assert(
       fc.property(wrongSenderMessageArb, ({ message, sender }) => {
         expect(validateMessage(message, sender, TEST_EXTENSION_ID)).toBeNull();
+      }),
+      runs,
+    );
+  });
+
+  // Feature: extension-shell, Property 8: Repair and validation never throw
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
+  it('validateMessage accepts a report from a Departing_Document only as not viewing', () => {
+    fc.assert(
+      fc.property(reportFieldsArb, departingSenderArb, (fields, sender) => {
+        const event = validateMessage(reportMessage(fields), sender, TEST_EXTENSION_ID);
+        expect(sender.tab?.id).toBeDefined();
+        expect(event).toStrictEqual({
+          kind: 'report',
+          tabId: sender.tab?.id,
+          intent: fields.intent,
+          visible: false,
+        });
+      }),
+      runs,
+    );
+  });
+
+  // Feature: extension-shell, Property 8: Repair and validation never throw
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
+  it('validateMessage keeps a Viewing report visible from an active top-frame sender', () => {
+    fc.assert(
+      fc.property(viewingFieldsArb, tabSenderArb, (fields, sender) => {
+        const event = validateMessage(reportMessage(fields), sender, TEST_EXTENSION_ID);
+        expect(event).toStrictEqual({
+          kind: 'report',
+          tabId: sender.tab?.id,
+          intent: fields.intent,
+          visible: true,
+        });
+      }),
+      runs,
+    );
+  });
+
+  // Feature: extension-shell, Property 8: Repair and validation never throw
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
+  it('validateMessage gives a visible report only to an active top-frame sender', () => {
+    fc.assert(
+      fc.property(reportFieldsArb, senderArb, (fields, sender) => {
+        const event = validateMessage(reportMessage(fields), sender, TEST_EXTENSION_ID);
+        if (event !== null && event.kind === 'report' && event.visible) {
+          expect(fields.visible).toBe(true);
+          expect(isActiveTopSender(sender)).toBe(true);
+        }
+      }),
+      runs,
+    );
+  });
+
+  // Feature: extension-shell, Property 8: Repair and validation never throw
+  // Validates: Requirements 2.11, 2.12, 9.1, 9.3, 9.6, 9.7, 9.9, 9.10, 10.5
+  it('validateMessage rejects a report whose sender documentLifecycle is an accessor', () => {
+    fc.assert(
+      fc.property(lifecycleSenderArb, reportFieldsArb, (base, fields) => {
+        // The recipe targets the documentLifecycle key; the hostile sender is
+        // built here, inside the predicate, never by an arbitrary. The getter
+        // must not run: the validator reads the field's descriptor only.
+        const recipe: HostileRecipe = {
+          base,
+          mode: 'getter',
+          keyIndex: Object.keys(base).indexOf('documentLifecycle'),
+          nested: false,
+        };
+        let getterCalls = 0;
+        const sender = applyRecipe(recipe, 'tab', () => {
+          getterCalls += 1;
+        }) as Sender;
+        expect(validateMessage(reportMessage(fields), sender, TEST_EXTENSION_ID)).toBeNull();
+        expect(getterCalls).toBe(0);
       }),
       runs,
     );
