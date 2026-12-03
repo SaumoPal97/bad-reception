@@ -2332,3 +2332,14 @@
   - The Screen_Label also carries a faint glass highlight and edge shade. It sits under the TV_Renderer's Shadow_Host (z-index 1) and takes no pointer events.
 - Counterexamples and bugs: None found by reading. Not run (file tools only).
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 13.3 (Implement the page builder).
+- Built: `src/demo/page.ts` with `buildPage`, `PageNodes`, `PageHandlers`, the pure `headlineScale` and `lampOpacity`, and the constants `HEADLINE`, `TV_LABEL`, `FAILURE_LINE` and `SOURCE_LINK_TEXT`. It builds the TV_Set (picture slot, Screen_Label, `aria-hidden` badge, lamp, knobs and grille, no antenna), the Phone_Handset (earpiece, glass, an empty Phone_Screen, soft keys, D-pad and 4 × 3 keypad, no bars), the Signal_Panel, both switches, the Stage_Announcer and, when REPO_URL is set, the Source_Link. It writes the Rule_Texts and the decay note through `textContent` and draws the headline on a canvas with `paintShapes`, in phosphor green over a one-pixel deep-green drop shadow. `apply` writes only changed values and toggles `html.calm`. `tests/demo/page.test.ts` covers `headlineScale`, `lampOpacity` and the headline's glyphs.
+- Decisions beyond the spec:
+  - `PageNodes` has no `feed` field: `main.ts` builds the Sample_Feed and appends it to `phoneScreen`. It gains `devices` (for the ResizeObserver) and `drawHeadline()` (for resizes).
+  - The headline's slot width is capped at 400 px for the scale, so the header stays about 130 px tall and the 1280 × 720 view fits.
+  - The Signal_Panel also shows five reception bars and the number beside the Stage_Name, all `aria-hidden`, and the TV's lamp dims with the Shown_Signal (`lampOpacity`). These sit outside the screens, so Requirement 18.6 still holds.
+- Counterexamples and bugs: None found by reading. Not run (file tools only).
+- Kiro features used: specs, steering files, hooks.
