@@ -40,7 +40,7 @@ People who have tried site blockers and turned them off. They want friction that
 1. **Signal engine**: pure logic that turns elapsed time and viewing context into a new signal value.
 2. **Intent detection**: classifies the current page as passive, intentional or untracked.
 3. **TV mode** on youtube.com: an old television cabinet is drawn around the whole browser window, and everything on its screen degrades in stages as signal drops.
-4. **Phone mode** on instagram.com and x.com: an old, phone-sized handset is drawn over the site's main column and the rest of the window is covered; everything on its screen degrades in stages as signal drops.
+4. **Phone mode** on instagram.com and x.com: the tab is moved into its own phone-sized window, so the site shows its real mobile layout, and an old handset is drawn around that window; everything on its screen degrades in stages as signal drops. If the window is made wide again, a phone-sized handset is drawn over the site's main column and the rest of the window is covered.
 5. **Antenna ritual**: the user can fiddle with the antenna (TV) or raise the phone (phone mode) for a short burst of clear picture. The first use gives 20 seconds; each further use in the same visit gives half the previous duration. It does not change the signal value.
 6. **Focus sessions**: a Pomodoro timer in the popup. Finishing one restores signal.
 7. **Popup**: a signal meter drawn as reception bars, the focus timer, and settings.
