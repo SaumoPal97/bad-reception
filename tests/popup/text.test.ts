@@ -54,10 +54,10 @@ describe('activityText', () => {
       'Draining slowly: a video you chose is on screen.',
     );
     expect(activityText('passive', 0, 0)).toBe(
-      'No signal left. It refills while you are away from tracked sites.',
+      'No signal left: the site is off the air and blocked until signal returns. It refills while you are away from tracked sites.',
     );
     expect(activityText('intentional', 0, 0)).toBe(
-      'No signal left. It refills while you are away from tracked sites.',
+      'No signal left: the site is off the air and blocked until signal returns. It refills while you are away from tracked sites.',
     );
     expect(activityText('away', 99, 99.9)).toBe(
       'Refilling while you are away from tracked sites.',

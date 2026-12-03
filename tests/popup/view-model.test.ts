@@ -61,7 +61,7 @@ describe('buildView signal, bars and activity', () => {
     expect(model.barCount).toBe(0);
     expect(model.signalText).toBe('Signal 0 of 100');
     expect(model.activityText).toBe(
-      'No signal left. It refills while you are away from tracked sites.',
+      'No signal left: the site is off the air and blocked until signal returns. It refills while you are away from tracked sites.',
     );
   });
 

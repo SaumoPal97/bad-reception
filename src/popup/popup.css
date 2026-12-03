@@ -42,6 +42,9 @@ html {
   box-sizing: border-box;
 }
 
+/* Only the width is fixed. No height, min-height, max-height or overflow is set on html or
+   body, so Chrome grows the popup when a line such as the Outcome_Text appears
+   (device-frame Requirement 10.6; tests/popup/popup-css.test.ts checks this). */
 body {
   width: 320px;
   margin: 0;

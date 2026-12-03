@@ -115,7 +115,7 @@ type Activity = 'passive' | 'intentional' | 'away';
 function expectedActivityText(activity: Activity, projected: number): string {
   if (activity === 'passive' || activity === 'intentional') {
     if (expectedShown(projected) === 0) {
-      return 'No signal left. It refills while you are away from tracked sites.';
+      return 'No signal left: the site is off the air and blocked until signal returns. It refills while you are away from tracked sites.';
     }
     return activity === 'passive'
       ? 'Draining fast: a feed, Short or autoplay is on screen.'

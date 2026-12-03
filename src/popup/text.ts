@@ -96,7 +96,8 @@ export type Activity = 'passive' | 'intentional' | 'away';
  * Invariants:
  * - pure and total; always returns one of the five Requirement 7 sentences;
  * - passive or intentional with displayedSignal(displayed) at 0 gives the
- *   no-signal-left sentence; above 0 gives the fast-drain sentence for passive
+ *   no-signal-left sentence, which says the site is off the air and blocked until
+ *   signal returns; above 0 gives the fast-drain sentence for passive
  *   and the slow-drain sentence for intentional;
  * - away gives the refilling sentence when the projected signal (clamped to
  *   0..100, NaN as 100) is below 100, and the full-signal sentence at 100.
@@ -108,7 +109,7 @@ export function activityText(
 ): string {
   if (activity === 'passive' || activity === 'intentional') {
     if (displayedSignal(displayed) === 0) {
-      return 'No signal left. It refills while you are away from tracked sites.';
+      return 'No signal left: the site is off the air and blocked until signal returns. It refills while you are away from tracked sites.';
     }
     return activity === 'passive'
       ? 'Draining fast: a feed, Short or autoplay is on screen.'

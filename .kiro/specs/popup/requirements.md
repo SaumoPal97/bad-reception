@@ -176,7 +176,7 @@ Decisions taken where the notes were silent (reviewable):
 
 1. WHEN the Activity is `passive` and the Displayed_Signal is above 0, THE View_Builder SHALL set the Activity_Text to "Draining fast: a feed, Short or autoplay is on screen."
 2. WHEN the Activity is `intentional` and the Displayed_Signal is above 0, THE View_Builder SHALL set the Activity_Text to "Draining slowly: a video you chose is on screen."
-3. WHEN the Activity is `passive` or `intentional` and the Displayed_Signal is 0, THE View_Builder SHALL set the Activity_Text to "No signal left. It refills while you are away from tracked sites."
+3. WHEN the Activity is `passive` or `intentional` and the Displayed_Signal is 0, THE View_Builder SHALL set the Activity_Text to "No signal left: the site is off the air and blocked until signal returns. It refills while you are away from tracked sites."
 4. WHEN the Activity is `away` and the Projected_State's `signal` is below 100, THE View_Builder SHALL set the Activity_Text to "Refilling while you are away from tracked sites."
 5. WHEN the Activity is `away` and the Projected_State's `signal` is 100, THE View_Builder SHALL set the Activity_Text to "Full signal. Nothing is draining."
 6. THE View_Builder SHALL compute the Activity with `combinedContextAt` from the Projected_State's `tabs` at its `settledAtMs`.
