@@ -622,3 +622,538 @@
 - Kiro features used: specs, steering, hooks (PostTaskExec build-log hook), sub-agents.
 
 - Operator re-check for `extension-shell`: 503 tests pass, lint and build are clean, and in Chromium 159 navigating the tab away from a tracked page now removes its entry at once. Leaving by closing the tab and moving between tracked sites also behave correctly.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 1 (Add lint rules for the effects modules).
+- Built: two flat-config blocks at the end of `eslint.config.js`. The renderer block covers `src/content/tv/**/*.ts` and `src/content/phone/**/*.ts`, leaves out the two entries `tv/index.ts` and `phone/index.ts`, forbids imports of `platform`, `intent` and `shared/selectors`, and forbids the `chrome` global. The pure-module block covers the 21 pure files from the design's "Lint changes". It repeats those restrictions (allowing type imports from `intent`), forbids the DOM-using content modules, including sibling imports such as `./renderer` through two regex patterns, and forbids the globals `chrome`, `window`, `document`, `requestAnimationFrame`, `setTimeout`, `setInterval`, `performance` and `crypto` and the properties `Date.now`, `performance.now` and `Math.random`. No existing block changed.
+- Counterexamples and bugs: None.
+- Kiro features used: specs, steering, hooks (PostTaskExec build-log hook), custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 2 (Implement knot curves, `readingForSignal` and the shared test arbitraries).
+- Built:
+  - `src/content/shared/curve.ts`: `Knot`, `Curve`, `CONTINUITY_STEP` (0.1), `curveAt` and `checkCurve`. `curveAt` clamps the signal to 0..100 with NaN as 100, is flat outside the knots, returns a knot's fraction exactly at that knot, interpolates linearly between knots (kept within the two fractions, so rounding cannot break monotonicity), clamps its result to 0..1 and never throws. `checkCurve` returns a list of `{ kind, index, message }` problems: empty curve, signals not strictly falling, fraction outside 0..1, falling fraction, slope above `CONTINUITY_STEP` (1e-12 slack for rounding), first fraction not 0, first knot above `STAGE_THRESHOLDS[0]`.
+  - `src/content/shared/reading.ts`: `readingForSignal(signal)`; `buildReading` now returns `readingForSignal(settle(state, nowMs).signal)`. An in-range signal is passed through unchanged (`-0` included), so `buildReading`'s results are the same as before.
+  - `tests/content/arbitraries.ts`: `signalArb`, `anySignalArb` (NaN, ±Infinity, out of range), `readingArb` (consistent and mismatched-stage), `anyReadingArb`, `seedArb`, `finiteTimeArb`, `timeArb`, `boxArb`, `anyBoxArb`, `boxListArb`, `anyBoxListArb`, `wantedSequenceArb`, `useSequenceArb`, `stringArb` and a re-export of `PROPERTY_RUNS`. Every generated value is plain data. `BoxValue` mirrors the design's `Box`, since `layout.ts` does not exist yet.
+  - Example tests in `tests/content/shared/curve.test.ts` and `readingForSignal` examples in `tests/content/shared/reading.test.ts`.
+- Counterexamples and bugs: None. Tests and lint have not been run.
+- Kiro features used: specs, steering, hooks (PostTaskExec build-log hook), sub-agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 3.1 (Implement the TV_Look).
+- Built: `src/content/tv/look.ts` with `TvLook`, `TV_MAX`, the normal and calm `TV_KNOTS` tables and `tvLook`, plus example tests in `tests/content/tv/look.test.ts`. It follows the design table with no deviations. Two extra exports, `TV_QUANTITIES` and `TV_ANIMATED_QUANTITIES`, list the quantities for the property tests.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents (spec-task-execution subagents run in parallel).
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 3.2 (Implement the Phone_Look).
+- Built: `src/content/phone/look.ts` with `PhoneLook`, `PHONE_MAX`, `PHONE_KNOTS` and `phoneLook`, plus example tests in `tests/content/phone/look.test.ts`. `blockSizePx` is `2 + round(10 × pixelation)`, and 0 when pixelation is 0. `postDelayMs` is always 0, because the delayed posts are left out.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents (spec-task-execution subagents run in parallel).
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 4.1 (Implement the Schedules).
+- Built: `src/content/shared/schedule.ts` with `hash32`, `unit`, `dutySchedule`, `rollSchedule`, `figureSchedule`, `noiseTick` and the run helpers `dutyRuns`, `rollRuns` and `figureRuns`, plus example tests in `tests/content/shared/schedule.test.ts`.
+- Deviations from the design:
+  - Slot lengths and on-parts are rounded to whole milliseconds, so every on and off run is exactly 500 ms or longer.
+  - The slot length is capped at 2^40 ms, so shares very close to 0 or 1 snap to 0 or 1.
+  - The roll rate is clamped to 6 per minute and the figure rate to 2 per minute.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents (spec-task-execution subagents run in parallel).
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 5.1 (Implement the Flash_Guard).
+- Built: `src/content/shared/flash-guard.ts` with `startGuard`, `guardStep` and `fadeOpacity`, plus example tests in `tests/content/shared/flash-guard.test.ts`. A time that goes backwards or is not finite holds a requested change.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents (spec-task-execution subagents run in parallel).
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 7.1 (Implement the Bitmap_Font glyph table and the Messages).
+- Built: `src/content/shared/messages.ts` and `src/content/shared/bitmap-font.ts`, plus example tests in `tests/content/shared/bitmap-font.test.ts`. The font has 96 glyphs of 9 rows, with the baseline on row 6 and descenders on rows 7 and 8, and a hollow box as the replacement glyph. `textBitmap` looks glyphs up by code point. The glyph table is excluded from Prettier with a `prettier-ignore` comment.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents (spec-task-execution subagents run in parallel).
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.1 (Implement the slew function).
+- Built: `src/content/shared/displayed.ts` with `SLEW_RATE` (50), `BURST_ONSET_RATE` (400), `EASE_MS` (2000) and `slewSignal`, which clamps both signals through the engine's `sanitiseSignal`, counts a non-finite or negative elapsed time as 0, moves by at most `rate × elapsed / 1000` and never overshoots the target. Example tests in `tests/content/shared/displayed.test.ts`.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.2 (Implement the Antenna_Controller).
+- Built: `src/content/shared/antenna-controller.ts` over the engine's `newVisit` and `useAntenna`. A use during a running Burst is ignored, as the design says. Two additions to the design: a use with a non-finite time, or one before the latest Burst start, is also ignored. Example tests in `tests/content/shared/antenna-controller.test.ts`.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 10.1 (Implement the Hiss gain and the Calm_Flag).
+- Built: `src/content/shared/hiss-gain.ts` with `HISS_MAX` (0.3) and `hissGain`, and `src/content/shared/calm.ts` with `calmFlag`, with example tests for each.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 11.1 (Implement the layout functions).
+- Built: `src/content/shared/layout.ts` with `Box`, `intersects`, `containRect`, `placeAntenna`, `placeIndicator`, `cutAround` and `viewportScreenBox`. Empty, negative-sized and non-finite boxes never make them throw. Example tests in `tests/content/shared/layout.test.ts`. `tests/content/arbitraries.ts` now imports `Box` from `layout.ts` as a type, so `BoxValue` is the real `Box`.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 12.1 (Implement the image-reveal timing).
+- Built: `src/content/phone/reveal.ts` with `revealCoverPx`, `RevealTracker`, `noteVisible` and `pruneDone`. Each image key is revealed at most once per Visit, and at most 24 reveals are active at a time. Example tests in `tests/content/phone/reveal.test.ts`.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 3.3 (Write property test for total, in-range looks (Property 2)).
+- Built: `tests/content/looks.property.test.ts`, which checks both `tvLook` and `phoneLook` over any reading, including NaN and ±Infinity signals. Frozen copies of the readings are built in the test body, not returned from a generator.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 4.2 (Write property test for deterministic, slow schedules (Property 7)).
+- Built: `tests/content/shared/schedule.property.test.ts` with four checks: the same arguments give the same answer and runs; a parameter of 0 is quiet at every time; no more than 3 changes in any 1 s window; inner duty runs last at least `MIN_RUN_MS` and rolls last exactly `ROLL_MS`.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 6.1 (Implement noise generation).
+- Built: `src/content/shared/noise.ts`, which draws grey values from 56 to 150, mixes each pixel 70/30 with its left neighbour plus a per-line level, and adds a procedural figure that only biases values inside the grey range. Example tests in `tests/content/shared/noise.test.ts`.
+- Deviation: `noiseFrame` returns `{ width, height, data }` rather than a bare `Uint8ClampedArray`.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 8.1 (Implement colours, palettes, the test card layout and the sign-off timeline).
+- Built:
+  - `src/content/shared/colour.ts` and `src/content/shared/palette.ts`.
+  - `src/content/tv/test-card.ts`: an original 4 × 3 tile card with gratings, five muted colour blocks, an 8-step grey wedge, a framed line drawing of a small TV with rabbit ears, and a caption on a dark plate.
+  - `src/content/tv/sign-off.ts`: static from 0 to 1000 ms, the slate until 3500 ms, then the card. The slate carries a mast-and-arcs emblem.
+  - Example tests for each.
+- Deviations:
+  - The card uses card white #EEF0DC instead of phosphor white, because phosphor white's saturation is about 0.56, above the card palette's 0.5 limit.
+  - The red and cyan chroma-split masks are not listed in `ALL_COLOURS`, because they only carry video colour.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.4 (Implement the Effects_Model).
+- Built: `src/content/shared/effects-model.ts` with `startModel`, `modelFrame` and `modelUse`, and example tests in `tests/content/shared/effects-model.test.ts`.
+- Addition to the design: once a Burst is 250 ms old, the displayed signal snaps to exactly 100, so float rounding cannot leave it just under.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 5.2 (Write property test for the Flash_Guard (Property 8)).
+- Built: `tests/content/shared/flash-guard.property.test.ts`. It checks that guarded changes are at least 500 ms apart and at most 3 fall in any 1 s window, that a wish held steady takes effect, that a time that goes backwards or is not finite holds a requested change, that fade opacities stay in 0..1 and change at a bounded rate, and that nothing reaches the new value within 250 ms.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 6.3 (Implement the roll geometry).
+- Built: `src/content/tv/roll.ts` and example tests in `tests/content/tv/roll.test.ts`. The picture offset follows a smoothstep from 0 to H plus the bar height. The blanking bar is 8 % of the height, and 12 tearing bands shift by up to 4 % of the width, strongest near the bar.
+- Additions to the design: progress is rounded to steps of 1/4096, so float rounding cannot make the offset dip. There is no per-roll seed, because the design's signature has none.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 7.2 (Write property test for the Bitmap_Font (Property 18)).
+- Built: `tests/content/shared/bitmap-font.property.test.ts`. It checks that every code point of every Message has a glyph, that the glyph shapes are well formed, and that `textBitmap` matches a bitmap rebuilt independently in the test for any string.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.3 (Write property test for shrinking Bursts (Property 15)).
+- Built: `tests/content/shared/antenna-controller.property.test.ts`. It checks that uses during a running Burst are ignored, that counted Bursts strictly shrink and then stay at 0, and that a deep-frozen stored state and the live reading are left unchanged.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 10.2 (Write property test for the Hiss gain (Property 17)).
+- Built: `tests/content/shared/hiss-gain.property.test.ts`. It checks that the gain never exceeds `HISS_MAX` times the level or the page volume, that it is 0 when the video is muted or paused, the mute setting is on or the tab is hidden, and that non-finite inputs give 0.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 11.2 (Write property test for placement (Property 20)).
+- Built: `tests/content/shared/layout.property.test.ts`. It checks that the antenna, the Reception_Indicator, the feed cut and the viewport Screen never overlap the site's own controls or navigation and stay inside their area, that the indicator is at most 64 × 24 px, and that the indicator falls back to 56 px from the top.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 12.2 (Write property test for the image reveal (Property 22)).
+- Built: `tests/content/phone/reveal.property.test.ts`. It checks that the cover is the image height minus whole revealed rows, that it never grows and is 0 from `revealMs` on, and that the tracker reveals a key at most once per Visit with at most 24 reveals active.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 3.4 (Write property test for monotonic looks (Property 3)).
+- Built: Property 3 added to `tests/content/looks.property.test.ts`. For any two signals where the worse is below the better, in both normal and calm modes, every TV and phone quantity is at least as large at the worse signal, the bars are no higher, and `testCard` and `noService` are never off at the worse signal when they are on at the better one.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 4.3 (Write property test for the static share (Property 9)).
+- Built: Property 9 added to `tests/content/shared/schedule.property.test.ts`. Over 60 s windows with a 2000 ms base period, the share of time the static is showing is within 0.05 of the requested share. By analysis the worst case is about 0.017.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 6.2 (Write property test for noise limits (Property 11)).
+- Built: `tests/content/shared/noise.property.test.ts`. It checks that a noise frame is at most 320 × 180, every pixel is grey (R = G = B) with alpha 255, the greys lie from 56 to 150, and the luminance range is at most 0.3. It also checks that `noiseTick` gives at most 12 new frames in any second.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 6.4 (Write property test for the roll (Property 12)).
+- Built: `tests/content/tv/roll.property.test.ts`. It checks that the picture offset never falls and stays in 0..H plus the bar height, with exact end points; that the bar is at most 0.1 H; that the mean luminance changes by at most 0.2; and that `ROLL_MS` is at least 1000.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 8.2 (Write property test for colours (Property 19)).
+- Built: `tests/content/shared/colour.property.test.ts`. It checks that no colour in `ALL_COLOURS`, the test card or the sign-off slate is saturated red; that the card palette's saturation is at most 0.5; that every shape colour is in `ALL_COLOURS`; and that `isSaturatedRed` agrees with an HSL calculation written independently in the test.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.5 (Write property test for the slew (Property 13)).
+- Built: `tests/content/shared/displayed.property.test.ts`. It checks that `slewSignal` stays in 0..100, between the previous signal and the target, and moves at most the rate times the elapsed time. It also checks that `modelFrame` with no antenna use moves at most 50 points per second and that its reading matches `readingForSignal`.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.6 (Write property test for the Burst and Ease_Back (Property 14)).
+- Built: the first part of `tests/content/shared/effects-model.property.test.ts`. It checks that a counted use starts the Burst, that the displayed signal is exactly 100 and the stage 0 from 250 ms into the Burst, that the Ease_Back follows the straight-line target, that the displayed signal reaches the live signal after the ease, and that deep-frozen live readings are left unchanged.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 3.5 (Write property test for gradual looks (Property 4)).
+- Built: Property 4 added to `tests/content/looks.property.test.ts`. For any two signals, each TV and phone quantity's fraction of its maximum differs by at most 0.1 per signal point. Half the generated pairs straddle a stage bound.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 4.4 (Write property test for the figure schedule (Property 10)).
+- Built: Property 10 added to `tests/content/shared/schedule.property.test.ts`. It checks that figures last at most 250 ms (inner runs last exactly 250 ms), start at least 15000 ms apart, and that at most one falls in any 15 s window.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.7 (Write property test for control visibility (Property 16)).
+- Built: Property 16 added to `tests/content/shared/effects-model.property.test.ts`. Over mixed frames and antenna uses, including odd times, `showControl` and `idle` match their definitions computed independently in the test.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 3.6 (Write property test for stage signatures (Property 5)).
+- Built: Property 5 added to `tests/content/looks.property.test.ts`. Each TV and phone signature turns on where the style guide's stage table puts it: onsets at 80, 60, 40 and 20; a static share of at least 0.5 at 15 and below and at least 0.8 at 5 and below; monochrome of at least 0.8 at 25 and below; bars equal to 5 − stage; and the test card and No Service only at signal 0. A further check requires adjacent Stage_Midpoints to differ by at least 0.15 of maximum, or in a discrete quantity.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 3.7 (Write property test for calm looks (Property 6)).
+- Built: Property 6 added to `tests/content/looks.property.test.ts`. In calm mode every animated TV and phone quantity is 0 and the figure is off; looks in different stages differ in at least one static quantity; and stages 1 to 4 keep at least one calm treatment above 0.
+- Counterexamples and bugs: None from a run (tests not yet run). By reading the generator, a possible false failure was found: two adjacent doubles either side of a stage bound could give identical calm looks. It is avoided by requiring the two signals in a pair to be at least 1e-9 apart.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 9.8 (Write property test for an untouched stage 0 (Property 1)).
+- Built: Property 1 added to `tests/content/looks.property.test.ts`. At any stage-0 signal, in both normal and calm modes, every TV and phone number is 0 or off and the bars are 5. An Effects_Model fed stage-0 readings with no antenna use is idle with the control hidden. Property 6 pairs are now also required to be at least 1e-9 apart.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 13 (Check purity and portability of the pure modules).
+- Built: `tests/content/purity.test.ts`. It imports the 21 pure modules listed in the pure-module block of `eslint.config.js` and calls one function from each (it reads a constant from `messages.ts` and `palette.ts`), after checking that `window`, `document` and `chrome` are absent from the Node globals. It scans each module's code, with comments removed and string contents blanked, for `chrome.`, `window`, `document`, `requestAnimationFrame`, `setTimeout`, `setInterval`, `performance`, `crypto`, `Date.now`, `Math.random`, `export default` and `any` as a type, using word-boundary patterns. It also fails on any import of a DOM-using content module. A self-check shows the scan catches planted uses and ignores names such as `windowMs`, `documentation` and `performanceBudget`.
+- Counterexamples and bugs: None (tests not yet run). Reading every pure module found no violations.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 14 (Checkpoint - Ensure all tests pass).
+- Built: nothing new. This checkpoint was a static review, because no shell was available: `npm test` and `npm run lint` were not run. The review covered the 21 pure modules, the two new ESLint blocks, `tests/content/arbitraries.ts`, `looks.property.test.ts`, `purity.test.ts` and every example and property test under `tests/content/shared/`, `tests/content/tv/` and `tests/content/phone/`. It checked that every import names an existing export, looked for strict TypeScript and ESLint errors, and re-checked the numbers in the example tests against the code. No mismatched names, type errors or lint errors were found. The ESLint blocks do not block the imports the pure modules need, such as `./schedule` from `noise.ts`.
+- Counterexamples and bugs: one test bug, found by reading the code. In Property 14 (`tests/content/shared/effects-model.property.test.ts`), the first frame can land 250 ms or more into an earlier Burst that is still running. `modelFrame` then shows 100, but the test expected the live signal. The test now expects 100 in that case. The code did not change. Risks remain: none of the property tests have run yet, and the Vitest `it.each` overloads were not checked against the installed type declarations.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 15 (Implement the shared rendering infrastructure).
+- Built:
+  - `src/content/shared/renderer-types.ts`: `FrameInput`, `RenderEnv`, `TvRendererOptions`, `PhoneRendererOptions` and `RendererHandle`, as in the design. Types only.
+  - `src/content/shared/dom.ts`:
+    - Element helpers `createEl`, `createSvgEl`, `setText` and `setStyle`, which use only `createElement`, `createElementNS`, `setAttribute` and `textContent`. `setText` and `setStyle` write only when the value changes.
+    - `createShadowHost`, which builds a `bad-reception-*` host with an inline `all: initial`, `position`, `inset: 0`, `pointer-events: none` and `contain: layout style`, plus an optional `z-index`. It has an open shadow root with one adopted `CSSStyleSheet` filled by `replaceSync` (`BASE_CSS` plus the renderer's rules), and the `aria-hidden="true"` wrapper `layers`. It also has `attach`, `detach`, `setAttached` and `place`.
+    - `createErrorGuard`, `createDisposer` and `listen` (guarded and passive by default).
+    - `startFrameLoop`, which keeps at most one frame pending, stops at idle and while hidden, and restarts on `wake()` or on becoming visible.
+    - `browserRenderEnv`.
+  - `src/content/shared/noise-layer.ts`:
+    - Pure `noiseCanvasSize`, `noisePick` and `figureMaskFor`.
+    - `createNoiseLayer`, with a lazy pool of 6 frames (at most one generated per animation frame, figure and grain frames included). Frames are drawn with `putImageData` at a seeded wrap-around offset, a fresh figure frame replaces the pool frame while the figure shows, and the calm grain is drawn once. The canvas is shown with `image-rendering: auto`, and nothing is generated or drawn while hidden.
+  - Example tests in `tests/content/shared/dom.test.ts` (frame loop, error guard, disposer and `listen`, against a fake `RenderEnv` and Node's `EventTarget`) and `tests/content/shared/noise-layer.test.ts` (size, pick, figure mask, and the layer against a fake canvas).
+- Additions to the design:
+  - `TvRendererOptions.zIndex`, because task 16.2 has the caller pass the stacking constant.
+  - An optional `onError` on both option types.
+  - A snow draw also needs at least `NOISE_TICK_MS` since the previous draw.
+- Counterexamples and bugs: one, found by reading the code before any run. A tick change alone is seen up to one animation frame late, so at 120 Hz two draws 12 ticks apart can be about 999.7 ms apart, which allows 13 draws in a closed 1000 ms window. The 84 ms spacing rule fixes this. Tests, lint and Prettier have not been run.
+- Kiro features used: specs, steering, hooks (PostTaskExec build-log hook), sub-agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 16.1 (Implement the Picture_Canvas pipeline).
+- Built: `src/content/tv/picture.ts`. The source is drawn at most 640 px wide and softened horizontally. The roll draws a #101210 blanking bar and 12 tearing bands. A colour-wash filter, a red/cyan chroma split, a ghost echo with a fainter second echo, a warm-green multiply and lifted blacks follow. The pipeline never reads pixels back, and it reports `no-frame`, `protected` or `draw-failed` instead of throwing. Example tests for the size helper are in `tests/content/tv/picture.test.ts`.
+- Additions to the design: the ghost is composited in two parts (normal and screen), with a second, fainter echo. The pipeline also lifts the blacks and softens the picture horizontally.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 17.1 (Implement the SVG pixelate and LCD filters).
+- Built: `src/content/phone/filters.ts`. The `br-pixelate` and `br-lcd` filters are built with `createElementNS`. The LCD filter maps four luminance steps onto the LCD palette. `PIXEL_FILTER_ENABLED` is `false`, and `pixelFilterUsable(override?)` lets the fixture force the filter on. Tests are in `tests/content/phone/filters.test.ts`.
+- Deviation: the dilate radius is ⌊(b − 1)/2⌋, with a 1 px gap fill for even block sizes, so neighbouring blocks do not overlap into a bright seam.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 16.2 (Implement the TV_Renderer on the Player_Screen).
+- Built:
+  - `src/content/tv/renderer.ts` with `mountTvRenderer`. It inserts a `bad-reception-tv` Shadow_Host after `insertAfter` (or appends it to the mount), with the caller's z-index. The host is attached on the first frame that is not idle and detached at idle.
+  - The layer stack sits inside a Screen clipped to `containRect` of the video's box. It holds the Picture_Canvas, the #676767 static backing, the screen-blended snow at `max(0.55 × snow, staticOpacity)`, device-pixel-snapped scanlines with a phosphor tint, the curved glass (vignette and diagonal sheen) and rounded tube corners.
+  - Each frame reads boxes first, then decides, then writes. Styles are written only when their value changes.
+  - The time line is pure. The static passes through its Flash_Guard and fades over 300 ms. A started roll runs on its own clock. The picture tears for 300 ms after the static clears. The figure shows only while the static is fully up.
+  - Pure helpers (`snapBox`, `scanlinePattern`, `scanlineImage`, `cornerRadiusPx`, `layerOpacities`, `stepTimeline`, `pictureNeeded`) have example tests in `tests/content/tv/renderer.test.ts`.
+  - The later tasks have slots that compile: the Frame_Fallback hides the canvas and retries after `wake`, and the Viewport_Screen measures nothing yet.
+- Additions to the design:
+  - The picture is not drawn while the static is fully up.
+  - The Picture_Canvas is hidden while the look leaves the picture unchanged.
+  - Once a roll starts it runs its full 1400 ms even if the roll rate drops.
+  - The corner mask is not faded with the vignette; its radius grows instead.
+- Counterexamples and bugs: None (tests not yet run).
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 16.3 (Add the Frame_Fallback).
+- Built: in `src/content/tv/renderer.ts`, a fallback part with a `backdrop-filter` wash (`fallbackWashFilter`: saturate, contrast, sepia, brightness, and in calm mode grayscale and blur) and two edge-bleed strips (`edgeBleedWidthPx`, `blur(2px) saturate(1.6)`). These replace the hidden Picture_Canvas whenever frames fail. The static, snow, scanlines and glass stay; the ghost, roll and tearing drop out. A retry happens after each `wake`, and the switch between canvas and fallback goes through its own Flash_Guard. Example tests were added in `tests/content/tv/renderer.test.ts` and `tests/content/shared/noise-layer.test.ts`. The tests have not been run yet.
+- Deviations from the design: the snow no longer uses `mix-blend-mode: screen`. The Noise_Canvas now has a `light` form, white with each grey as its alpha, which composites exactly like screen blending over the canvas, the live video or the page, with no blend group. With the static fully up the snow is at 0.9 opacity rather than 1, which keeps the on-screen noise luminance range at about 0.25 or less. The arithmetic is recorded in a comment on `STATIC_SNOW_OPACITY`. The wash is not faded in, because a fade would briefly show the video unwashed.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 16.4 (Add the Viewport_Screen treatment).
+- Built: in `src/content/tv/renderer.ts`, with no Picture_Source the `position: fixed` Shadow_Host is appended to the mount at the caller's z-index. Before each attach and on every frame it is fitted to `screen()` through the new `fitViewportScreen`, which snaps each edge inwards to a whole device pixel so no layer reaches the masthead or side guide. The Screen fills the host and draws the Frame_Fallback stack over the live page (wash, edge bleed, static, snow, scanlines, glass, tube corners) with no Picture_Canvas and no Hiss. All layers keep `pointer-events: none`. Styles are still written only on change, and the only layout read is `screen()`. Example tests for `fitViewportScreen` were added to `tests/content/tv/renderer.test.ts`. The tests and lint have not been run yet.
+- Additions to the design: when `screen` is not given, the renderer falls back to `viewportScreenBox(env.viewport(), null, null)`, which leaves the top 56 px uncovered. The per-frame `TvFrame` gains a `viewport` flag so the Hiss part (task 16.6) can stay silent on the Viewport_Screen.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 16.5 (Draw the Sign_Off and the Test_Card).
+- Built: in `src/content/tv/renderer.ts`, two full-Screen canvas parts for the slate (`signOffSlateLayout`) and the Test_Card (`testCardLayout`). Each is sized in device pixels by the new `cardCanvasSize` (capped at 3840 px on the longer side, at a whole scale), painted only when that size changes, shown with `image-rendering: pixelated`, and faded by its own Flash_Guard. Square rectangles, rules and grating bars are whole-pixel `fillRect`s. Rounded and outlined shapes are even-odd fills inside their edges. Bitmap_Font text is painted as integer-scaled pixel blocks. The new pure `stepSignOff` plays the Sign_Off each time the reading enters stage 5: it forces the static up, then down at 1000 ms through the static guard (`stepTimeline` gains a `staticWish` override), shows the slate from 1000 ms and the card from 3500 ms, and fades the card out when stage 5 ends. A renderer whose first frame is already stage 5 goes straight to the card. The cards sit above the picture and fallback layers but below the static, snow, scanlines, glass and corners. Over a fully shown card the snow is capped at 0.1 (`layerOpacities` gains a `cardCover` argument). The picture and the fallback backdrops skip work while a card fully covers them. Example tests were added to `tests/content/tv/renderer.test.ts`. The tests and lint have not been run yet.
+- Deviations from the design: the design lists the cards above the glass. They now sit under the static, scanlines and glass so the card looks displayed on the tube, and so the slate can come up unseen under full static from 700 ms (once the static is fully up), letting the static's fade-out reveal it with no cross-fade through the picture. For the same reason the slate stays up under the Test_Card until the card has fully faded in (about 3800 ms). In Calm_Mode there is no Sign_Off and the card fades over 1000 ms (`testCardFadeMs`). That is the small hook for task 18.1, which still owns the rest of the calm treatment.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 16.6 (Implement the Hiss audio).
+- Built: `src/content/tv/hiss.ts` with `createHiss` and the pure helpers `noiseSamples` and `hissBufferFrames`. The graph is a 2-second looping buffer of white noise from `mulberry32(seed)`, a band-pass filter at 3 kHz with Q 0.7, a GainNode and the destination; the video's audio is never routed and the video is only read. No AudioContext is created until a trusted `pointerdown` or `keydown` has been seen on the window (passive capture listeners) and the gain target is above 0. The target is `hissGain` of the look's `hissLevel`, the video's volume, muted and paused-or-ended state, `FrameInput.muteSound` and visibility, applied with `setTargetAtTime` at a 20 ms time constant on every frame and on `volumechange`, `play`, `pause` and `ended`. At a target of 0 (hidden, idle, muted, paused) the context is suspended 150 ms later, once the gain has settled; it is resumed only after a trusted gesture and only while visible. Destroy removes every listener and timer and closes the context. In `src/content/tv/renderer.ts` the Hiss is a `TvPart` built only for an `HTMLVideoElement` Picture_Source and silent when the frame's `viewport` flag is set. Example tests for the helpers are in `tests/content/tv/hiss.test.ts`. The tests and lint have not been run yet.
+- Decisions and fixes: the Hiss has its own error guard, so a Web Audio failure ends only the sound and never the picture. A rise in the target smaller than 0.0005 is not rescheduled, while every fall is, so the scheduled target is never above the current `hissGain`. When the target falls, the gain ramps down to it over about 60 ms, so for that time it is still above the new value. No amplitude flutter and no extra shelf filter were added. `signOff` in `buildTvRenderer` was declared `const` but reassigned; it is now `let`.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 16.7 (Implement the Antenna_Control).
+- Built: `src/content/tv/antenna-control.ts` with `createAntennaControl`, `ANTENNA_CSS` and the pure helpers `startDrag`, `stepDrag`, `rodTiltDeg`, `springBackDeg` and `antennaPlacement`. The control is a native 40 × 40 `button` with `aria-label="Adjust antenna"`, appended to the shadow root beside the `aria-hidden` wrapper, with `pointer-events: auto` and `touch-action: none`. Its SVG, built with `createElementNS` and `setAttribute` only, is a low dark dome base (#22241F at 0.7) with a faint highlight and a metal pivot, and two telescopic rods (#A7AA9C) in three narrowing sections with joint collars and ball tips, spread at ±25°. A drag counts one use when the pointer's path since `pointerdown` reaches 12 CSS px (the pointer is captured), and a `click` with `detail === 0` (Enter or Space) counts one use; each calls `onUse(event.timeStamp)`. Outside Calm_Mode the rods lean with the drag by up to 15° and spring back over 600 ms with a damped wobble. The focus ring is 2 px #F2F5DC with a 2 px #101210 ring outside it. In `src/content/tv/renderer.ts` the control is a `TvPart`: the read phase calls `avoid()` only while `showControl` is set, and `antennaPlacement` moves those viewport boxes into host coordinates, calls `placeAntenna` and snaps the result to device pixels when it stays clear. The control is `hidden` on any frame with no placement, with `showControl` false, with no Screen, and at idle. Example tests are in `tests/content/tv/antenna-control.test.ts`. The tests, lint and Prettier have not been run yet.
+- Decisions: no `preventDefault` is called anywhere. Preventing Space on `keydown` would risk cancelling the button's own activation, and a focused button does not scroll the page anyway. Propagation stops at the button for `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `click`, `keydown` and `keyup`, and also for `mousedown`, `mouseup`, `dblclick` and `auxclick`, so a fast fiddle cannot double-click YouTube into fullscreen. Frame times come from the `requestAnimationFrame` timestamp in `browserRenderEnv`, which is on the same performance time line as `event.timeStamp`, so no conversion is needed. A plain mouse click with no drag counts nothing, as Requirement 9.10 asks.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 17.2 (Implement the Phone_Renderer overlay and the Pixel_Fallback).
+- Built: `src/content/phone/renderer.ts` with `mountPhoneRenderer` and the pure helpers `phoneFeedArea`, `phoneLayerPlan`, `phoneCalmFilter`, `feedLayerKinds` and `sanitisePhoneDpr`. A `bad-reception-phone` Shadow_Host (`position: fixed; inset: 0`) is appended to the mount, attached on the first frame that is not idle and detached at idle. Each frame reads the Feed_Region's box, clips it to the viewport, cuts the `avoid()` boxes away with `cutAround` and snaps the edges inwards to device pixels, and positions one feed-area element there. Inside it, from the bottom up: the pixel layer (`backdrop-filter: url(#br-pixelate)`, with the block size from `blockSizePx`), the LCD layer (`url(#br-lcd)` at opacity `monochrome`), the calm layer (blur up to 3 px, grayscale, brightness) and the fixed grain at 0.35 × `grain`. The filter `<svg>` is in the same shadow root. When `pixelFilterUsable(options.pixelFilter)` is false at mount, the pixel and LCD layers and the SVG are never built, and the calm layer is filled from `phoneLook(reading, true)` in normal mode too. With no feed, or an empty feed area, no feed layer shows. Parts follow the TV renderer's part and slot pattern, with `insertFeedLayer` and `addControl` slots for tasks 17.5 to 17.7 and 18.2. Example tests are in `tests/content/phone/renderer.test.ts`. The tests, lint and Prettier have not been run yet.
+- Additions to the design: `PhoneRendererOptions` gains `pixelFilter?: boolean`, which the browser-check fixture can set to force the filters on or off; the content scripts leave it undefined. It also gains `zIndex?: number`, as on the TV renderer, because the design gives the phone host no stacking order. No ancestor of a backdrop layer carries opacity, filter, mask, blend mode, `will-change` or a transform, and no gradient or shadow is used.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 17.3 (Build the browser-check fixture page).
+- Built: `tests/browser/fixture/` with `index.html`, `fixture.css`, `fixture.ts`, `params.ts`, `pattern.ts` and `content.ts`, plus `scripts/fixture.mjs` and the `fixture` and `fixture:serve` npm scripts. `.fixture/` was added to `.gitignore`, `.prettierignore` and the ESLint ignores. `fixture.mjs` builds into `.fixture/` with Vite's JavaScript API (`configFile: false`, `base: './'`), and `--serve` previews the build at `http://127.0.0.1:4173/`. The page mounts `mountTvRenderer` or `mountPhoneRenderer` directly. It drives them through `frame` with `startModel`, `modelFrame`, `modelUse` and `calmFlag`, as the Effects_Hook will. The TV views are a player-style box with a `<video>` (`captureStream()` of an original moving landscape pattern) or a `<canvas>` source, the Frame_Fallback and a Viewport_Screen home grid. Phone mode shows an original feed with canvas-drawn avatars and images, a top bar and a tab bar, and passes both bars to `avoid()`. Markup is built with `createElement` and `textContent` only, and a Content-Security-Policy meta tag forbids connections. Example tests for the URL parameters are in `tests/browser/params.test.ts`. No build, test, lint or Prettier run has been done yet.
+- URL parameters: `mode=tv|phone` (shorthands `tv-player`, `tv-canvas`, `tv-fallback`, `tv-viewport`), `view=player|canvas|fallback|viewport`, `signal=0..100` (default 50, held exactly), `calm=1`, `mute=1`, `pixelfilter=1|0` (left unset gives the production default), `seed=N` (default 1) and `signoff=1`. Every control writes the state back with `history.replaceState`. Controls that change the mount (mode, view, pixel filter, seed) reload the page. The Frame_Fallback is forced by giving that one video an own `mediaKeys` getter, which makes the draw fail as `'protected'`. No renderer code was changed. A renderer whose first frame is at stage 5 opens on the Test_Card. With `signoff=1`, the first frame is fed signal 1, so the Sign_Off plays first. In the player views the renderer is mounted after the video's first frame, so the first draw does not fail and leave the Frame_Fallback in place until the next `wake`.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 17.4 (Run the Chrome filter check and set PIXEL_FILTER_ENABLED).
+- Built: nothing new, and no code changed. The Chrome filter check was NOT run in this session, because no shell or browser was available (file read and write tools only, no Playwright). No Chrome version was checked, Chrome 120 included. `PIXEL_FILTER_ENABLED` in `src/content/phone/filters.ts` stays `false`, so phone mode ships with the Pixel_Fallback (calm blur, greyscale, dimming and grain) until the check passes. The fixture's wiring was checked by reading instead: `pixelfilter=1` is parsed to `pixelFilter: true` in `tests/browser/fixture/params.ts`, `fixture.ts` passes it to `mountPhoneRenderer` as `PhoneRendererOptions.pixelFilter`, and `renderer.ts` calls `pixelFilterUsable(options.pixelFilter)` once at mount. With `true`, `pixelFilterUsable` skips `PIXEL_FILTER_ENABLED` and returns the `CSS.supports('backdrop-filter', 'url(#br-pixelate)')` result, so in Chrome the renderer builds the filter `<svg>` in its shadow root and the pixel and LCD layers (`backdrop-filter: url(#br-pixelate)` and `url(#br-lcd)`). The operator does the check in task 26: run `npm run fixture:serve`, open `http://127.0.0.1:4173/?mode=phone&signal=50&pixelfilter=1`, then the same URL with `signal=30` and `signal=10`. If hard-edged blocks and the four-tone LCD palette render on Chrome 120, `PIXEL_FILTER_ENABLED` is set to `true` in a follow-up.
+- Counterexamples and bugs: None. Reading the code found no wiring bug between the fixture parameter and the filter layers.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 17.5 (Implement the Reception_Indicator and Raise_Phone_Control).
+- Built: `src/content/phone/indicator.ts` with `createReceptionIndicator` and the pure helpers `indicatorBars`, `filledBars`, `indicatorPlacement`, `indicatorRaised` and `ANTENNA_GLYPH`. The control is a native 40 × 20 `button` with `aria-label="Raise phone"`. It has a flat LCD-pale plate, a 1 px LCD-dark border, and no radius, gradient or shadow. An `aria-hidden` SVG of whole-px `rect`s with `crispEdges` draws a pixel 'Y' antenna mast and five bottom-aligned bars (4 px wide, 2 px gaps, 4 to 16 px tall). Filled bars are solid dark and empty bars are 1 px outlines. Every `click` (mouse, tap, Enter or Space) calls `onUse(event.timeStamp)`. Pointer, mouse, click and key events stop propagating at the button only, and no default is prevented. In normal mode the plate steps up 2 px for 300 ms, and only when the raised box stays in the viewport and clear of navigation. In Calm_Mode it does not move. `:focus-visible` draws a 2 px dark outline offset 2 px, and a pale hard-edged frame fills the gap. `src/content/phone/renderer.ts` adds it through `addControl` as a part. Each frame it is placed with `placeIndicator` at the top right of the feed area (or of the viewport with no feed area), clear of `avoid()`, and snapped to device pixels. It is hidden while `showControl` is false. To support this, the error guard is now created before the parts, and `avoid()` and the host origin are read on every frame, not only when a feed exists. Example tests are in `tests/content/phone/indicator.test.ts`. The tests, lint and Prettier have not been run yet.
+- Counterexamples and bugs: None found. Nothing was run in this session (file read and write tools only), so the tests and the look are unchecked.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 17.6 (Implement the image reveal covers).
+- Built: `src/content/phone/renderer.ts` gains a reveal part and the pure helper `revealCoverBox`. Each image element gets a numeric key through a `WeakMap`. Images come from `options.images(feed)`, read once when a feed is watched and again on each MutationObserver batch (childList and subtree) that has added nodes. An IntersectionObserver on the viewport (threshold 0.01) watches the images that have not been seen yet. A first sighting is kept until the next frame and passed to `noteVisible` with the frame's time, and `bigEnough` comes from the entry's box against `REVEAL_MIN_IMAGE_PX`. A sighting while the renderer is idle is noted as seen with no reveal, so images shown at stage 0 never reveal later. Parts can now have an optional `read` step, which runs in the frame's read phase. The reveal part's `read` reads `getBoundingClientRect` only for active reveals. Its write phase places one pooled flat #C4CCAE cover per reveal over the bottom `revealCoverPx` of the image. The cover is snapped outwards to device pixels, clipped to the feed area, and has a 1 px #2B3326 top border as the drawing front, which is dropped when the area clips the cover's top. `pruneDone` removes every cover at once when `revealMs` is 0, which includes Calm_Mode. If the Feed_Region is replaced or disconnected, both observers disconnect and the new feed is watched. Both disconnect on destroy. No host node is written to. Example tests for `revealCoverBox` are in `tests/content/phone/renderer.test.ts`.
+- Counterexamples and bugs: None found. Nothing was run in this session (file read and write tools only), so the tests, lint, Prettier and the look are unchecked.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 17.7 (Implement the Searching and No Service panels).
+- Built: `src/content/phone/panels.ts` with `createPhonePanel` and the pure helpers `signalGlyph`, `stackPanelBitmap`, `panelLayout`, `panelScale`, `panelTextBox`, `startPanels` and `stepPanels`. Each panel is an opaque flat #C4CCAE fill of the feed area. Its Message (`SEARCHING` or `NO_SERVICE`) comes from `textBitmap`, sits under a pixel signal glyph row (an antenna and five 3 px bars: one filled for Searching, none for No Service), and is painted once with `fillRect` into a canvas at 1×. The canvas is shown at a whole CSS scale (3×, 2× below 360 px, then down to 2× or 1× if it does not fit with an 8 px margin), with `image-rendering: pixelated`, centred and snapped to device pixels. No DOM text is set. `src/content/phone/renderer.ts` adds a panel part above the reveal covers. Each frame `stepPanels` wants No Service while `noService` is true, and Searching while there is a feed area, calm is off, `noService` is false and `dutySchedule(seed, searchingShare, t, 6000)` says showing. Each panel has its own Flash_Guard and a 300 ms fade, in calm mode too. Idle hides both and resets the guards. The indicator stays on the shadow root after the wrapper, so it paints above the panels. Example tests are in `tests/content/phone/panels.test.ts`.
+- Counterexamples and bugs: None found. Nothing was run in this session (file read and write tools only), so the tests, lint, Prettier and the look are unchecked.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 18.2 (Complete the phone calm treatments).
+- Built: `src/content/phone/panels.ts` gains the calm searching label: the pure `calmLabelLayout` (a 24 px flat #C4CCAE plate with a 1 px #2B3326 border, holding `SEARCHING` from `textBitmap` at 2×), `calmLabelBox` (6 px left of the Reception_Indicator and centred on it, or 6 px below it and right-aligned when the left spot would leave the viewport or cover an `avoid()` box; corner snapped to device pixels; null when neither spot is clear), `stepCalmLabel` (its own Flash_Guard with a 300 ms fade; wanted only in Calm_Mode at stage 4; hidden at once when it has no spot) and `createCalmLabel` (a canvas painted once and shown with `image-rendering: pixelated`, no DOM text). `src/content/phone/renderer.ts` adds a label part inside the `aria-hidden` wrapper above the feed area. It places the label from the indicator's unraised box every frame, so it can fade out after the Calm_Flag turns off. Reveal covers are hidden while the frame's Calm_Flag is on. The phone grain canvas now scales with `image-rendering: pixelated` (phone CSS only), so it reads as LCD dither. Calm stages stay distinct through the bars, blur, greyscale, dimming and grain, the label at stage 4 and No Service at stage 5. Example tests were added to `tests/content/phone/panels.test.ts`.
+- Deviations from the design: the design puts the calm label outside the `aria-hidden` wrapper. It is inside the wrapper here, as the task brief asked, because it repeats the bars and carries no text for assistive technology. The gap to the indicator is 6 px, wider than the indicator's 4 px focus ring.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 18.1 (Complete the TV calm treatments).
+- Built: `src/content/tv/renderer.ts` and `src/content/tv/picture.ts`. In Calm_Mode the Noise_Canvas holds a fixed grain texture instead of snow: `noiseFrame(seed, 0, …)`, put once through `drawGrain` at 0.35 × `grain`, and put once more only after the Screen's Noise_Canvas size has stayed the same for 500 ms (`settleGrainSize`, `GRAIN_RESIZE_SETTLE_MS`), so a resize drag or fullscreen change redraws nothing until it settles. When the Calm_Flag turns on, the static's wish drops to 0 but still goes through its Flash_Guard, so the static is held for the rest of its 500 ms and then fades out over 300 ms with no tearing. The Test_Card's fade is now a `FadeTrack` stepped by `stepFade`: when the fade length changes (300 ms normally, 1000 ms in Calm_Mode) or the fade reverses, a new segment starts from the current opacity. The calm blur in `drawWashed` draws the washed picture unblurred first and the blurred copy over it, so the canvas edges no longer darken. Example tests for `layerOpacities` in calm, `stepTimeline` when calm turns on, `stepFade`, `stepSignOff` with calm toggled mid-fade and `settleGrainSize` are in `tests/content/tv/renderer.test.ts`. Nothing was run in this session.
+- Counterexamples and bugs: found by reading, not by a test run. Before `FadeTrack`, the Test_Card's opacity jumped when the Calm_Flag was toggled mid-fade, because the elapsed time was measured against the new fade length. It also jumped when the card's guard reversed mid-fade, because the fade restarted from the far end. Both are fixed by `stepFade`.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 19 (Checkpoint - Ensure all tests pass).
+- Built: nothing; no code was changed. This checkpoint was a static review only. No shell, test runner, linter, type checker or language server was available, so `npm test`, `npm run lint` and `npm run build` have not been run. I read the renderer layer written since checkpoint 14: `src/content/shared/{renderer-types,dom,noise-layer}.ts`, `src/content/tv/{picture,renderer,hiss,antenna-control}.ts`, `src/content/phone/{filters,renderer,indicator,panels}.ts`, their tests, `tests/browser/fixture/*`, `tests/browser/params.test.ts`, `scripts/fixture.mjs`, `package.json`, `eslint.config.js`, `tsconfig.json` and `vitest.config.ts`. Checked: every import name exists with a matching signature; no duplicate declarations; no `const` is reassigned and no unused import or variable was found; `noUncheckedIndexedAccess` reads are guarded; no module touches `document`, `window`, `CSS`, `AudioContext` or the observers at load time, so the renderer tests load in Node; the pure-module ESLint block names no DOM module; `scripts/fixture.mjs` uses only the `process`, `console` and `URL` globals that the scripts block declares; `tsc` covers `tests/browser/fixture` with the DOM lib, and leaves out `scripts/*.mjs` because `allowJs` is off; Vitest collects `tests/browser/params.test.ts`, which imports only the pure `params.ts`. I also worked through the numeric expectations in the example tests by hand against the implementations, and grepped `src/content` and the fixture for the product rules: no `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `.focus(`, network APIs, `console.*` or video writes, and `stopPropagation` appears only in the antenna and indicator controls.
+- Counterexamples and bugs: no compile, lint or test failure was found by reading. One small visual risk is left as it is: when the calm searching label loses its spot and gets it back within 300 ms, it can show briefly at its fade-out opacity before fading to 0. The reason is that `stepCalmLabel` marks the guard hidden at that moment. Not verified: the real `npm test`, `npm run lint` and `npm run build` runs, and the look in Chrome.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 20.1 (Implement the Selector_Module).
+- Built: `src/content/shared/selectors.ts` with `Candidate`, the pure `pickLargestVisible` (connected candidates with a finite, positive box are eligible; the largest area inside the viewport wins, the earliest on a tie; `null` only when none is eligible), `findYouTubePlayer(doc, surface)` returning `YouTubeElements` (`player`, `video`, `videoContainer`, `controls`), `findYouTubeChrome`, `findFeed`, `findNavigation` and `findFeedImages`, using the design's selector table in order, plus `YOUTUBE_PLAYER_Z_INDEX` (11), `VIEWPORT_SCREEN_Z_INDEX` (2000) and `FEED_IMAGE_MIN_PX` (64). The lookups only call `querySelector(All)`, `getBoundingClientRect` and `isConnected`, check element types against the element's own window, catch every error and return `null` or an empty list, and touch nothing at import. Example tests for `pickLargestVisible` are in `tests/content/shared/selectors.test.ts`. Nothing was run in this session.
+- Deviations from the design: added fallbacks, each marked in the file: `[data-testid="AppTabBar"]` for X navigation, the active Short's `#actions` as Player_Controls on Shorts, a `[role="tablist"]` on Instagram counted only when it touches the viewport's top or bottom edge, a preference for a `.html5-video-container` that is a direct child of the player, and a player that holds no visible video is skipped for the next match. `findNavigation` drops any match covering more than half the viewport, so a wrong match cannot cut the whole feed away. No selector was checked against the live sites.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 20.3 (Implement the `mountEffects` hook).
+- Built: the body of `mountEffects` in `src/content/shared/mount.ts`, with the same `EffectsHook` signature. Each call picks one Seed from `crypto.getRandomValues` and starts one Effects_Model with `startModel()`, so one Visit lasts the whole content script. The hook subscribes to the Reading_Source once. Each notification stores the Live_Reading and `muteEffectsSound`, and recomputes the Calm_Flag with `calmFlag` from a `prefers-reduced-motion: reduce` media query (which also has a `change` listener) and `calmEffects`. It then picks the Screen from the Classification: no renderer while the intent is `untracked`, the Player_Screen on `watch` and `shorts` (the player as mount, the video as Picture_Source, inserted after the video container at z-index 11, the Player_Controls as `avoid`), the Viewport_Screen elsewhere on YouTube (fixed on `document.documentElement` at z-index 2000, `screen()` from `viewportScreenBox` with the masthead and guide boxes), and the Feed_Region in phone mode (`findFeedImages`, with the navigation boxes as `avoid`). Elements are looked up through the Selector_Module when the Screen changes or a found element leaves the document. The player and the Feed_Region are also looked up again at most once a second, and the renderer is rebuilt only when that lookup finds a different element. With no player nothing is shown; with no Feed_Region the Phone_Renderer gets `feed: null`. Each renderer's `frame(t)` runs `modelFrame`, and its `onUse(t)` runs `modelUse` and wakes it. The first error in the hook or a renderer destroys every renderer, and none is mounted again until the page reloads, with nothing logged. The cleanup unsubscribes, removes the media-query listener and destroys every renderer; a second call does nothing. Without a DOM (Node tests) the hook still subscribes but mounts nothing. In `tests/content/shared/start.test.ts`, the test that asserted the hook touches no source method now checks, in both modes, that the hook subscribes once, adds no page timer or listener, reads the settings and the Classification on notifications, and stops being notified after its cleanup. The content-script entries are unchanged. Nothing was run in this session.
+- Decisions: a notification wakes the renderer only when the Live_Reading is above stage 0 or the last frame was not idle, so a clear page requests no animation frame (Requirement 25.5). The once-a-second check also covers a scrolled Short or a replaced feed whose old element stays connected. The masthead, guide, navigation and controls are refreshed without a rebuild. No timer is used, because notifications arrive every 250 ms while the page is visible. The phone host gets no z-index, as the design gives it none.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 20.2 (Write property test for picking the video (Property 21)).
+- Built: `tests/content/shared/selectors.property.test.ts`. It checks that `pickLargestVisible` returns `null` only when no candidate is both connected and non-empty. Otherwise it returns the earliest candidate with the largest visible area, matched against an area calculation written independently in the test. The generated cases include boxes that overflow the viewport and broken viewports.
+- Counterexamples and bugs: None. Nothing was run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 20.4 (Add the source scans for the effects).
+- Built: `tests/content/effects-scan.test.ts`, using `stripComments` and `importSpecifiers` from `tests/source-scan.ts`. It scans the 34 files this spec adds to or changes in `src/content/`, including `reading.ts` and `mount.ts`. A listing test fails if a new `.ts` file in `shared/`, `tv/` or `phone/` is neither scanned nor one of the seven unchanged shell files. With comments removed and strings blanked, the scan rejects `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `.write(`, `eval`, `new Function`, `.focus(`, `.pause(`, `.play(`, assignments to `.currentTime`, `.volume`, `.muted` and `.playbackRate`, `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, `FontFace`, `localStorage`, `chrome.storage`, `export default` and `any` as a type. With comments removed and strings kept, it rejects `@font-face` and `url(http` (also `url(//`), which only appear inside CSS strings. `preventDefault`, `stopPropagation` and `stopImmediatePropagation` are allowed only in `tv/antenna-control.ts` and `phone/indicator.ts`. `getImageData` is rejected in `tv/picture.ts`. The 11 renderer-side files must not import from `platform/`, `intent/` or `shared/selectors`. A `textContent` assignment is allowed only in `shared/dom.ts`, and `innerText`, `outerText`, `nodeValue` and `createTextNode` are rejected everywhere. Every `setText` text argument and every `createEl` `text` field must be an identifier imported from `messages.ts`; no such call exists today. For values from `selectors.ts`, the scan uses an approximation that is documented in the file: `selectors.ts` and `mount.ts` contain no `classList`, `setAttribute`, `.style`, `.remove(` or `replaceWith`. A further test checks that `package.json` has no `dependencies`, or an empty object. A self-check plants every violation next to decoys in comments, strings and similar names (`evaluate`, `prefetched`, `playlist`, `removeEventListener`, `video.muted ===`) and expects exactly the planted labels.
+- Counterexamples and bugs: None. A grep of every scanned source found no violation. The only matches were inside comments or were `url(#…)` filter references in CSS strings. Nothing was run in this session.
+- Kiro features used: specs, steering, hooks, custom agents.
+
+## 2026-12-03
+
+- Spec and task: `reception-effects`, task 21 (Checkpoint - Ensure all tests pass).
+- Built: nothing; no code was changed. This checkpoint was a static review only. No shell, test runner, linter, type checker or language server was available, so `npm test`, `npm run lint`, `npm run build` and `npm run fixture` have not been run. I read what changed since checkpoint 19: `src/content/shared/{selectors,mount}.ts`, `tests/content/shared/{start,selectors}.test.ts`, `tests/content/shared/selectors.property.test.ts` and `tests/content/effects-scan.test.ts`. I checked them against `renderer-types.ts`, `mountTvRenderer`, `mountPhoneRenderer`, `effects-model.ts`, `calm.ts`, `layout.ts`, `dom.ts` (`browserRenderEnv`), the intent types and `tests/content/arbitraries.ts`. Every import exists with a matching signature, the exhaustive `switch` statements type-check, and the `noUncheckedIndexedAccess` read in `chooseSeed` is guarded. No ESLint block covers `shared/mount.ts` except the `chrome` global rule, and the renderer block still keeps `tv/` and `phone/` away from `shared/selectors`. Nothing in the renderers runs DOM, `CSS` or Web Audio code at import, so `start.test.ts` loads `mount.ts` in Node, where the hook subscribes once, reads the settings and Classification, mounts nothing and cleans up once. Build: `scripts/dist-check.mjs` has no URL rule and no size limit; it rejects only `eval(`, `new Function`, `fetch(`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, module statements and `import(`. So the SVG namespace string in `dom.ts` does not trip it, and none of those tokens appears anywhere in `src/`, comments included. No comment line or string literal begins like an `import` or `export` statement. The manifest needs no new permission and no `web_accessible_resources`, because all CSS is in adopted sheets and no asset URL is used. Effects scan: the 34 scanned files plus the 7 shell files match the 25, 9 and 7 `.ts` files in `shared/`, `tv/` and `phone/`. I traced each self-check expectation against its planted lines in rule order and found they match. A grep of the real sources found no violation in code. Accessibility, read end to end: noise steps every 84 ms (under 12 per second). The static, the roll, the Sign_Off slate, the Test_Card, the Searching and No Service panels, the calm label and the Frame_Fallback switch each go through their own Flash_Guard. Our colours come from the palettes (Property 19); the red and cyan chroma masks only split the video's own channels. Hiss is `0.3 × level × volume`, and 0 when muted, paused, mute-setting on or hidden. Calm sets snow, ghost, roll, static and figure to 0 on TV, and reveal and Searching to 0 on the phone.
+- Counterexamples and bugs: none found by reading, so nothing was fixed. Remaining risks: both content bundles now hold both renderers, because `mount.ts` imports each one (larger bundles, not wrong); the selector table is unchecked against the live sites; and the real test, lint and build runs and the look in Chrome are still left for tasks 23 to 26.
+- Kiro features used: specs, steering, hooks, custom agents.
+## 2026-12-03
+
+- Spec and tasks: `reception-effects`, tasks 1 to 21 (summary entry for task 22).
+- Built:
+  - Pure modules (no DOM, Chrome or clock), named in the pure-module ESLint block:
+    - `src/content/shared/`: `curve.ts` (knot curves), `reading.ts` (`readingForSignal`), `schedule.ts`, `flash-guard.ts`, `noise.ts`, `colour.ts`, `palette.ts`, `bitmap-font.ts`, `messages.ts`, `displayed.ts` (slew), `antenna-controller.ts`, `effects-model.ts`, `hiss-gain.ts`, `calm.ts` and `layout.ts`.
+    - `src/content/tv/`: `look.ts`, `roll.ts`, `test-card.ts` and `sign-off.ts`.
+    - `src/content/phone/`: `look.ts` and `reveal.ts`.
+  - Shared rendering infrastructure: `renderer-types.ts`, `dom.ts` (element helpers, the `bad-reception-*` Shadow_Host with an adopted stylesheet and an `aria-hidden` layer wrapper, error guard, disposer, `listen`, the frame loop and `browserRenderEnv`) and `noise-layer.ts` (a lazy six-frame noise pool, figure frames and the calm grain).
+  - TV_Renderer (`src/content/tv/renderer.ts`, `picture.ts`, `hiss.ts`, `antenna-control.ts`):
+    - The Picture_Canvas pipeline: softening, roll and tearing, colour wash, chroma split, ghost, tint and lifted blacks.
+    - The Frame_Fallback: a `backdrop-filter` wash and edge bleed, used when frames cannot be drawn.
+    - The Viewport_Screen for YouTube pages with no player.
+    - The Sign_Off slate and the Test_Card, painted on device-pixel canvases.
+    - The Hiss, which is band-passed white noise that starts only after a user gesture.
+    - The Antenna_Control, a native button named "Adjust antenna".
+  - Phone_Renderer (`src/content/phone/renderer.ts`, `filters.ts`, `indicator.ts`, `panels.ts`):
+    - The `br-pixelate` and `br-lcd` SVG filters, and the Pixel_Fallback (blur, greyscale, dimming and grain).
+    - The Reception_Indicator, a native button named "Raise phone".
+    - The image reveal covers.
+    - The Searching and No Service panels, drawn in the Bitmap_Font.
+  - Calm treatments in both modes:
+    - TV: a fixed grain in place of snow, the static guarded out, and a 1000 ms Test_Card fade.
+    - Phone: the calm searching label, no reveal covers, and a pixelated grain.
+  - Wiring:
+    - `src/content/shared/selectors.ts` (the Selector_Module and `pickLargestVisible`).
+    - The body of `mountEffects` in `src/content/shared/mount.ts`. It holds one Seed and one Effects_Model per content script and picks the Player_Screen, the Viewport_Screen or the Feed_Region from the Classification.
+  - Tests:
+    - Example tests for every module.
+    - `tests/content/purity.test.ts`, which imports the 21 pure modules in Node and scans them for forbidden globals.
+    - `tests/content/effects-scan.test.ts`, which scans the 34 added or changed `src/content/` files for HTML writes, network, focus, video writes, event cancelling, storage, `export default` and `any`, and checks that `package.json` has no `dependencies`.
+    - All 22 correctness properties as fast-check tests in `*.property.test.ts` files under `tests/content/`, with shared arbitraries in `tests/content/arbitraries.ts`.
+- Helpers and lint:
+  - `checkCurve` in `curve.ts` returns a list of problems for a knot table: empty, signals not strictly falling, a fraction outside 0..1 or falling, a slope above `CONTINUITY_STEP`, a first fraction other than 0, or a first knot above 80. The look tests run every knot table through it.
+  - `schedule.ts` exports the run-boundary helpers `dutyRuns`, `rollRuns` and `figureRuns`, so the property tests can check run lengths and spacing directly.
+  - `eslint.config.js` gains two blocks after the existing ones: the renderer block, then the pure-module block. Flat config lets a later block's rule replace an earlier one for files matching both, so the pure block repeats the renderer block's import and `chrome` restrictions. No existing block changed.
+- Chrome filter check (task 17.4): NOT run, because there was no shell or browser in this session. `PIXEL_FILTER_ENABLED` in `src/content/phone/filters.ts` stays `false`, so phone mode ships with the Pixel_Fallback. The operator confirms the filters in task 26 with `npm run fixture:serve` and `?mode=phone&pixelfilter=1` at signals 50, 30 and 10.
+- Delayed posts: left out, as the design states. `phoneLook` always returns `postDelayMs` 0.
+- Additions beyond the design's file list:
+  - The browser-check fixture page in `tests/browser/fixture/` (`index.html`, `fixture.css`, `fixture.ts`, `params.ts`, `pattern.ts`, `content.ts`), with `tests/browser/params.test.ts`.
+    - URL parameters: `mode`, `view`, `signal`, `calm`, `mute`, `pixelfilter`, `seed` and `signoff`.
+    - The signal is held exactly where the URL puts it, and the effect shows without any interaction.
+    - The screens have the ids `#tv-screen` and `#phone-screen`.
+  - `scripts/fixture.mjs` builds the fixture into `.fixture/` with Vite, run with `npm run fixture` or served at `http://127.0.0.1:4173/` with `npm run fixture:serve`.
+  - `PhoneRendererOptions` gains `pixelFilter?: boolean`, so the fixture can force the filters on or off. `pixelFilterUsable(override)` takes it as a parameter. The content scripts leave it undefined.
+- Change to an existing test: `tests/content/shared/start.test.ts` asserted that the hook touches no Reading_Source method. It now checks, in both modes, that the hook subscribes once, adds no page timer or listener, reads the settings and the Classification on notifications, and is no longer notified after its cleanup.
+- Counterexamples and bugs: fast-check has not run any of the 22 properties yet, because no session had a shell, so there are no counterexamples. These bugs were found by reading the code during the work and fixed:
+  - Noise draw spacing at 120 Hz: a tick change can be seen one animation frame late, which allowed 13 draws in a 1000 ms window. A snow draw now also needs at least `NOISE_TICK_MS` (84 ms) since the previous draw.
+  - The snow's `mix-blend-mode: screen` did not reach the page's video. The Noise_Canvas now has a `light` form (white with each grey as alpha), which composites like screen blending with no blend group.
+  - Full static came close to the on-screen contrast cap. With the static fully up the snow is drawn at `STATIC_SNOW_OPACITY` 0.9, which keeps the noise luminance range at about 0.25 or less.
+  - In `br-pixelate`, even block sizes left a bright seam between blocks. The dilate radius is now ⌊(b − 1)/2⌋ with a 1 px gap fill.
+  - Property 6 could fail falsely on two adjacent doubles either side of a stage bound. The pairs must now be at least 1e-9 apart.
+  - Property 14 expected the live signal when the first frame lands 250 ms or more into an earlier, still-running Burst. It now expects 100 there. The code did not change.
+  - `signOff` in `src/content/tv/renderer.ts` was declared `const` but reassigned. It is now `let`.
+  - The Test_Card's opacity jumped when the Calm_Flag was toggled mid-fade, or when its guard reversed mid-fade. `stepFade` now starts a new fade segment from the current opacity.
+- Other deviations from the spec, as recorded in the per-task entries:
+  - `noiseFrame` returns `{ width, height, data }` instead of a bare `Uint8ClampedArray`.
+  - The Test_Card uses card white #EEF0DC instead of phosphor white, whose saturation of about 0.56 is above the card palette's 0.5 limit.
+  - Once a Burst is 250 ms old, the displayed signal snaps to exactly 100.
+  - Roll progress is rounded to steps of 1/4096, so rounding cannot make the offset dip.
+  - The cards sit below the static, snow, scanlines and glass, not above the glass as the design lists.
+  - The calm searching label is inside the `aria-hidden` wrapper, not outside it as in the design.
+  - Schedule slot lengths and on-parts are rounded to whole milliseconds, slot lengths are capped at 2^40 ms, and the roll and figure rates are clamped to 6 and 2 per minute.
+  - The phone host has no z-index, as the design gives it none.
+  - Smaller additions are listed in each task's entry above, for example the Antenna_Controller ignoring non-finite and earlier use times, the extra selector fallbacks and the `zIndex` and `onError` renderer options.
+- Checkpoints 14, 19 and 21 were static reviews. No `npm test`, `npm run lint`, `npm run build` or `npm run fixture` run has happened for this spec. Tasks 23 to 26 are left for the operator: the real test, lint and build runs and the check in Chrome.
+- Kiro features used: specs, steering, hooks, custom agents.

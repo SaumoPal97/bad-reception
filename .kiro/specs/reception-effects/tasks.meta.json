@@ -1,0 +1,1192 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Add lint rules for the effects modules": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055111
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295079725
+      }
+    ],
+    "2. Implement knot curves, `readingForSignal` and the shared test arbitraries": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055114
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295258793
+      }
+    ],
+    "3.1 Implement the TV_Look": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055117
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295586498
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295889999
+      }
+    ],
+    "3.2 Implement the Phone_Look": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055119
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295586642
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295890947
+      }
+    ],
+    "3.3 Write property test for total, in-range looks (Property 2)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055122
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296269644
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297061320
+      }
+    ],
+    "3.4 Write property test for monotonic looks (Property 3)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055124
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297515533
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297661255
+      }
+    ],
+    "3.5 Write property test for gradual looks (Property 4)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055126
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298034051
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298153643
+      }
+    ],
+    "3.6 Write property test for stage signatures (Property 5)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055129
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298184875
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298339875
+      }
+    ],
+    "3.7 Write property test for calm looks (Property 6)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055131
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298352989
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298590653
+      }
+    ],
+    "4.1 Implement the Schedules": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055133
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295587644
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295891949
+      }
+    ],
+    "4.2 Write property test for deterministic, slow schedules (Property 7)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055135
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296270259
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297062595
+      }
+    ],
+    "4.3 Write property test for the static share (Property 9)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055137
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297516009
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297662017
+      }
+    ],
+    "4.4 Write property test for the figure schedule (Property 10)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055139
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298034998
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298155139
+      }
+    ],
+    "5.1 Implement the Flash_Guard": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055140
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295588651
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295893471
+      }
+    ],
+    "5.2 Write property test for the Flash_Guard (Property 8)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055142
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297081947
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297310270
+      }
+    ],
+    "6.1 Implement noise generation": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055143
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296271259
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297063578
+      }
+    ],
+    "6.2 Write property test for noise limits (Property 11)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055144
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297517005
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297663596
+      }
+    ],
+    "6.3 Implement the roll geometry": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055146
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297082952
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297310605
+      }
+    ],
+    "6.4 Write property test for the roll (Property 12)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055147
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297518506
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297665028
+      }
+    ],
+    "7.1 Implement the Bitmap_Font glyph table and the Messages": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055148
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295589491
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295893864
+      }
+    ],
+    "7.2 Write property test for the Bitmap_Font (Property 18)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055150
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297083946
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297311829
+      }
+    ],
+    "8.1 Implement colours, palettes, the test card layout and the sign-off timeline": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055151
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296272750
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297065063
+      }
+    ],
+    "8.2 Write property test for colours (Property 19)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055153
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297518936
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297665715
+      }
+    ],
+    "9.1 Implement the slew function": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055154
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295906702
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296249778
+      }
+    ],
+    "9.2 Implement the Antenna_Controller": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055155
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295907698
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296250765
+      }
+    ],
+    "9.3 Write property test for shrinking Bursts (Property 15)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055156
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297085453
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297313165
+      }
+    ],
+    "9.4 Implement the Effects_Model": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055157
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296273442
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297065733
+      }
+    ],
+    "9.5 Write property test for the slew (Property 13)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055159
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297685348
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298020214
+      }
+    ],
+    "9.6 Write property test for the Burst and Ease_Back (Property 14)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055160
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297685353
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298020478
+      }
+    ],
+    "9.7 Write property test for control visibility (Property 16)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055161
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298036059
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298155928
+      }
+    ],
+    "9.8 Write property test for an untouched stage 0 (Property 1)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055162
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298603130
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298721353
+      }
+    ],
+    "10.1 Implement the Hiss gain and the Calm_Flag": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055163
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295909705
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296252272
+      }
+    ],
+    "10.2 Write property test for the Hiss gain (Property 17)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055164
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297086103
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297313685
+      }
+    ],
+    "11.1 Implement the layout functions": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055166
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295910202
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296253822
+      }
+    ],
+    "11.2 Write property test for placement (Property 20)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055169
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297341323
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297502501
+      }
+    ],
+    "12.1 Implement the image-reveal timing": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055170
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295911274
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796296254480
+      }
+    ],
+    "12.2 Write property test for the image reveal (Property 22)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055172
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297341692
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297502936
+      }
+    ],
+    "13. Check purity and portability of the pure modules": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055173
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298733358
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298896683
+      }
+    ],
+    "14. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055174
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298896690
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796299671219
+      }
+    ],
+    "15. Implement the shared rendering infrastructure": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055175
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796299671334
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796300283819
+      }
+    ],
+    "16.1 Implement the Picture_Canvas pipeline": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055176
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796300285355
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796300590459
+      }
+    ],
+    "16.2 Implement the TV_Renderer on the Player_Screen": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055178
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796300605319
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796301220607
+      }
+    ],
+    "16.3 Add the Frame_Fallback": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055179
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796301220614
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796301757556
+      }
+    ],
+    "16.4 Add the Viewport_Screen treatment": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055180
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796301757943
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796301992649
+      }
+    ],
+    "16.5 Draw the Sign_Off and the Test_Card": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055181
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796301993062
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796302624309
+      }
+    ],
+    "16.6 Implement the Hiss audio": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055182
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796302624810
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796303013805
+      }
+    ],
+    "16.7 Implement the Antenna_Control": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055184
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796303014311
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796303579465
+      }
+    ],
+    "17.1 Implement the SVG pixelate and LCD filters": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055185
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796300286469
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796300591263
+      }
+    ],
+    "17.2 Implement the Phone_Renderer overlay and the Pixel_Fallback": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055186
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796303580223
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796303940013
+      }
+    ],
+    "17.3 Build the browser-check fixture page": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055187
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796303940201
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796304741420
+      }
+    ],
+    "17.4 Run the Chrome filter check and set `PIXEL_FILTER_ENABLED`": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055188
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796304741429
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796304818607
+      }
+    ],
+    "17.5 Implement the Reception_Indicator and Raise_Phone_Control": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055195
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796304819495
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796305263896
+      }
+    ],
+    "17.6 Implement the image reveal covers": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055197
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796305264625
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796305619640
+      }
+    ],
+    "17.7 Implement the Searching and No Service panels": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055198
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796305619906
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306072032
+      }
+    ],
+    "18.1 Complete the TV calm treatments": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055199
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306073045
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306646402
+      }
+    ],
+    "18.2 Complete the phone calm treatments": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055200
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306073890
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306646964
+      }
+    ],
+    "19. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055201
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306647674
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796307469863
+      }
+    ],
+    "20.1 Implement the Selector_Module": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055202
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796307470026
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796307801786
+      }
+    ],
+    "20.2 Write property test for picking the video (Property 21)": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055204
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796307802360
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796308417686
+      }
+    ],
+    "20.3 Implement the `mountEffects` hook": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055206
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796307803452
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796308417759
+      }
+    ],
+    "20.4 Add the source scans for the effects": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055207
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796308418543
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796308785730
+      }
+    ],
+    "21. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055209
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796308786454
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796309273608
+      }
+    ],
+    "22. Record the work": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055210
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796309273832
+      },
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796309387208
+      }
+    ],
+    "23. Operator verification: all tests pass": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055211
+      }
+    ],
+    "24. Operator verification: lint passes": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055212
+      }
+    ],
+    "25. Operator verification: the build succeeds": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055213
+      }
+    ],
+    "26. Operator verification: screenshots of every stage in both modes, normal and calm": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796295055215
+      }
+    ],
+    "5. Flash_Guard": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297310272
+      }
+    ],
+    "7. Bitmap font and Messages": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297311834
+      }
+    ],
+    "10. Hiss gain and the Calm_Flag": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297313689
+      }
+    ],
+    "11. Layout": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297502508
+      }
+    ],
+    "12. Image reveal timing": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297502938
+      }
+    ],
+    "6. Noise and roll geometry": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297665031
+      }
+    ],
+    "8. Colours, palettes, test card layout and sign-off timeline": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796297665722
+      }
+    ],
+    "4. Schedules": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298155143
+      }
+    ],
+    "3. Look functions": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298590657
+      }
+    ],
+    "9. Displayed reading, antenna and effects model": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796298721356
+      }
+    ],
+    "16. TV_Renderer": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796303579468
+      }
+    ],
+    "17. Phone_Renderer": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306072037
+      }
+    ],
+    "18. Calm treatments": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796306646982
+      }
+    ],
+    "20. Wiring": [
+      {
+        "executionId": "8e656429-4d4f-4069-a8e9-9bc33a23cff2",
+        "chatSessionId": "sess_abd9deb4-ae50-4f50-bdeb-f96c0d6190a0",
+        "timestamp": 1796308785732
+      }
+    ]
+  }
+}

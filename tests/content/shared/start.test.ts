@@ -195,30 +195,51 @@ describe('mountEffects', () => {
     vi.useRealTimers();
   });
 
-  it('returns a function and touches no page API or source method', () => {
-    vi.useFakeTimers();
-    const platform = fakePlatform();
-    const page = new CountingPage(HOME);
-    const touched: string[] = [];
-    let pageCallsDuringHook = -1;
-    let result: ReturnType<EffectsHook> = undefined;
+  it.each<Mode>(['tv', 'phone'])(
+    'in %s mode without a DOM subscribes once, follows notifications and cleans up once',
+    async (mode) => {
+      vi.useFakeTimers();
+      const platform = fakePlatform();
+      const page = new CountingPage(mode === 'tv' ? WATCH : 'https://x.com/home');
+      const touched: string[] = [];
+      let pageCallsDuringHook = -1;
+      const hook: { cleanup: (() => void) | null } = { cleanup: null };
 
-    const script = startContentScript('tv', platform, page, (mode, source) => {
-      const before = page.calls;
-      const intervals = page.activeIntervals;
-      const listeners = page.listenerCount;
-      result = mountEffects(mode, recordingSource(source, touched));
-      pageCallsDuringHook = page.calls - before;
-      expect(page.activeIntervals).toBe(intervals);
-      expect(page.listenerCount).toBe(listeners);
-      return result;
-    });
+      const script = startContentScript(mode, platform, page, (hookMode, source) => {
+        const before = page.calls;
+        const intervals = page.activeIntervals;
+        const listeners = page.listenerCount;
+        const result = mountEffects(hookMode, recordingSource(source, touched));
+        pageCallsDuringHook = page.calls - before;
+        expect(page.activeIntervals).toBe(intervals);
+        expect(page.listenerCount).toBe(listeners);
+        if (typeof result === 'function') hook.cleanup = result;
+        return result;
+      });
 
-    expect(pageCallsDuringHook).toBe(0);
-    expect(touched).toEqual([]);
-    expect(typeof result).toBe('function');
-    script.stop();
-    expect(page.activeIntervals).toBe(0);
-    expect(page.listenerCount).toBe(0);
-  });
+      // The hook adds no page listener or timer of its own and subscribes exactly once.
+      expect(pageCallsDuringHook).toBe(0);
+      expect(touched.filter((name) => name === 'subscribe')).toHaveLength(1);
+      const cleanup = hook.cleanup;
+      expect(cleanup).not.toBeNull();
+      if (cleanup === null) return;
+
+      // Each notification reads the settings and the Classification, and nothing throws.
+      await platform.storage.set('state', { ...freshState(0), signal: 30 });
+      await vi.advanceTimersByTimeAsync(2 * READING_INTERVAL_MS);
+      expect(touched).toContain('settings');
+      expect(touched).toContain('classification');
+
+      // After the cleanup no notification reaches the hook, and a second call does nothing.
+      expect(() => cleanup()).not.toThrow();
+      const seen = touched.length;
+      await vi.advanceTimersByTimeAsync(4 * READING_INTERVAL_MS);
+      expect(touched).toHaveLength(seen);
+      expect(() => cleanup()).not.toThrow();
+
+      script.stop();
+      expect(page.activeIntervals).toBe(0);
+      expect(page.listenerCount).toBe(0);
+    },
+  );
 });

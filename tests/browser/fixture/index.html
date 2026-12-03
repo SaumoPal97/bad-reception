@@ -1,0 +1,25 @@
+<!doctype html>
+<!--
+  Bad Reception browser-check fixture. Not part of the extension, dist/ or the release zip.
+  Build and serve: `npm run fixture:serve`, then open http://127.0.0.1:4173/ with URL
+  parameters such as ?mode=tv&view=player&signal=30 (see params.ts for the full list).
+  All markup is built by fixture.ts with createElement and textContent. The page makes no
+  network requests; the policy below forbids connections, remote fonts and remote images.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Bad Reception · browser-check fixture</title>
+    <link rel="stylesheet" href="./fixture.css" />
+  </head>
+  <body>
+    <main id="stage" aria-label="Effect area"></main>
+    <aside id="controls" aria-label="Fixture controls"></aside>
+    <script type="module" src="./fixture.ts"></script>
+  </body>
+</html>

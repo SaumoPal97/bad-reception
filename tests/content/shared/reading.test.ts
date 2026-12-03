@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReading } from '../../../src/content/shared/reading';
+import { buildReading, readingForSignal } from '../../../src/content/shared/reading';
 import type { Settings, StoredState } from '../../../src/engine/state';
 
 const T0 = 1_700_000_000_000;
@@ -54,5 +54,17 @@ describe('buildReading', () => {
     const reading = buildReading(state, NaN);
     expect(state).toEqual(copy);
     expect(reading.signal).toBe(42);
+  });
+});
+
+describe('readingForSignal', () => {
+  it.each([100, 90, 80, 10, 0])('gives the reading buildReading gives for signal %s', (signal) => {
+    expect(readingForSignal(signal)).toEqual(buildReading(stateWithSignal(signal), T0));
+  });
+
+  it('reads NaN as 100 and clamps out-of-range values', () => {
+    expect(readingForSignal(NaN)).toEqual(readingForSignal(100));
+    expect(readingForSignal(Infinity)).toEqual(readingForSignal(100));
+    expect(readingForSignal(-5)).toEqual(readingForSignal(0));
   });
 });

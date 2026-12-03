@@ -40,6 +40,38 @@ function clampUnit(value: number): number {
 }
 
 /**
+ * Builds the Signal_Reading for a signal value, with no settling.
+ *
+ * Invariants:
+ * - pure and never throws for any number, including NaN and infinities; reads no clock,
+ *   storage, timer, DOM or Chrome API;
+ * - signal is the input clamped to 0..100, with NaN as 100; a value already in 0..100 is
+ *   returned unchanged;
+ * - stage is stageForSignal(signal);
+ * - stageProgress is (upper - signal) / (upper - lower), where upper and lower are the
+ *   stage's bounds from STAGE_THRESHOLDS (100 and 80 for stage 0, 20 and 0 for stage 4),
+ *   clamped to 0..1, and is 0 for stage 5;
+ * - within one stage, a lower signal never gives a lower stageProgress;
+ * - buildReading(state, nowMs) equals readingForSignal(settle(state, nowMs).signal).
+ */
+export function readingForSignal(signal: number): SignalReading {
+  let s = signal;
+  if (Number.isNaN(s)) {
+    s = SIGNAL_MAX;
+  } else if (s < SIGNAL_MIN) {
+    s = SIGNAL_MIN;
+  } else if (s > SIGNAL_MAX) {
+    s = SIGNAL_MAX;
+  }
+  const stage = stageForSignal(s);
+  if (stage === 5) {
+    return { signal: s, stage, stageProgress: 0 };
+  }
+  const { upper, lower } = stageBounds(stage);
+  return { signal: s, stage, stageProgress: clampUnit((upper - s) / (upper - lower)) };
+}
+
+/**
  * Builds the Signal_Reading for a Stored_State at a clock reading.
  *
  * Invariants:
@@ -54,11 +86,5 @@ function clampUnit(value: number): number {
  * - within one stage, a lower signal never gives a lower stageProgress.
  */
 export function buildReading(state: StoredState, nowMs: number): SignalReading {
-  const signal = settle(state, nowMs).signal;
-  const stage = stageForSignal(signal);
-  if (stage === 5) {
-    return { signal, stage, stageProgress: 0 };
-  }
-  const { upper, lower } = stageBounds(stage);
-  return { signal, stage, stageProgress: clampUnit((upper - signal) / (upper - lower)) };
+  return readingForSignal(settle(state, nowMs).signal);
 }
