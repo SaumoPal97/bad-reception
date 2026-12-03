@@ -2359,3 +2359,11 @@
 - Decisions beyond the spec: Avatars are rastered at twice their CSS size so they stay sharp on 2× screens; photos carry `width` and `height` attributes so the feed does not jump while they decode.
 - Counterexamples and bugs: None found by reading. Not run (file tools only).
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-04
+
+- Spec and task: `try-it-page`, task 13.6 (Implement the two renderers on the page).
+- Built: `src/demo/devices.ts` with `DeviceInputs`, `mountTv`, `mountPhone`, `pickSeeds`, `TV_Z_INDEX` (1), `PHONE_Z_INDEX` (10) and `FALLBACK_SEEDS`. Each mount takes the renderer mount function as its first argument, starts its own Effects_Model, feeds `deviceFrame(model, view(t), t)` per frame, applies `modelUse` and wakes only its own handle per use, and passes `onError` straight to its `onFailure`. `pixelFilter` and the phone's `screen` are left undefined. The module comment records that the page mounts the renderers directly, with no window frame and no off-air block, and that the Effects_Hook route would need `createEffectsHook({ windowFrame: false, offAirBlock: false })`. `tests/demo/fake-env.ts` is a hand-driven `RenderEnv`. `tests/demo/devices.test.ts` checks the options each spy receives, one shared reading, a TV use leaving the phone model alone with a first Burst of `FIRST_BURST_MS` and a shorter second one, a phone use leaving the TV alone, errors reaching only their own Device, and `pickSeeds` with a working, missing, empty and throwing source.
+- Decisions beyond the spec: the mounts take small target records (`TvTarget`, `PhoneTarget`) instead of `PageNodes` and the Broadcast, and return a `MountedDevice` (`handle` and `model()`), so the tests can read each Device's model without a DOM.
+- Counterexamples and bugs: None found by reading. Not run (file tools only).
+- Kiro features used: specs, steering files, hooks.
