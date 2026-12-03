@@ -360,6 +360,13 @@ export const HANDSET_SCREEN_LIMITS: Readonly<Record<HandsetSite, ScreenLimits>> 
 /** The Screen width with no Main_Column found. */
 export const HANDSET_DEFAULT_SCREEN_WIDTH = 420;
 
+/**
+ * Windows this wide or narrower get the Slim_Handset (device-frame Requirement 15); wider
+ * ones get the phone-sized Handset over the Main_Column, and a page there asks for a
+ * Phone_Window (Requirement 13.1).
+ */
+export const HANDSET_SLIM_MAX_WIDTH = 600;
+
 /** The full Keypad_Deck is drawn only while it leaves the Screen at least this tall. */
 export const HANDSET_MIN_KEYPAD_SCREEN = 320;
 

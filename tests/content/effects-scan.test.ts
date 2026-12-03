@@ -34,6 +34,7 @@ const SCANNED = [
   'shared/noise.ts',
   'shared/off-air.ts',
   'shared/palette.ts',
+  'shared/phone-window.ts',
   'shared/reading.ts',
   'shared/renderer-types.ts',
   'shared/schedule.ts',

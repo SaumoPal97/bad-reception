@@ -157,7 +157,7 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - Example tests in `tests/platform/windows.test.ts` and `tests/background/phone-window.test.ts`; Property 10 in `tests/background/phone-window.property.test.ts`.
   - _Requirements: 13.3 to 13.6_
 
-- [ ] 39. Follow-up: ask for the phone window from the page
+- [x] 39. Follow-up: ask for the phone window from the page
   - `src/content/shared/phone-window.ts` (`shouldAskForPhoneWindow`, `askForPhoneWindow`), `browserWindowFacts` in `page.ts`, and one call in the phone entry.
   - Example tests in `tests/content/shared/phone-window.test.ts`; Property 9 in `phone-window.property.test.ts`.
   - _Requirements: 13.1, 13.2_

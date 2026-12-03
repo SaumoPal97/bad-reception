@@ -2597,3 +2597,19 @@
   - A non-finite height cannot pass validation; `phoneWindowHeight` still maps one to 600, so the plan is total.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `device-frame`, task 39 (Ask for the phone window from the page).
+- Built:
+  - `src/content/shared/phone-window.ts`: `PHONE_WINDOW_ASK_ABOVE` (= `HANDSET_SLIM_MAX_WIDTH`, 600, added to `frame-layout.ts` now so the two limits are one number), `PhoneWindowAsk`, `WindowFacts`, `PhoneWindowMessage`, the pure `shouldAskForPhoneWindow` (true exactly for Mode `phone`, the top frame, a width above 600 and the setting on) and `askForPhoneWindow(platform, mode, facts)`, which reads `state` once, repairs it, decides, and sends at most one `{ type: 'phone-window', availHeight }`; it never rejects.
+  - `src/content/shared/page.ts`: `browserWindowFacts()` over `window.innerWidth`, `window.top === window` and `screen.availHeight`, so `page.ts` stays the one content module that reads those globals.
+  - `src/content/phone/index.ts`: after `startContentScript`, one `askForPhoneWindow(platform, 'phone', browserWindowFacts())` with the same platform. The TV entry is unchanged.
+  - `tests/content/effects-scan.test.ts` lists the new module.
+- Tests: `tests/content/shared/phone-window.test.ts` (the decision at 601, 600, 430 and NaN and for each failing condition; one request with the height when nothing is stored; none with the setting off, a narrow window, a sub-frame or tv mode; no rejection on a failed read, a throwing fact or a failed send; a finite height when none is reported). `phone-window.property.test.ts`, Property 9: for both modes, widths around 600, everyday, infinite, NaN and any double, and both flags, the decision equals `mode === 'phone' && topFrame && innerWidth > 600 && phoneWindow`.
+- Decisions:
+  - The page asks once, when the content script starts at `document_idle`. Moving a tab keeps its document, so in-page navigation and the move itself never ask again; a reload in a popup window is under 600 px and does not ask, and one in a popup the user widened asks but the worker leaves a `popup` window alone.
+  - The decision reads the stored state directly instead of through the Reading_Source, so `EffectSettings` and every fake source in the tests stay as they are.
+  - A failed send still resolves true ("asked"), because the request did go out; nothing depends on the value except the tests.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Risk: if a test pins the exact text of `src/content/phone/index.ts`, it needs the new lines.
+- Kiro features used: specs, steering files, hooks.

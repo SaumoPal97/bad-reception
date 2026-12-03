@@ -71,3 +71,32 @@ export function browserPage(): PageEnv {
     },
   };
 }
+
+/** The window facts the Phone_Window request needs (device-frame Requirement 13.2). */
+export interface BrowserWindowFacts {
+  innerWidth(): number;
+  topFrame(): boolean;
+  availHeight(): number;
+}
+
+/**
+ * Builds the window facts over the real `window` and `screen`.
+ *
+ * Invariants: importing the module or calling this function touches no global; each
+ * member reads one value when called and changes nothing: `innerWidth` is
+ * `window.innerWidth`, `topFrame` is `window.top === window` (false if it cannot be
+ * read), and `availHeight` is `screen.availHeight`.
+ */
+export function browserWindowFacts(): BrowserWindowFacts {
+  return {
+    innerWidth: () => window.innerWidth,
+    topFrame: () => {
+      try {
+        return window.top === window;
+      } catch {
+        return false;
+      }
+    },
+    availHeight: () => window.screen.availHeight,
+  };
+}
