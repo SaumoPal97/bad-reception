@@ -252,6 +252,13 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - Also report: the popup is 320 px wide and needs no scrolling; nothing blinks or flashes; no sound plays; with a screen reader (VoiceOver or ChromeVox) the heading is "Bad Reception", each control is named by its label, and the signal is announced as "Signal N of 100, <Stage_Name>" no more than once every 5 seconds.
   - _Requirements: 1.2, 1.3, 1.4, 3.4, 4.5, 5.5, 5.6, 6.5, 7.1, 7.4, 8.7, 8.8, 9.6, 10.2, 10.3, 10.4, 10.7, 12.3, 12.5, 14.1, 14.2, 14.6, 15.2, 15.3, 15.4, 15.5, 15.6, 16.1, 16.4, 17.1, 17.2, 17.3, 17.4_
 
+- [x] 21. Follow-up: drain and refill rates
+  - Add the pure `src/popup/rates.ts` (`RATE_FIELDS`, `rateTextsFor`, `planRates`, `resetRates`, the messages and `UNREADABLE_TEXT`).
+  - In `src/popup/page.ts`, add the collapsed `details` "Rates" drawer to the switch panel, the optional `onRatesInput`, `onRatesSave` and `onRatesReset` handlers and the optional `applyRates`. Style it in `popup.css` with palette variables only.
+  - In `src/popup/controller.ts`, write the drawer on every refresh, send `update-settings` with only `rateOverrides` on a valid save and `{}` on reset, and show `RATES_INVALID_TEXT` on an invalid save.
+  - Tests: `tests/popup/rates.test.ts` (fields, messages, the passive rule with defaults, purity scan, the controller with the Fakes) and `tests/popup/rates.property.test.ts` (Properties 16 to 18).
+  - _Requirements: 1.3, 15.7, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 23.10_
+
 ## Notes
 
 - Property tests use fast-check with `numRuns: 200` (`PROPERTY_RUNS`) and are titled with the tag **Feature: popup, Property {number}: {property_text}**. They live in `tests/popup/` and end in `.property.test.ts`.
@@ -295,7 +302,8 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
     { "id": 26, "tasks": ["17"] },
     { "id": 27, "tasks": ["18"] },
     { "id": 28, "tasks": ["19"] },
-    { "id": 29, "tasks": ["20"] }
+    { "id": 29, "tasks": ["20"] },
+    { "id": 30, "tasks": ["21"] }
   ]
 }
 ```

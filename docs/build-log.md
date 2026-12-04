@@ -2677,3 +2677,36 @@
   - The three setters run in parallel with `Promise.all`, each with its own `catch`, so one failing call does not stop the others.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Risk: a test I did not read that types a hand-built object as `FakePlatform` will fail `tsc` until it gains `action`.
 - Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `try-it-page`, task 16 (invented names against real brands), plus the browser-check fixture's names. The check was made from knowledge of well-known brands only, with no web search, at the operator's request.
+- Built:
+  - `tests/browser/fixture/fixture.ts`: the stand-in video site "Lumen" (also the name of a large US telecoms company) is now "Tellywick", and the stand-in feed app "Murmur" is now "Chatterfen". Murmur is the name of the Mumble voice-chat server, an R.E.M. album and several small companies, so it was renamed for the same reason as Lumen. The two doc comments say both names are made up. No other fixture file named either.
+  - `src/demo/scene.ts`: the programme line "Moon Watch, live till dawn" is now "Moon Hour, live till dawn", because "Moonwatch" is the name of a well-known watch line. The caption type, value and module comment changed together; `tests/demo/scene.test.ts` reads `CAPTION`, so it needed no change.
+- Checked and kept:
+  - Fixture (`content.ts`, `fixture.ts`): the post authors (Ada M., Rowan K., Mira S., Theo B., Juniper L., Oskar P., Nadia F., Felix W., Ivy C., Samir D., Lena O., Kofi A.) are first names with an initial. The video channels (Ada Makes, Rowan Outdoors, Mira Sees, Theo Builds, Junebug, Oskar Walks, Felix at Home, Ivy Runs) and the twelve video titles are plain descriptions. None is a well-known brand. "Junebug" is a film title and a common nickname, not a brand. The guide and tab labels ("Home", "Shorts", "Subscriptions", "For you", "Following", "Repost") are ordinary words that stand in for the real sites' navigation, and the extension's own popup text already says "Short".
+  - Try-it page: "CH 13 HOLLOWMERE", the town of Hollowmere, and the nine accounts in `src/demo/feed-data.ts` (Pip Gloamwhistle, Crumbcatcher Bakes, Agnes Thimbleby-Cray, Wobbly Kite Co-op, Dr Ozias Fernwick, Bramble the Cat, Tamsin Owlbury, Sock Drawer Monthly, Hollowmere Lantern Club). None matches a well-known brand, broadcaster, network or phone maker.
+  - Short handles such as `@junebug`, `@ivy_c` or `@lantern.club` probably exist as personal accounts on real networks. They are not brands, and the fixture is a local test page, so they were kept.
+- Decisions: try-it-page task 16 is ticked on this check, as the operator asked. Its original web search on x.com and instagram.com was not done in this session. The try-it requirements and design were not edited and may still quote "Moon Watch". `src/demo/scene.ts` is the source of truth for the caption.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Risk: the new letters `H`, `u` and `r` must have Bitmap_Font glyphs. The scene test checks this, and the font has full upper and lower case.
+- Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `popup`, task 21 (Follow-up: drain and refill rates). Spec amended in place: the introduction's out-of-scope line, a Decisions entry, Requirement 1.3 (the 600 px limit holds with the drawer closed) and a new Requirement 23 in `requirements.md`; Properties 16 to 18 and a "Rates" section in `design.md`.
+- Built:
+  - `src/popup/rates.ts` (pure): `RATE_FIELDS` with the labels "Passive drain per minute", "Intentional drain per minute", "Refill while away per minute" and "Focus bonus", their ranges and the `DEFAULT_CONFIG` placeholders (4, 1.5, 1, 40); `rateTextsFor(stored)`; `planRates(stored, typed)`, which gives each field's text, `invalid` flag and message, and the whole `rateOverrides` to send or null; `resetRates()`, which is always `{}`.
+  - `src/popup/page.ts`: a collapsed `details` "Rates" drawer at the end of the switch panel, holding a `novalidate` form with four labelled `input type="number"` fields (placeholder, `min`, `max` on the bonus, `aria-invalid`, a message linked by `aria-describedby`), a submit button "Save rates" and a button "Reset to defaults". All are disabled until the first read. A number input the browser cannot read sends `UNREADABLE_TEXT`, so it is marked instead of reading as empty. The new handlers and `applyRates` are optional, so existing spy pages still type-check. `PAGE_ORDER` is unchanged.
+  - `src/popup/controller.ts`: on every refresh the drawer gets `planRates` of the stored overrides and either the text being edited or the stored values. A valid save sends one `update-settings` holding only `rateOverrides`; an invalid save sends nothing and puts "Rates not saved: fix the marked fields." in the Status_Line; reset sends `rateOverrides: {}`. After a good answer to the latest save or reset, the fields follow storage again; after a failed one the typed text stays. `send` now passes `ok` to its callback; the switch callback ignores it.
+  - `src/popup/popup.css`: drawer styles with palette variables only, and a note on the height budget.
+  - Tests: `tests/popup/rates.test.ts` (placeholders and labels; each message; passive against a default; stored fields kept; a purity scan of `rates.ts`; the controller with the Fakes filling, saving, refusing, editing, resetting and staying locked before the first read) and `tests/popup/rates.property.test.ts` (Property 16 nothing sent unless valid, in two parts; Property 17 reset; Property 18 round trip through `repairState`).
+- Decisions:
+  - Save is explicit (a button, or Enter through the form's submit). Saving on every keystroke would send half-typed numbers, and the reducer replaces the overrides as a whole.
+  - An empty field means "the default", and the passive rule compares the typed or default values. So "intentional 5" with passive empty is refused, because the default passive is 4.
+  - Save keeps the stored overrides the popup does not show (`focusSessionMinutes`, `demoMultiplier`). Reset clears everything, as asked ("empty overrides").
+  - The field ranges are `validateConfig`'s rules for each field (rates 0 or more, bonus 0 to 100, finite). The cross-field rule is reported on the passive field. `planRates` also runs `validateConfig(createConfig(send))` as a last guard.
+  - The drawer sits inside the Settings panel, not as a new top-level part, so Requirement 1.4's order and `PAGE_ORDER` stay as they are. Opened, it can push the popup past 600 px; Requirement 1.3 now says the limit holds with it closed.
+  - `rates.ts` is not added to the pure-module ESLint block, which lists files by name; its own test scans it for browser globals instead.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
+- Kiro features used: specs, steering files, hooks.
