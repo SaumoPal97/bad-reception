@@ -191,12 +191,12 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
 
 - [ ] 46. Operator verification: the Handset keys in a browser
   - Widen an Instagram or X window past 600 px. Tab through the keys (names read as in Requirement 16.4), press each with Enter, Space and the mouse: back, home, scroll down and up by most of the screen (instant with Calm effects on), digits 1 to 4 open the four places, other keys do nothing. At signal 0 nothing happens; during an antenna or raise-phone burst the keys work. The Slim_Handset has no keys.
-  - `npm run fixture:serve` is not needed; this task is pure logic only.
 
 - [x] 47. Follow-up: fix the `scrollDelta` failure in Property 13
   - Operator finding: `npm test` had one failure, `handset-keys.property.test.ts > "scrolls by most of the height, never past it, and up is the mirror of down"`, seed 341621774, counterexample 0.5882352941176471: `scrollDelta` gave 1, more than the screen's height. `Math.round(0.85 × 0.588)` rounds up to 1. The function was wrong and the property right.
   - In `src/content/shared/handset-keys.ts`: cap the size at `floor(screenHeight)`, so a screen under 1 px tall gives 0. A height that is not finite or not positive gives 0, which is no scroll. In the property test: the "never past it" check covers every finite positive height, and a non-finite or non-positive height must give 0 in both directions.
   - _Requirements: 16.1 to 16.3_
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
