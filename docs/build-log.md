@@ -2788,3 +2788,5 @@
   - `tests/engine/state.test.ts` was left as it was (uncommitted change kept).
 - Counterexamples and bugs: none beyond the above. Not run (file tools only), so `npm run lint` and `npm test` need an operator run.
 - Kiro features used: specs, steering.
+
+- Operator check for the reviewer pass, the handset keys and the weekly report: 1982 tests pass in 172 files after extension-shell task 21; lint and all builds are clean. In Chromium 159, on a stand-in page served for instagram.com in a wide window: the handset's buttons are named ("Back", "Home", "Scroll down", "Search, key 2" and so on); Scroll down moved the page 485 px, key 2 went to /explore/, Back returned to /, and at signal 0 the keys could not be pressed. The stored weekly record gained 34.9 passive seconds for today. The popup lists "This week" under Rates. One defect left open: the "This week" summary reuses the id of the Rates summary, so two elements share `br-rates__summary`.
