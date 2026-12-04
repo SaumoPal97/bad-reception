@@ -2730,3 +2730,20 @@
   - The Playback_Status line changes without a live region, so a screen reader hears only stage changes, not "Draining…" or "Refilling…". This follows the design (one announcer).
 - Needs a browser: focus order and rings on every control, the headline and device layout at 360 px and 1280 px, the calm look, and the sound switch. These stay with operator task 25.
 - Counterexamples and bugs: none. Kiro features used: custom agent checklist (reviewer), specs, steering.
+
+## 2026-12-06
+
+- Spec and tasks: `device-frame`, tasks 44 and 45 (the Handset keys operate the site). Requirement 16 and tasks 44 to 46 added to the spec.
+- Built:
+  - `src/content/shared/handset-keys.ts` (pure): `siteForHost`, `keyAction(key, site, blocked)`, `keyLabel`, `scrollDelta` (85% of the screen's height, never -0), `scrollBehaviour(calm)`. Listed in the effects scan.
+  - `src/content/shared/device.ts`: the two soft keys, the D-pad's up, centre and down and the twelve keypad keys are now `button`s with names from `keyLabel`, added to the Own_Controls so the Input_Filter lets them through, with listeners that stop each event at the key (as the antenna does), a pressed state (`:active`), a focus ring and `aria-disabled` while Blocked. A press runs `keyAction` and then `history.back()`, `location.assign` of a same-origin URL (skipped when already on that path) or `scrollBy`. The keypad layer and the D-pad are no longer `aria-hidden`. `DeviceOptions.calm` is new and optional; `mount.ts` passes `() => calm`. The Slim_Handset has no keys, so nothing changed there (its key parts stay hidden by `placePart`).
+  - Tests: `tests/content/shared/handset-keys.test.ts` and `handset-keys.property.test.ts` (Property 13, five properties plus host and scroll checks, `PROPERTY_RUNS` each).
+- Decisions:
+  - D-pad centre is a real button named "Select" that does nothing, because the request lists it as a key and a hidden key would leave a gap in the Tab order of a visible control.
+  - Home on the right soft key is "/" on both sites, as asked ("the site's root path"). Digit 1 on X goes to "/home", as asked.
+  - The soft and digit paths are only paths, never full URLs, so a mapping cannot leave the site. The Device also checks the resolved origin and skips navigation when already on that path, so Home on the home page does not reload it.
+  - Calm mode comes from `calmFlag` through a getter, so the reduced-motion query and the setting both count.
+  - "Blocked" is the Device's own block flag, which is false during a Burst, so keys work exactly during a burst.
+  - The key navigation is user-initiated; the product rule "the page itself is never navigated" is about the Effects acting on their own, and Requirement 16.6 says so.
+- Counterexamples and bugs: none found. Not run (file tools only). Risks for the operator's run: a test or lint rule that pins the keys as decoration or forbids `history`, `location.assign` or `scrollBy` in `device.ts` would fail and need the new rule; the effects scan was changed only to list the new file. Whether Instagram and X scroll on the window (so `scrollBy` moves them) needs a browser.
+- Kiro features used: specs, steering, hooks.

@@ -67,6 +67,14 @@ import {
 } from './frame-layout';
 import type { Box } from './layout';
 import {
+  keyAction,
+  keyLabel,
+  scrollBehaviour,
+  scrollDelta,
+  siteForHost,
+  type KeyAction,
+} from './handset-keys';
+import {
   MAKER_BADGE,
   OFF_AIR_ANNOUNCEMENT,
   OFF_AIR_PHONE_LINE,
@@ -125,6 +133,11 @@ export interface DeviceOptions {
    * the window with the Instagram limits.
    */
   readonly handset?: HandsetOptions;
+  /**
+   * Phone kind only: whether calm mode is on now, read when a scroll key is pressed so the
+   * page scrolls with `behavior: 'auto'` instead of `'smooth'`. Without it, never calm.
+   */
+  readonly calm?: () => boolean;
 }
 
 /** Where the phone-sized Handset goes (device-frame Requirements 11 and 12). */
@@ -188,6 +201,21 @@ const PHONE = {
 
 /** The Bitmap_Font's cap-height rows; the Handset's badge and key caps have no descenders. */
 const CAP_ROWS = 7;
+
+/** The events a key button stops at itself, so the site never sees a press on our keys. */
+const KEY_STOP_EVENTS: readonly string[] = [
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+  'pointercancel',
+  'mousedown',
+  'mouseup',
+  'click',
+  'dblclick',
+  'auxclick',
+  'keydown',
+  'keyup',
+];
 
 /** The Handset badge plate's padding around its lettering, as in PHONE_CSS. */
 const BADGE_PAD_X = 5;
@@ -341,12 +369,26 @@ const PHONE_CSS = [
     ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 50% 100% / 6px 6px no-repeat,` +
     ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 0 50% / 6px 6px no-repeat,` +
     ` radial-gradient(circle, ${PHONE.deckDark} 0 1.4px, transparent 1.9px) 100% 50% / 6px 6px no-repeat; }`,
-  // The keypad keys are decoration: inside an aria-hidden layer, with no pointer events.
+  // The keys operate the site (Requirement 16): real buttons, so the layer takes no events of
+  // its own but each key does. The D-pad's three buttons sit inside its disc.
   '.br-phone .br-keys { position: absolute; inset: 0; pointer-events: none; }',
   `.br-phone .br-key { display: flex; align-items: center; justify-content: center;` +
     ` border-radius: 3px; background: linear-gradient(180deg, ${PHONE.keyLight} 0%,` +
     ` ${PHONE.key} 100%); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.65),` +
     ` inset 0 1px 0 rgba(255, 255, 255, 0.22); }`,
+  `.br-phone button.br-hkey { appearance: none; margin: 0; padding: 0; border: 0; font: inherit;` +
+    ` color: inherit; cursor: pointer; pointer-events: auto; touch-action: manipulation; }`,
+  `.br-phone button.br-hkey:active { transform: translateY(1px); background: ${PHONE.keyDark};` +
+    ` box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.8); }`,
+  `.br-phone button.br-hkey:focus-visible { outline: 2px solid ${FOCUS_RING}; outline-offset: 1px;` +
+    ` box-shadow: 0 0 0 4px ${FOCUS_OUTER}; }`,
+  ".br-phone button.br-hkey[aria-disabled='true'] { cursor: default; opacity: 0.55; }",
+  '.br-phone .br-dpad-btn { position: absolute; background: transparent; border-radius: 50%; }',
+  '.br-phone .br-dpad-up { left: 25%; top: 0; width: 50%; height: 34%; }',
+  '.br-phone .br-dpad-center { left: 34%; top: 34%; width: 32%; height: 32%; }',
+  '.br-phone .br-dpad-down { left: 25%; bottom: 0; width: 50%; height: 34%; }',
+  `.br-phone button.br-dpad-btn:active { background: rgba(0, 0, 0, 0.4); box-shadow: none;` +
+    ` transform: none; }`,
   // Each key holds its digit at 1× (Deck_Strip keys) and 2× (full keypad keys).
   '.br-phone .br-cap--big { display: none; }',
   '.br-phone.br-deck-keypad .br-cap--big { display: block; }',
@@ -613,6 +655,11 @@ function inertDevice(win: Window): DeviceHandle {
  * - the Antenna_Control counts one use per pointer drag of ANTENNA_DRAG_PX and per keyboard
  *   click; the Raise_Phone_Control counts every click; each counted use calls
  *   `options.onUse(event.timeStamp)` only while the last view's `controlUsable` is true;
+ * - the wide Handset's keys are buttons named from `keyLabel` and are Own_Controls. A press
+ *   asks `keyAction(key, site, blocked)` and performs only that: back, a path on the page's
+ *   own origin, or a scroll of `scrollDelta` (smooth unless `options.calm()`); while Blocked
+ *   (a Burst lifts the block) a press does nothing and the keys carry `aria-disabled`. The
+ *   Slim_Handset has none of these keys;
  * - any throw tears the Device down (lifting the block) and calls `options.onError` once,
  *   with nothing logged; `destroy` is idempotent and also clears the measuring timer and
  *   disconnects the observer. A Device that cannot be built calls
@@ -700,6 +747,47 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   });
   control.append(kind === 'tv' ? antennaSvg(doc) : raiseSvg(doc));
   controls.add(control);
+
+  // The wide Handset's keys (Requirement 16): each press asks `keyAction` what to do on this
+  // site and does only that. `blocked` and `layout` are the Device's own state, set below.
+  const keyButtons: HTMLElement[] = [];
+  const keysDisabled = false;
+  const siteNow = (): string => {
+    try {
+      return siteForHost(win.location.hostname);
+    } catch {
+      return 'other';
+    }
+  };
+  const perform = (action: KeyAction): void => {
+    switch (action.kind) {
+      case 'back':
+        win.history.back();
+        return;
+      case 'go': {
+        const here = win.location;
+        const url = new URL(action.path, here.origin);
+        const same = url.pathname === here.pathname && url.search === here.search;
+        if (url.origin === here.origin && !same) here.assign(url.href);
+        return;
+      }
+      case 'scroll':
+        win.scrollBy({
+          top: scrollDelta(action.direction, layout.screen.height),
+          left: 0,
+          behavior: scrollBehaviour(options.calm?.() ?? false),
+        });
+    }
+  };
+  const press = (id: string): void => {
+    const action = keyAction(id, siteNow(), blocked);
+    if (action === null) return;
+    try {
+      perform(action);
+    } catch {
+      // A key that cannot act does nothing.
+    }
+  };
 
   const removers: (() => void)[] = [];
   const stopHere = (event: Event): void => event.stopPropagation();
@@ -823,12 +911,29 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
     lcd.appendChild(bars.svg);
     const earpiece = decor(doc, 'br-part br-earpiece');
     strips.top.append(lcd, badge, earpiece);
-    const softKeys = [decor(doc, 'br-part br-softkey'), decor(doc, 'br-part br-softkey')];
-    const dpad = decor(doc, 'br-part br-dpad');
-    // The keys are decoration: one aria-hidden layer, no pointer events, no listeners.
-    const keyLayer = decor(doc, 'br-keys');
+    // The keys operate the site (Requirement 16): real, named buttons, Tab-reachable and
+    // Own_Controls, so the Input_Filter lets them through; `press` does nothing while Blocked.
+    const makeKey = (id: string, className: string): HTMLElement => {
+      const button = createEl(doc, 'button', {
+        className: `br-part br-hkey ${className}`,
+        attrs: { type: 'button', 'aria-label': keyLabel(id, siteNow()), 'aria-disabled': 'false' },
+      });
+      controls.add(button);
+      keyButtons.push(button);
+      for (const type of KEY_STOP_EVENTS) removers.push(listen(button, type, stopHere, guard));
+      removers.push(listen(button, 'click', () => press(id), guard));
+      return button;
+    };
+    const softKeys = [makeKey('softLeft', 'br-softkey'), makeKey('softRight', 'br-softkey')];
+    const dpad = createEl(doc, 'div', { className: 'br-part br-dpad' });
+    dpad.append(
+      makeKey('up', 'br-dpad-btn br-dpad-up'),
+      makeKey('center', 'br-dpad-btn br-dpad-center'),
+      makeKey('down', 'br-dpad-btn br-dpad-down'),
+    );
+    const keyLayer = createEl(doc, 'div', { className: 'br-keys' });
     const keys = HANDSET_KEY_CAPS.map((cap) => {
-      const key = createEl(doc, 'div', { className: 'br-part br-key' });
+      const key = makeKey(cap, 'br-key');
       const small = bitmapCanvas(doc, cap, 1, PHONE.keyInk, CAP_ROWS);
       small.classList.add('br-cap', 'br-cap--small');
       const big = bitmapCanvas(doc, cap, 2, PHONE.keyInk, CAP_ROWS);
@@ -1139,6 +1244,12 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
         const view = deviceView(input);
         usable = view.controlUsable;
         control.setAttribute('aria-disabled', usable ? 'false' : 'true');
+        if (view.blocked !== keysDisabled) {
+          keysDisabled = view.blocked;
+          for (const key of keyButtons) {
+            key.setAttribute('aria-disabled', keysDisabled ? 'true' : 'false');
+          }
+        }
         if (lamp !== null) setStyle(lamp, 'opacity', view.lamp.toFixed(3));
         bars?.set(view.bars);
         if (handsetOptions !== undefined && hrefOf(win) !== lastHref) measureColumn();

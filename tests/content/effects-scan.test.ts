@@ -26,6 +26,7 @@ const SCANNED = [
   'shared/effects-model.ts',
   'shared/flash-guard.ts',
   'shared/frame-layout.ts',
+  'shared/handset-keys.ts',
   'shared/hiss-gain.ts',
   'shared/layout.ts',
   'shared/messages.ts',

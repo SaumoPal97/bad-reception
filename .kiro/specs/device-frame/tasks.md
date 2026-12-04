@@ -179,6 +179,18 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - In `tests/engine/index.test.ts`: scan the code with comments removed, and match every forbidden name only as a whole identifier, so `phoneWindow` is not `window`. The setting is not renamed and no engine source changes. Add examples for both cases: longer names not flagged, the global flagged, including beside `phoneWindow`, and comments ignored.
   - _Requirements: 14.1_
 
+- [x] 44. Follow-up: map the Handset keys to actions (pure)
+  - Product owner change: the wide Handset's keys operate the site. Requirement 16 is added.
+  - `src/content/shared/handset-keys.ts`: `siteForHost`, `keyAction`, `keyLabel`, `scrollDelta`, `scrollBehaviour`; listed in the effects scan.
+  - Example tests in `tests/content/shared/handset-keys.test.ts`; Property 13 in `handset-keys.property.test.ts` (total; every path starts with "/" and stays on the origin; unmapped keys give nothing; nothing while blocked).
+  - _Requirements: 16.1 to 16.3_
+
+- [ ] 45. Follow-up: make the Handset keys real buttons
+  - In `src/content/shared/device.ts`: the soft keys, the D-pad's up, centre and down, and the twelve keypad keys are named buttons and Own_Controls, with a pressed state, a focus ring and `aria-disabled` while Blocked; a press runs `keyAction` and performs back, a same-origin `location.assign` or `scrollBy`. `DeviceOptions.calm` is passed by `mount.ts`. The Slim_Handset is unchanged (it has no keys).
+  - _Requirements: 16.2 to 16.6_
+
+- [ ] 46. Operator verification: the Handset keys in a browser
+  - Widen an Instagram or X window past 600 px. Tab through the keys (names read as in Requirement 16.4), press each with Enter, Space and the mouse: back, home, scroll down and up by most of the screen (instant with Calm effects on), digits 1 to 4 open the four places, other keys do nothing. At signal 0 nothing happens; during an antenna or raise-phone burst the keys work. The Slim_Handset has no keys.
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
