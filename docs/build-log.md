@@ -2712,3 +2712,21 @@
 - Kiro features used: specs, steering files, hooks.
 
 - Operator check for the toolbar badge, the renamed stand-ins and the rates editor: 1936 tests pass in 167 files; lint and all builds are clean on the first run. In Chromium 159, read through the service worker: the badge shows "100" in green after install, follows the signal ("72", "45"), turns amber at 26 and 8, and the icon's title reads "Bad Reception: signal 45 of 100, Poor". In the real popup the Rates section opens, "Save rates" stores 6 and 2 as overrides, a passive rate below the intentional one is refused with "Must be more than the intentional drain." and leaves the stored values alone, and "Reset to defaults" clears them.
+
+## 2026-12-06
+
+- Spec and task: `try-it-page`, task 17 (Reviewer check).
+- Method: the reviewer agent's checklist (`.kiro/agents/reviewer.md`) was applied by hand with file read tools only, because the agent could not be run from this session. Read in full: `src/demo/page.ts`, `devices.ts`, `broadcast.ts`, `feed.ts`, `page-controller.ts`, `main.ts`, `index.html`, `styles.css`, plus the task list. Not read: `scripts/demo*.mjs`, `scripts/dist-check.mjs`, `.github/workflows/pages.yml` (outside this review's scope), and the other `src/demo/` modules (pure, covered by the purity and scan tests). No code was changed; no violation was found.
+- Checked and clean:
+  - Privacy: no network call, storage, timer or `location` write in the files read. `location`, `matchMedia` and `crypto` are read only in `main.ts`. Every node is built with `createElement` and `textContent`.
+  - Accessibility: the slider has a visible label and a `aria-valuetext` of the form "Signal 45 of 100, Poor", so the signal is text and not only bars. The Stage_Name and the bars are `aria-hidden` and duplicate it. Both switches are real checkboxes with `role="switch"`, a visible label and `aria-describedby`. The Decay_Button is a `button type="button"`. The feed is a labelled, focusable region. The TV has the label "Television showing a late-night broadcast". Keys, knobs, grille and earpiece are `aria-hidden`. `:focus-visible` is a 3 px amber outline everywhere, with a darker ring inside the LCD. Hit areas are at least 44 px. Stage changes are announced through one polite, atomic region, throttled to one a second.
+  - Flashing and reduced motion: the page animates nothing by CSS (no `@keyframes`). The only motion is the lamp (follows the slider), the Broadcast (capped at 30 draws a second; one still frame a second when calm) and the renderers, which carry their own limits. `html.calm` removes transitions and smooth scrolling, and the Calm_Flag is set from the reduced-motion query as well as the switch. Sound is off by default and the video volume stays 0.5.
+  - Product principles: the page blocks nothing; it only shows the effect. All feedback sits inside the two devices or in the page's own controls. Artwork is drawn in code.
+- Findings left as they are (none is a violation):
+  - `index.html` allows `style-src 'unsafe-inline'`. Requirement 2.2 and the Demo_Check pin the policy, and the page appears to need no inline styles (it uses CSSOM only), so the directive could probably be `'self'`. Changing it means changing the requirement, the check and the static-file test together.
+  - The page's controls (slider, buttons, switches) transition their colours for 120 ms before the script sets `html.calm`. The change is small and a colour only; a `prefers-reduced-motion` media rule in `styles.css` would remove the gap.
+  - The narrow-layout decay note is 0.68 rem (about 11 px), under the usual 12 px floor for body text.
+  - `PageController.step` returns `broadcast !== null && picture() === 'pending'` as its last clause, which the earlier `broadcast !== null` clause already covers. Harmless.
+  - The Playback_Status line changes without a live region, so a screen reader hears only stage changes, not "Draining…" or "Refilling…". This follows the design (one announcer).
+- Needs a browser: focus order and rings on every control, the headline and device layout at 360 px and 1280 px, the calm look, and the sound switch. These stay with operator task 25.
+- Counterexamples and bugs: none. Kiro features used: custom agent checklist (reviewer), specs, steering.
