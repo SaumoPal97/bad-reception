@@ -270,6 +270,12 @@ Build the extension shell in the design's dependency order: tooling and lint fir
 - Property test tasks are not marked optional, to match the signal-engine and intent-detection plans.
 - Chrome APIs are tested only through the in-memory fakes in `src/platform/`. Tasks 14 to 18 are for the operator to run and confirm.
 
+- [x] 20. Follow-up: keep a weekly reception report in the stored state
+  - Product owner change: the extension keeps, locally in `state`, one small record per local calendar day for the last 7 days: seconds viewed passively, seconds viewed intentionally, the number of times the signal reached zero and focus sessions completed. `StoredState` gains the optional `week` (a list of `DayRecord`), which `freshState` sets to an empty list and `repairState` repairs (missing or junk gives an empty list, bad days dropped, at most 7 days in date order, every other field unchanged). `settle` records into it where it already splits the interval: viewing seconds per part (real time, also in demo mode, split at local midnights, kept as whole milliseconds so split and whole settling add the same), one count when a part takes the signal from above 0 to 0 (on the day of the part's end), one count when a running session completes, then prunes days older than today and the six before. No new alarm, message or permission; the reducer carries `week` through its spreads.
+  - New pure module `src/engine/week.ts`; changes in `state.ts`, `settle.ts`, `index.ts`. Tests: `tests/engine/week.test.ts`, `tests/engine/week.property.test.ts` (Properties W1 to W4), `storedStateArb` gains a week.
+  - Rules: totals never go down as time passes within a day; the record never holds more than 7 days; time is counted exactly once (a day's seconds equal the viewing time settled in that day); a state without the record is repaired to an empty one with every other field unchanged.
+  - _Requirements: 1.1, 3.1, 3.2 (weekly record; Requirement 16 below)_
+
 ## Task Dependency Graph
 
 ```json

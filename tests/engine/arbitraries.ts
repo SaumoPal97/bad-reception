@@ -14,6 +14,7 @@ import type {
   StoredState,
   TabEntry,
 } from '../../src/engine/state';
+import { localDayKey, type DayRecord } from '../../src/engine/week';
 
 /** Number of runs for every property test. */
 export const PROPERTY_RUNS = 200;
@@ -213,6 +214,55 @@ export const settingsArb: fc.Arbitrary<Settings> = fc
   })
   .map((settings) => ({ ...settings, rateOverrides: { ...settings.rateOverrides } }));
 
+interface WeekSeed {
+  readonly offset: number;
+  readonly passiveMs: number;
+  readonly intentionalMs: number;
+  readonly zeroCount: number;
+  readonly focusCount: number;
+}
+
+/** Up to seven days, each 0 to 6 days before the state's own day, with real viewing time. */
+const weekSeedsArb: fc.Arbitrary<readonly WeekSeed[]> = fc.array(
+  fc.record({
+    offset: fc.integer({ min: 0, max: 6 }),
+    passiveMs: fc.integer({ min: 0, max: 86_400_000 }),
+    intentionalMs: fc.integer({ min: 0, max: 86_400_000 }),
+    zeroCount: fc.nat({ max: 20 }),
+    focusCount: fc.nat({ max: 20 }),
+  }),
+  { maxLength: 7 },
+);
+
+/**
+ * A valid weekly record built from seeds: distinct local days within the week ending on the
+ * day of `settledAtMs`, in date order, with seconds kept as whole milliseconds. Plain data,
+ * never -0, so it survives a JSON round trip and `settle` keeps every day.
+ */
+function weekFromSeeds(seeds: readonly WeekSeed[], settledAtMs: number): readonly DayRecord[] {
+  const base = new Date(Math.min(Math.max(settledAtMs, 0), 253_402_214_400_000));
+  const byDay = new Map<string, DayRecord>();
+  for (const seed of seeds) {
+    const noon = new Date(
+      base.getFullYear(),
+      base.getMonth(),
+      base.getDate() - seed.offset,
+      12,
+    ).getTime();
+    if (noon < 0) continue;
+    const day = localDayKey(noon);
+    if (byDay.has(day)) continue;
+    byDay.set(day, {
+      day,
+      passiveSeconds: seed.passiveMs / 1000,
+      intentionalSeconds: seed.intentionalMs / 1000,
+      zeroCount: seed.zeroCount,
+      focusCount: seed.focusCount,
+    });
+  }
+  return [...byDay.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
 /**
  * A valid Stored_State (Requirement 1): empty and many-tab maps with every
  * lastReportMs at or before settledAtMs, running, completed, abandoned or null
@@ -229,8 +279,9 @@ export const storedStateArb: fc.Arbitrary<StoredState> = fc
     focusSeed: focusSeedArb,
     abandonedBy: fc.constantFrom<FocusAbandonedBy>('cancel', 'tracked-site', null),
     settings: settingsArb,
+    week: weekSeedsArb,
   })
-  .map(({ signal, settledAtMs, tabSeeds, focusSeed, abandonedBy, settings }): StoredState => {
+  .map(({ signal, settledAtMs, tabSeeds, focusSeed, abandonedBy, settings, week: weekSeeds }): StoredState => {
     const tabs: { [tabId: string]: TabEntry } = {};
     for (const seed of tabSeeds) {
       tabs[String(seed.id)] = {
@@ -248,6 +299,7 @@ export const storedStateArb: fc.Arbitrary<StoredState> = fc
       focus,
       focusAbandonedBy,
       settings,
+      week: weekFromSeeds(weekSeeds, settledAtMs),
     };
   });
 
@@ -283,6 +335,7 @@ const STATE_FIELDS = [
   'focus',
   'focusAbandonedBy',
   'settings',
+  'week',
 ] as const;
 const SETTINGS_FLAGS = ['demoMode', 'calmEffects', 'muteEffectsSound'] as const;
 const BAD_TAB_KEYS = [

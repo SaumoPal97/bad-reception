@@ -194,4 +194,4 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
-- Tasks 22 to 27, 35 and 42 are for the operator and stay unticked until the operator has run them.
+- Tasks 22 to 27, 35, 42 and 46 are for the operator and stay unticked until the operator has run them.

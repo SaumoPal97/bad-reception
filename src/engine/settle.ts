@@ -9,6 +9,13 @@ import {
 } from './sanitise';
 import { advanceSignal } from './signal';
 import { activeConfig, type StoredState, type TabEntry } from './state';
+import {
+  pruneWeek,
+  recordFocus,
+  recordViewing,
+  recordZero,
+  type DayRecord,
+} from './week';
 
 /**
  * How long after its last report a tab still counts as viewing: 25 s of real
@@ -183,16 +190,28 @@ export function settle(state: StoredState, nowMs: number): StoredState {
   const sessionEndMs = runningSessionEnd(state.focus);
 
   let step: FocusStep = { focus: state.focus, signal: sanitiseSignal(state.signal) };
+  let week: readonly DayRecord[] = state.week ?? [];
+  const completeAt = (atMs: number): void => {
+    const before = step.focus?.status;
+    step = completeIfDue(step, atMs, config);
+    if (before === 'running' && step.focus?.status === 'completed') {
+      week = recordFocus(week, atMs);
+    }
+  };
   let partStart = from;
-  step = completeIfDue(step, partStart, config);
+  completeAt(partStart);
   for (const partEnd of [...breakpoints(state.tabs, sessionEndMs, from, to), to]) {
     if (partEnd > partStart) {
       const context = combinedContextAt(state.tabs, partStart);
       const signal = advancePart(step.signal, context, partEnd - partStart, demoMode, config);
+      week = recordViewing(week, context, partStart, partEnd);
+      if (step.signal > 0 && signal === 0) {
+        week = recordZero(week, partEnd);
+      }
       step = { focus: step.focus, signal };
       partStart = partEnd;
     }
-    step = completeIfDue(step, partStart, config);
+    completeAt(partStart);
   }
 
   const tabs: { [tabId: string]: TabEntry } = {};
@@ -202,6 +221,7 @@ export function settle(state: StoredState, nowMs: number): StoredState {
     }
   }
 
+  const keptWeek = pruneWeek(week, to);
   return {
     version: state.version,
     signal: noNegativeZero(sanitiseSignal(step.signal)),
@@ -210,5 +230,6 @@ export function settle(state: StoredState, nowMs: number): StoredState {
     focus: step.focus,
     focusAbandonedBy: state.focusAbandonedBy,
     settings: state.settings,
+    ...(state.week === undefined && keptWeek.length === 0 ? {} : { week: keptWeek }),
   };
 }

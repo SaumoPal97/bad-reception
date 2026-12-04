@@ -2747,3 +2747,19 @@
   - The key navigation is user-initiated; the product rule "the page itself is never navigated" is about the Effects acting on their own, and Requirement 16.6 says so.
 - Counterexamples and bugs: none found. Not run (file tools only). Risks for the operator's run: a test or lint rule that pins the keys as decoration or forbids `history`, `location.assign` or `scrollBy` in `device.ts` would fail and need the new rule; the effects scan was changed only to list the new file. Whether Instagram and X scroll on the window (so `scrollBy` moves them) needs a browser.
 - Kiro features used: specs, steering, hooks.
+
+## 2026-12-06
+
+- Spec and task: `extension-shell`, task 20 (the weekly reception report in the stored state). Requirement 10A added.
+- Built:
+  - `src/engine/week.ts` (pure): `DayRecord`, `WEEK_DAYS`, `localDayKey`, `nextLocalMidnight`, `repairWeek`, `recordViewing`, `recordZero`, `recordFocus`, `pruneWeek`, `weekTotals`.
+  - `src/engine/state.ts`: optional `StoredState.week`; `freshState` sets `[]`; `repairState` runs `repairWeek` on it. `src/engine/settle.ts`: records viewing, zero and focus completion inside the loop it already had (no new breakpoints, so the signal math is unchanged) and prunes at the end. The week is left off the result only when the input had none and nothing was recorded. `src/engine/index.ts` re-exports the week API. The reducer needed no change: it builds states by spreading, so `week` rides along.
+  - Tests: `tests/engine/week.test.ts`, `tests/engine/week.property.test.ts` (never goes down; at most 7 days in date order, also for junk; counted exactly once against an independent formula, with demo mode on and off, whole against split settling, and a stretch over midnight; a state without the record is repaired to an empty one with every other field equal). `storedStateArb` now generates a week and `junkValueArb` may replace it.
+- Decisions:
+  - The day is the local calendar date from `new Date(ms)` in the browser's time zone. `localDayKey` is a function of the reading and the zone only, never the wall clock.
+  - Seconds are kept as whole milliseconds written in seconds, with each boundary rounded to a millisecond, so splitting a settle gives exactly the same totals (the property compares with `toEqual`).
+  - A zero is counted on the day the part ends, not the exact moment the signal hit 0, because the settle does not solve for it. A set-signal from the demo slider is not counted, since it is not viewing.
+  - `week` is optional in the type so the many existing state literals still compile; `freshState` and `repairState` always set it.
+  - Pruning keeps today and the six days before it, by calendar day, in `settle`; `repairState` only caps at 7 so it stays idempotent whatever the clock.
+- Counterexamples and bugs: none found. Not run (file tools only). Tests that were not updated and may need `week` added if they fail: any that compare a repaired or fresh state with a literal, or list the exact stored fields (`STATE_KEYS` in `tests/background/events.property.test.ts` and `messages.property.test.ts`, `tests/engine/state.test.ts` examples, `tests/engine/index.test.ts` if it lists exports). A split-settle across local midnight at the exact moment the signal reaches 0 can put the zero on a different day than the whole settle would.
+- Kiro features used: specs, steering, hooks, property-based testing.

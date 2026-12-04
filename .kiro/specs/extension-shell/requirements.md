@@ -232,6 +232,16 @@ Decisions taken where the notes were silent (reviewable):
 4. FOR ALL valid Stored_States and later clock readings t, handling a Page_Report with `visible` false and then settling to t SHALL give a `signal` greater than or equal to settling the same Stored_State to t without that report minus the Tolerance, WHEN `settledAtMs`, the report's Effective_Time, t, every Tab_Entry's `lastReportMs` and `lastReportMs + Stale_Limit`, and the `startedAtMs` and end (`startedAtMs + lengthMs`) of the focus session, if there is one, all lie in the Exact_Clock_Range. Outside the Exact_Clock_Range the comparison holds only approximately, and holding within the Tolerance is not guaranteed.
 5. WHEN the Service_Worker handles a Page_Report accepted from a Departing_Document, THE Service_Worker SHALL remove the sender tab's Tab_Entry if there is one, and SHALL add or refresh no Tab_Entry.
 
+### Requirement 10A: The weekly reception report (task 20)
+
+**User Story:** As the user, I want to see how the week went, kept on this computer only.
+
+#### Acceptance Criteria
+
+1. THE Stored_State SHALL hold `week`: one record per local calendar day (`day` as `YYYY-MM-DD`, `passiveSeconds`, `intentionalSeconds`, `zeroCount`, `focusCount`), in date order, at most 7 days; `freshState` gives an empty one and `repairState` gives an empty one when it is missing or not a list, drops bad days, keeps at most 7 and changes no other field.
+2. THE Settler SHALL add, for each part of the settled interval, the real time of a viewing part (also in demo mode) to the passive or intentional seconds of each local day it covers, split at local midnights, so every moment is counted once; add one to `zeroCount` when a part takes the signal from above 0 to 0; add one to `focusCount` when a running session completes; and drop days older than today and the six days before it. It SHALL use no new alarm, message or permission, and splitting a settle at any moment SHALL add the same totals as settling whole.
+3. NO total in a surviving day SHALL ever go down as time passes.
+
 ### Requirement 11: Popup commands and settings
 
 **User Story:** As the popup author, I want a small fixed set of commands, so that the popup can show and change the state without touching storage itself.
