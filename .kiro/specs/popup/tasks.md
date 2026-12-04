@@ -274,6 +274,11 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - Tests: `tests/popup/week-text.test.ts` (examples and Property 5: the minutes are `floor(total seconds / 60)` of the week's sums).
   - _Requirements: extension-shell 10A, popup 22A_
 
+- [x] 25. Follow-up: unique ids in the popup page
+  - Operator finding: the "This week" summary shares `br-rates__summary` with the Rates summary (a class; no id was repeated). In `src/popup/page.ts`, give the "This week" summary the id `br-week-summary` and its panel `br-week-panel` with `role="group"` and `aria-labelledby="br-week-summary"`, and keep the shared class names for styling.
+  - Test: `tests/popup/page.test.ts` builds the page over a small fake DOM and asserts that no id occurs more than once, that the "This week" ids and classes are as above, and that every `aria-labelledby`, `aria-describedby` and `aria-controls` points at an existing id.
+  - _Requirements: 15.3, 15.6_
+
 ## Task Dependency Graph
 
 ```json

@@ -57,6 +57,10 @@
  * │  │        │  └─ p  #br-rate-<slug>-msg  .br-rate__message  hidden when fine
  * │  │        └─ div  .br-rates__buttons: button[type=submit] .br-rates__save,
  * │  │                                    button .br-rates__reset
+ * │  │  └─ details  #br-week  .br-rates       collapsed "This week" section
+ * │  │     ├─ summary  #br-week-summary  .br-rates__summary
+ * │  │     └─ div  #br-week-panel  .br-rates__form  role=group, labelled by the summary
+ * │  │        └─ p  #br-week-<line>  .br-rates__note  (×5)
  * │  ├─ p  #br-status  .br-status  role=status aria-live=polite; .is-empty while empty
  * │  └─ footer  #br-try-it  .br-footer        only when the try-it address is set
  * │     └─ a  .br-try-it-link                 "Open the try-it page", new tab
@@ -644,8 +648,16 @@ export function buildPage(root: HTMLElement, tryItUrl: string): BoundPage {
   // the Rates section's classes. Its five lines are written by `apply` from `model.week`.
   const weekLineKeys: readonly (keyof WeekView)[] = ['feeds', 'videos', 'offAir', 'focus', 'busiest'];
   const weekDetails = el(doc, 'details', 'br-rates', { id: 'br-week' });
-  weekDetails.append(el(doc, 'summary', 'br-rates__summary', {}, WEEK_SUMMARY));
-  const weekBody = el(doc, 'div', 'br-rates__form');
+  // Own ids for the summary and the panel (ids must be unique in the document); the shared
+  // class names stay for styling. The panel is named by its summary.
+  weekDetails.append(
+    el(doc, 'summary', 'br-rates__summary', { id: 'br-week-summary' }, WEEK_SUMMARY),
+  );
+  const weekBody = el(doc, 'div', 'br-rates__form', {
+    id: 'br-week-panel',
+    role: 'group',
+    'aria-labelledby': 'br-week-summary',
+  });
   const weekLines = new Map<keyof WeekView, HTMLElement>();
   for (const key of weekLineKeys) {
     const line = el(doc, 'p', 'br-rates__note', { id: `br-week-${key}` });

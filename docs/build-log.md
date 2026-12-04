@@ -2790,3 +2790,17 @@
 - Kiro features used: specs, steering.
 
 - Operator check for the reviewer pass, the handset keys and the weekly report: 1982 tests pass in 172 files after extension-shell task 21; lint and all builds are clean. In Chromium 159, on a stand-in page served for instagram.com in a wide window: the handset's buttons are named ("Back", "Home", "Scroll down", "Search, key 2" and so on); Scroll down moved the page 485 px, key 2 went to /explore/, Back returned to /, and at signal 0 the keys could not be pressed. The stored weekly record gained 34.9 passive seconds for today. The popup lists "This week" under Rates. One defect left open: the "This week" summary reuses the id of the Rates summary, so two elements share `br-rates__summary`.
+
+## 2026-12-06
+
+- Spec and task: `popup`, task 25 (Follow-up: unique ids in the popup page).
+- Operator finding, quoted: the "This week" summary reuses the id of the Rates summary, so Tab order shows `br-rates__summary` twice.
+- Cause: `br-rates__summary` is a class, not an id. `buildPage` gave the "This week" `summary` the Rates classes for styling and no id at all, and no id was repeated in the file as read. The "This week" section had no ids of its own for its summary and panel, and the panel had no accessible name. The change below gives it ids anyway and pins uniqueness with a test.
+- Built:
+  - `src/popup/page.ts`: the "This week" `summary` gets `id="br-week-summary"`, and the panel `div` gets `id="br-week-panel"`, `role="group"` and `aria-labelledby="br-week-summary"`. The classes `br-rates`, `br-rates__summary` and `br-rates__form` stay, so `popup.css` is unchanged. The tree in the header comment lists the new ids. The Rates section is unchanged.
+  - `tests/popup/page.test.ts`: a `buildPage ids` block builds the page over a small fake DOM (the tests have no DOM library) with a try-it address, collects every `id`, and asserts that none occurs twice, that the "This week" summary and panel have their own ids and the shared classes, and that every `aria-labelledby`, `aria-describedby` and `aria-controls` points at an id that exists.
+- Decisions:
+  - No `aria-controls` was added: a native `details` already links its summary and content, and the section had none to correct.
+  - The fake DOM implements only what `buildPage` and `drawTitle` touch (`createElement`, attributes, `append`, `classList`, `style`, `getContext` returning null), so a new DOM call in `buildPage` would need a line added to it.
+- Counterexamples and bugs: none found. Not run (file tools only); `npm test` and `npm run lint` need an operator run. If the fake DOM misses a member, the new block fails on the first `buildPage` call, not on the id check.
+- Kiro features used: specs, steering.

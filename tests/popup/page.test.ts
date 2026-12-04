@@ -4,6 +4,7 @@ import {
   PAGE_IDS,
   PAGE_ORDER,
   SWITCHES,
+  buildPage,
   pageUpdate,
   sliderValueText,
   tryItHref,
@@ -145,5 +146,98 @@ describe('tryItHref', () => {
 
   it('keeps an https address as given', () => {
     expect(tryItHref('https://example.org/try/')).toBe('https://example.org/try/');
+  });
+});
+
+/** A just-enough DOM node for `buildPage`: the node tests have no DOM library. */
+class FakeNode {
+  readonly attributes = new Map<string, string>();
+  readonly children: FakeNode[] = [];
+  readonly classNames = new Set<string>();
+  readonly style = { width: '', height: '', setProperty: (): void => undefined };
+  readonly classList = {
+    add: (name: string): void => void this.classNames.add(name),
+    toggle: (name: string, force?: boolean): void => {
+      if (force ?? !this.classNames.has(name)) this.classNames.add(name);
+      else this.classNames.delete(name);
+    },
+  };
+  readonly validity = { badInput: false };
+  readonly defaultView = undefined;
+  textContent = '';
+  hidden = false;
+  disabled = false;
+  checked = false;
+  value = '';
+  width = 0;
+  height = 0;
+
+  constructor(
+    readonly tagName: string,
+    readonly ownerDocument: FakeNode | null,
+  ) {}
+
+  set className(value: string) {
+    for (const name of value.split(' ')) if (name !== '') this.classNames.add(name);
+  }
+
+  setAttribute(name: string, value: string): void {
+    this.attributes.set(name, value);
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attributes.get(name) ?? null;
+  }
+
+  append(...nodes: FakeNode[]): void {
+    this.children.push(...nodes);
+  }
+
+  addEventListener(): void {}
+
+  getContext(): null {
+    return null;
+  }
+
+  createElement(tag: string): FakeNode {
+    return new FakeNode(tag, this);
+  }
+}
+
+function everyNode(node: FakeNode): FakeNode[] {
+  return [node, ...node.children.flatMap(everyNode)];
+}
+
+describe('buildPage ids', () => {
+  const doc = new FakeNode('#document', null);
+  const root = new FakeNode('main', doc);
+  buildPage(root as unknown as HTMLElement, 'https://example.org/try/');
+  const nodes = everyNode(root);
+  const ids = nodes.flatMap((n) => {
+    const id = n.getAttribute('id');
+    return id === null ? [] : [id];
+  });
+
+  it('uses no id more than once in the document', () => {
+    const repeated = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(repeated).toEqual([]);
+    expect(ids.length).toBeGreaterThan(20);
+  });
+
+  it('gives the "This week" section its own summary and panel ids, with shared classes', () => {
+    const weekSummary = nodes.find((n) => n.getAttribute('id') === 'br-week-summary');
+    const panel = nodes.find((n) => n.getAttribute('id') === 'br-week-panel');
+    expect(weekSummary?.classNames.has('br-rates__summary')).toBe(true);
+    expect(panel?.classNames.has('br-rates__form')).toBe(true);
+    expect(panel?.getAttribute('aria-labelledby')).toBe('br-week-summary');
+  });
+
+  it('points every aria-labelledby, aria-describedby and aria-controls at an existing id', () => {
+    for (const node of nodes) {
+      for (const name of ['aria-labelledby', 'aria-describedby', 'aria-controls']) {
+        const target = node.getAttribute(name);
+        if (target !== null) expect(ids).toContain(target);
+      }
+    }
   });
 });
