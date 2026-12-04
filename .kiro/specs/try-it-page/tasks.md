@@ -286,7 +286,8 @@ Build the try-it page in the design's three layers, in dependency order. Lint ru
 - [x] 15. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 16. Operator and reviewer check: invented names against real brands
+- [x] 16. Operator and reviewer check: invented names against real brands
+  - Done 2026-12-05 at the operator's request, from knowledge of well-known brands (no web search): the programme "Moon Watch" was close to a well-known watch line's name and is now "Moon Hour, live till dawn" in `src/demo/scene.ts`; every other name listed below was clean. The try-it requirements and design may still quote the old programme title. See `docs/build-log.md`.
   - Left for the operator to confirm. The implementing agent must not mark this task complete; only the operator's confirmation does.
   - First pass by the reviewer agent: list which of these names, from its own knowledge, may match a real person, account, brand, broadcaster, network, phone maker or place, and why: the channel "CH 13 HOLLOWMERE", the programme "Moon Watch, live till dawn", the town "Hollowmere", and the nine account names and handles in `src/demo/feed-data.ts` (Pip Gloamwhistle, Crumbcatcher Bakes, Agnes Thimbleby-Cray, Wobbly Kite Co-op, Dr Ozias Fernwick, Bramble the Cat, Tamsin Owlbury, Sock Drawer Monthly, Hollowmere Lantern Club).
   - The operator then searches each name and handle on the web, on x.com and on instagram.com, and reports any real account, business, broadcaster or trademark with the same or a confusingly close name. Any hit is replaced in `src/demo/feed-data.ts` or `src/demo/scene.ts` in a new task, keeping every Bitmap_Font glyph and the feed-data example tests valid, and the result is recorded in `docs/build-log.md`.

@@ -8,7 +8,7 @@
  * a large warm moon with a soft halo and craters; layered teal hills with moonlit ridge
  * lines and a small town of crooked roofs with lit windows and pumpkins; three silvery
  * clouds drifting left to right at three depths; a small friendly ghost floating across;
- * and a 1980s lower-third caption bar ("CH 13 HOLLOWMERE" over "Moon Watch, live till
+ * and a 1980s lower-third caption bar ("CH 13 HOLLOWMERE" over "Moon Hour, live till
  * dawn") with a teal stripe and a crescent mark of our own.
  *
  * Flash safety (Requirement 10.7, 18.2). Nothing blinks and there is no "LIVE" lamp. The
@@ -64,10 +64,10 @@ export const CALM_SCENE_MS = 12_000;
  */
 export const CAPTION: {
   readonly channel: 'CH 13 HOLLOWMERE';
-  readonly programme: 'Moon Watch, live till dawn';
+  readonly programme: 'Moon Hour, live till dawn';
 } = Object.freeze({
   channel: 'CH 13 HOLLOWMERE',
-  programme: 'Moon Watch, live till dawn',
+  programme: 'Moon Hour, live till dawn',
 } as const);
 
 /** One named element of the scene and the shapes that draw it. */
