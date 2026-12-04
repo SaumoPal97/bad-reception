@@ -2710,3 +2710,5 @@
   - `rates.ts` is not added to the pure-module ESLint block, which lists files by name; its own test scans it for browser globals instead.
 - Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
 - Kiro features used: specs, steering files, hooks.
+
+- Operator check for the toolbar badge, the renamed stand-ins and the rates editor: 1936 tests pass in 167 files; lint and all builds are clean on the first run. In Chromium 159, read through the service worker: the badge shows "100" in green after install, follows the signal ("72", "45"), turns amber at 26 and 8, and the icon's title reads "Bad Reception: signal 45 of 100, Poor". In the real popup the Rates section opens, "Save rates" stores 6 and 2 as overrides, a passive rate below the intentional one is refused with "Must be more than the intentional drain." and leaves the stored values alone, and "Reset to defaults" clears them.
