@@ -2661,3 +2661,159 @@
 - Still open: real logged-in instagram.com and x.com in the phone window, and the handset at every stage there.
 
 - Operator check on real instagram.com, signed out, in a 430 x 860 window (the public page instagram.com/nasa): the slim handset mounts, Instagram lays itself out for a phone inside it, and the stages run as designed from clear through pixel blocks and the green-grey LCD to "Searching for network…" and No Service with its off-air line. Instagram's own sign-up prompt appears over the page for a signed-out visitor and closes with its own button; the phone treatment covers it like the rest of the page. The signed-in home feed and x.com are still unchecked.
+
+## 2026-12-05
+
+- Spec and task: `extension-shell`, task 19 (Follow-up: signal on the toolbar icon). Spec amended in place: a Decisions entry, the Toolbar_Badge glossary entry, Requirement 15.1 and a new Requirement 20 in `requirements.md`; Property 15 and a "Toolbar badge" section in `design.md`.
+- Built:
+  - `src/platform/action.ts`: `Action` with `setBadgeText`, `setBadgeBackgroundColor` and `setTitle`; `chromeAction()` over `chrome.action`, touched only when called and with no `tabId`, so one badge covers every tab; `FakeAction` with the last values, a call log and `failNext(n)`. `Platform.action` is optional, like `windows`, and `chromePlatform` and `fakePlatform` fill it. None of these calls needs a permission, so the manifest is unchanged.
+  - `src/background/badge.ts` (pure): `badgeFor(state)` gives `{ text, colour, title }`. The number is the popup's `displayedSignal`, so the icon and the popup always agree; the text is "OFF" at exactly 0; the title is "Bad Reception: signal N of 100, <Stage_Name>" with the popup's `stageName`. `BADGE_COLOURS`: #1f7a3a (stages 0 to 2), #9a6200 (3 and 4), #5e2c22 (5).
+  - `src/background/worker.ts`: `syncBadge` runs after every successful write and the Focus_Alarm sync, so it covers every accepted message, the Tick_Alarm, the Focus_Alarm, install and startup. Each setter's rejection is caught, and a missing adapter draws nothing.
+  - Tests: `tests/platform/action.test.ts`; `tests/background/badge.test.ts` (examples at 100, 42.9, 30, 19.99, 0.4 and 0; the colours; the worker on install, `set-signal`, the tick, a rejected message, a failed write, failing setters and no adapter); `tests/background/badge.property.test.ts` (Property 15: OFF exactly at 0 and otherwise the popup number in 1 to 3 characters; colour by stage only; the same number in the title; the input unchanged).
+- Decisions:
+  - `badge.ts` imports `displayedSignal` and `stageName` from `src/popup/text.ts` instead of copying them, so the display rule exists once. That module is pure, and the lint rule against popup imports covers only `events.ts` and `messages.ts`.
+  - The badge colours are darker than the popup's phosphor green and amber, because Chrome draws badge text in white. Worked by hand against white: green 5.4:1, amber 5.1:1, red-brown 11.3:1. The red-brown has hue about 10° and HSL saturation about 0.47, below the 0.6 Saturated_Red limit. The example test checks both.
+  - The badge is refreshed only when the worker writes. The Tick_Alarm writes every 30 s, so the badge can lag the screen by up to 30 s between events; content scripts do not message the worker more often than their 10 s heartbeat. Drawing the badge from a running timer would break the no-memory rule.
+  - The three setters run in parallel with `Promise.all`, each with its own `catch`, so one failing call does not stop the others.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Risk: a test I did not read that types a hand-built object as `FakePlatform` will fail `tsc` until it gains `action`.
+- Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `try-it-page`, task 16 (invented names against real brands), plus the browser-check fixture's names. The check was made from knowledge of well-known brands only, with no web search, at the operator's request.
+- Built:
+  - `tests/browser/fixture/fixture.ts`: the stand-in video site "Lumen" (also the name of a large US telecoms company) is now "Tellywick", and the stand-in feed app "Murmur" is now "Chatterfen". Murmur is the name of the Mumble voice-chat server, an R.E.M. album and several small companies, so it was renamed for the same reason as Lumen. The two doc comments say both names are made up. No other fixture file named either.
+  - `src/demo/scene.ts`: the programme line "Moon Watch, live till dawn" is now "Moon Hour, live till dawn", because "Moonwatch" is the name of a well-known watch line. The caption type, value and module comment changed together; `tests/demo/scene.test.ts` reads `CAPTION`, so it needed no change.
+- Checked and kept:
+  - Fixture (`content.ts`, `fixture.ts`): the post authors (Ada M., Rowan K., Mira S., Theo B., Juniper L., Oskar P., Nadia F., Felix W., Ivy C., Samir D., Lena O., Kofi A.) are first names with an initial. The video channels (Ada Makes, Rowan Outdoors, Mira Sees, Theo Builds, Junebug, Oskar Walks, Felix at Home, Ivy Runs) and the twelve video titles are plain descriptions. None is a well-known brand. "Junebug" is a film title and a common nickname, not a brand. The guide and tab labels ("Home", "Shorts", "Subscriptions", "For you", "Following", "Repost") are ordinary words that stand in for the real sites' navigation, and the extension's own popup text already says "Short".
+  - Try-it page: "CH 13 HOLLOWMERE", the town of Hollowmere, and the nine accounts in `src/demo/feed-data.ts` (Pip Gloamwhistle, Crumbcatcher Bakes, Agnes Thimbleby-Cray, Wobbly Kite Co-op, Dr Ozias Fernwick, Bramble the Cat, Tamsin Owlbury, Sock Drawer Monthly, Hollowmere Lantern Club). None matches a well-known brand, broadcaster, network or phone maker.
+  - Short handles such as `@junebug`, `@ivy_c` or `@lantern.club` probably exist as personal accounts on real networks. They are not brands, and the fixture is a local test page, so they were kept.
+- Decisions: try-it-page task 16 is ticked on this check, as the operator asked. Its original web search on x.com and instagram.com was not done in this session. The try-it requirements and design were not edited and may still quote "Moon Watch". `src/demo/scene.ts` is the source of truth for the caption.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Risk: the new letters `H`, `u` and `r` must have Bitmap_Font glyphs. The scene test checks this, and the font has full upper and lower case.
+- Kiro features used: specs, steering files, hooks.
+
+## 2026-12-05
+
+- Spec and task: `popup`, task 21 (Follow-up: drain and refill rates). Spec amended in place: the introduction's out-of-scope line, a Decisions entry, Requirement 1.3 (the 600 px limit holds with the drawer closed) and a new Requirement 23 in `requirements.md`; Properties 16 to 18 and a "Rates" section in `design.md`.
+- Built:
+  - `src/popup/rates.ts` (pure): `RATE_FIELDS` with the labels "Passive drain per minute", "Intentional drain per minute", "Refill while away per minute" and "Focus bonus", their ranges and the `DEFAULT_CONFIG` placeholders (4, 1.5, 1, 40); `rateTextsFor(stored)`; `planRates(stored, typed)`, which gives each field's text, `invalid` flag and message, and the whole `rateOverrides` to send or null; `resetRates()`, which is always `{}`.
+  - `src/popup/page.ts`: a collapsed `details` "Rates" drawer at the end of the switch panel, holding a `novalidate` form with four labelled `input type="number"` fields (placeholder, `min`, `max` on the bonus, `aria-invalid`, a message linked by `aria-describedby`), a submit button "Save rates" and a button "Reset to defaults". All are disabled until the first read. A number input the browser cannot read sends `UNREADABLE_TEXT`, so it is marked instead of reading as empty. The new handlers and `applyRates` are optional, so existing spy pages still type-check. `PAGE_ORDER` is unchanged.
+  - `src/popup/controller.ts`: on every refresh the drawer gets `planRates` of the stored overrides and either the text being edited or the stored values. A valid save sends one `update-settings` holding only `rateOverrides`; an invalid save sends nothing and puts "Rates not saved: fix the marked fields." in the Status_Line; reset sends `rateOverrides: {}`. After a good answer to the latest save or reset, the fields follow storage again; after a failed one the typed text stays. `send` now passes `ok` to its callback; the switch callback ignores it.
+  - `src/popup/popup.css`: drawer styles with palette variables only, and a note on the height budget.
+  - Tests: `tests/popup/rates.test.ts` (placeholders and labels; each message; passive against a default; stored fields kept; a purity scan of `rates.ts`; the controller with the Fakes filling, saving, refusing, editing, resetting and staying locked before the first read) and `tests/popup/rates.property.test.ts` (Property 16 nothing sent unless valid, in two parts; Property 17 reset; Property 18 round trip through `repairState`).
+- Decisions:
+  - Save is explicit (a button, or Enter through the form's submit). Saving on every keystroke would send half-typed numbers, and the reducer replaces the overrides as a whole.
+  - An empty field means "the default", and the passive rule compares the typed or default values. So "intentional 5" with passive empty is refused, because the default passive is 4.
+  - Save keeps the stored overrides the popup does not show (`focusSessionMinutes`, `demoMultiplier`). Reset clears everything, as asked ("empty overrides").
+  - The field ranges are `validateConfig`'s rules for each field (rates 0 or more, bonus 0 to 100, finite). The cross-field rule is reported on the passive field. `planRates` also runs `validateConfig(createConfig(send))` as a last guard.
+  - The drawer sits inside the Settings panel, not as a new top-level part, so Requirement 1.4's order and `PAGE_ORDER` stay as they are. Opened, it can push the popup past 600 px; Requirement 1.3 now says the limit holds with it closed.
+  - `rates.ts` is not added to the pure-module ESLint block, which lists files by name; its own test scans it for browser globals instead.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests.
+- Kiro features used: specs, steering files, hooks.
+
+- Operator check for the toolbar badge, the renamed stand-ins and the rates editor: 1936 tests pass in 167 files; lint and all builds are clean on the first run. In Chromium 159, read through the service worker: the badge shows "100" in green after install, follows the signal ("72", "45"), turns amber at 26 and 8, and the icon's title reads "Bad Reception: signal 45 of 100, Poor". In the real popup the Rates section opens, "Save rates" stores 6 and 2 as overrides, a passive rate below the intentional one is refused with "Must be more than the intentional drain." and leaves the stored values alone, and "Reset to defaults" clears them.
+
+## 2026-12-06
+
+- Spec and task: `try-it-page`, task 17 (Reviewer check).
+- Method: the reviewer agent's checklist (`.kiro/agents/reviewer.md`) was applied by hand with file read tools only, because the agent could not be run from this session. Read in full: `src/demo/page.ts`, `devices.ts`, `broadcast.ts`, `feed.ts`, `page-controller.ts`, `main.ts`, `index.html`, `styles.css`, plus the task list. Not read: `scripts/demo*.mjs`, `scripts/dist-check.mjs`, `.github/workflows/pages.yml` (outside this review's scope), and the other `src/demo/` modules (pure, covered by the purity and scan tests). No code was changed; no violation was found.
+- Checked and clean:
+  - Privacy: no network call, storage, timer or `location` write in the files read. `location`, `matchMedia` and `crypto` are read only in `main.ts`. Every node is built with `createElement` and `textContent`.
+  - Accessibility: the slider has a visible label and a `aria-valuetext` of the form "Signal 45 of 100, Poor", so the signal is text and not only bars. The Stage_Name and the bars are `aria-hidden` and duplicate it. Both switches are real checkboxes with `role="switch"`, a visible label and `aria-describedby`. The Decay_Button is a `button type="button"`. The feed is a labelled, focusable region. The TV has the label "Television showing a late-night broadcast". Keys, knobs, grille and earpiece are `aria-hidden`. `:focus-visible` is a 3 px amber outline everywhere, with a darker ring inside the LCD. Hit areas are at least 44 px. Stage changes are announced through one polite, atomic region, throttled to one a second.
+  - Flashing and reduced motion: the page animates nothing by CSS (no `@keyframes`). The only motion is the lamp (follows the slider), the Broadcast (capped at 30 draws a second; one still frame a second when calm) and the renderers, which carry their own limits. `html.calm` removes transitions and smooth scrolling, and the Calm_Flag is set from the reduced-motion query as well as the switch. Sound is off by default and the video volume stays 0.5.
+  - Product principles: the page blocks nothing; it only shows the effect. All feedback sits inside the two devices or in the page's own controls. Artwork is drawn in code.
+- Findings left as they are (none is a violation):
+  - `index.html` allows `style-src 'unsafe-inline'`. Requirement 2.2 and the Demo_Check pin the policy, and the page appears to need no inline styles (it uses CSSOM only), so the directive could probably be `'self'`. Changing it means changing the requirement, the check and the static-file test together.
+  - The page's controls (slider, buttons, switches) transition their colours for 120 ms before the script sets `html.calm`. The change is small and a colour only; a `prefers-reduced-motion` media rule in `styles.css` would remove the gap.
+  - The narrow-layout decay note is 0.68 rem (about 11 px), under the usual 12 px floor for body text.
+  - `PageController.step` returns `broadcast !== null && picture() === 'pending'` as its last clause, which the earlier `broadcast !== null` clause already covers. Harmless.
+  - The Playback_Status line changes without a live region, so a screen reader hears only stage changes, not "Draining…" or "Refilling…". This follows the design (one announcer).
+- Needs a browser: focus order and rings on every control, the headline and device layout at 360 px and 1280 px, the calm look, and the sound switch. These stay with operator task 25.
+- Counterexamples and bugs: none. Kiro features used: custom agent checklist (reviewer), specs, steering.
+
+## 2026-12-06
+
+- Spec and tasks: `device-frame`, tasks 44 and 45 (the Handset keys operate the site). Requirement 16 and tasks 44 to 46 added to the spec.
+- Built:
+  - `src/content/shared/handset-keys.ts` (pure): `siteForHost`, `keyAction(key, site, blocked)`, `keyLabel`, `scrollDelta` (85% of the screen's height, never -0), `scrollBehaviour(calm)`. Listed in the effects scan.
+  - `src/content/shared/device.ts`: the two soft keys, the D-pad's up, centre and down and the twelve keypad keys are now `button`s with names from `keyLabel`, added to the Own_Controls so the Input_Filter lets them through, with listeners that stop each event at the key (as the antenna does), a pressed state (`:active`), a focus ring and `aria-disabled` while Blocked. A press runs `keyAction` and then `history.back()`, `location.assign` of a same-origin URL (skipped when already on that path) or `scrollBy`. The keypad layer and the D-pad are no longer `aria-hidden`. `DeviceOptions.calm` is new and optional; `mount.ts` passes `() => calm`. The Slim_Handset has no keys, so nothing changed there (its key parts stay hidden by `placePart`).
+  - Tests: `tests/content/shared/handset-keys.test.ts` and `handset-keys.property.test.ts` (Property 13, five properties plus host and scroll checks, `PROPERTY_RUNS` each).
+- Decisions:
+  - D-pad centre is a real button named "Select" that does nothing, because the request lists it as a key and a hidden key would leave a gap in the Tab order of a visible control.
+  - Home on the right soft key is "/" on both sites, as asked ("the site's root path"). Digit 1 on X goes to "/home", as asked.
+  - The soft and digit paths are only paths, never full URLs, so a mapping cannot leave the site. The Device also checks the resolved origin and skips navigation when already on that path, so Home on the home page does not reload it.
+  - Calm mode comes from `calmFlag` through a getter, so the reduced-motion query and the setting both count.
+  - "Blocked" is the Device's own block flag, which is false during a Burst, so keys work exactly during a burst.
+  - The key navigation is user-initiated; the product rule "the page itself is never navigated" is about the Effects acting on their own, and Requirement 16.6 says so.
+- Counterexamples and bugs: none found. Not run (file tools only). Risks for the operator's run: a test or lint rule that pins the keys as decoration or forbids `history`, `location.assign` or `scrollBy` in `device.ts` would fail and need the new rule; the effects scan was changed only to list the new file. Whether Instagram and X scroll on the window (so `scrollBy` moves them) needs a browser.
+- Kiro features used: specs, steering, hooks.
+
+## 2026-12-06
+
+- Spec and task: `extension-shell`, task 20 (the weekly reception report in the stored state). Requirement 10A added.
+- Built:
+  - `src/engine/week.ts` (pure): `DayRecord`, `WEEK_DAYS`, `localDayKey`, `nextLocalMidnight`, `repairWeek`, `recordViewing`, `recordZero`, `recordFocus`, `pruneWeek`, `weekTotals`.
+  - `src/engine/state.ts`: optional `StoredState.week`; `freshState` sets `[]`; `repairState` runs `repairWeek` on it. `src/engine/settle.ts`: records viewing, zero and focus completion inside the loop it already had (no new breakpoints, so the signal math is unchanged) and prunes at the end. The week is left off the result only when the input had none and nothing was recorded. `src/engine/index.ts` re-exports the week API. The reducer needed no change: it builds states by spreading, so `week` rides along.
+  - Tests: `tests/engine/week.test.ts`, `tests/engine/week.property.test.ts` (never goes down; at most 7 days in date order, also for junk; counted exactly once against an independent formula, with demo mode on and off, whole against split settling, and a stretch over midnight; a state without the record is repaired to an empty one with every other field equal). `storedStateArb` now generates a week and `junkValueArb` may replace it.
+- Decisions:
+  - The day is the local calendar date from `new Date(ms)` in the browser's time zone. `localDayKey` is a function of the reading and the zone only, never the wall clock.
+  - Seconds are kept as whole milliseconds written in seconds, with each boundary rounded to a millisecond, so splitting a settle gives exactly the same totals (the property compares with `toEqual`).
+  - A zero is counted on the day the part ends, not the exact moment the signal hit 0, because the settle does not solve for it. A set-signal from the demo slider is not counted, since it is not viewing.
+  - `week` is optional in the type so the many existing state literals still compile; `freshState` and `repairState` always set it.
+  - Pruning keeps today and the six days before it, by calendar day, in `settle`; `repairState` only caps at 7 so it stays idempotent whatever the clock.
+- Counterexamples and bugs: none found. Not run (file tools only). Tests that were not updated and may need `week` added if they fail: any that compare a repaired or fresh state with a literal, or list the exact stored fields (`STATE_KEYS` in `tests/background/events.property.test.ts` and `messages.property.test.ts`, `tests/engine/state.test.ts` examples, `tests/engine/index.test.ts` if it lists exports). A split-settle across local midnight at the exact moment the signal reaches 0 can put the zero on a different day than the whole settle would.
+- Kiro features used: specs, steering, hooks, property-based testing.
+
+## 2026-12-06
+
+- Spec and task: `popup`, task 24 (the "This week" section). Requirement 22A added.
+- Built: `src/popup/week-text.ts` (pure `weekView`, `minutesText`, `weekdayName`, `WEEK_SUMMARY`); an optional `ViewModel.week` filled by `buildView` from `settle(state).week` (absent while not loaded); in `src/popup/page.ts` a collapsed `details#br-week` after the Rates section inside the Settings panel, with a `summary` "This week" and five lines that `apply` writes from `model.week`. Tests in `tests/popup/week-text.test.ts`, including Property 5 (the minutes shown are `floor(week seconds / 60)` and the counts the week's sums, for any state and clock).
+- Decisions:
+  - The section reuses the Rates section's classes (`br-rates`, `br-rates__summary`, `br-rates__form`, `br-rates__note`), so `popup.css` is unchanged and its focus-ring and palette rules and tests still apply. The cost is a look identical to Rates.
+  - It sits inside the Settings panel, not as a new top-level part, so `PAGE_IDS`, `PAGE_ORDER` and `pageUpdate` are unchanged; `week` is optional on `ViewModel` so existing view literals still compile. The page reads it in `apply`, so the controller is unchanged.
+  - Minutes are rounded down from the week's total seconds, so 119 seconds reads "1 minute". The busiest day is named by weekday only, since a week has no repeated weekday.
+- Counterexamples and bugs: none found. Not run (file tools only).
+- Needs a browser: the closed section adds one row to the popup, which may take it past the 600 px height budget in the worst case (demo mode, status line and try-it link all shown); the look of the section (it shares the Rates look); the weekday names in the local time zone; that the figures grow while a tracked site is open.
+- Kiro features used: specs, steering, hooks, property-based testing.
+
+## 2026-12-06
+
+- Spec and task: `extension-shell`, task 21 (fix the lint and test failures after tasks 17, 20, 24, 44 and 45).
+- Built:
+  - `src/content/shared/device.ts`: `keysDisabled` was declared `const` and assigned in `update`, which threw at run time and made the device remove itself. It is now `let`.
+  - `src/engine/settle.ts`: in `completeAt`, whether the session was running and its status after `completeIfDue` are now read into their own constants, so the later comparison with `'completed'` no longer sits behind the narrowing from the first status check (TS2367). Same behaviour.
+  - Tests: the `STATE_KEYS` lists in `tests/background/events.property.test.ts` and `messages.property.test.ts` gain `week`; the stored-state literal in `tests/background/worker.test.ts` and the "completes a session that ended before settledAtMs" expectation in `tests/engine/settle.test.ts` gain the week (empty, and one focus completion on `localDayKey(T0)`).
+- Decisions:
+  - Demo-mode week example in `tests/engine/week.test.ts`: the example was wrong, the code was right. 25 real seconds at 60x is 25 scaled minutes of passive drain at 4 per minute, which is exactly 100, so a signal of 100 does reach 0 once. The stale limit stays 25 s and recorded seconds stay real (25), so the expectation now includes `zeroCount: 1`.
+  - `tests/engine/state.test.ts` was left as it was (uncommitted change kept).
+- Counterexamples and bugs: none beyond the above. Not run (file tools only), so `npm run lint` and `npm test` need an operator run.
+- Kiro features used: specs, steering.
+
+- Operator check for the reviewer pass, the handset keys and the weekly report: 1982 tests pass in 172 files after extension-shell task 21; lint and all builds are clean. In Chromium 159, on a stand-in page served for instagram.com in a wide window: the handset's buttons are named ("Back", "Home", "Scroll down", "Search, key 2" and so on); Scroll down moved the page 485 px, key 2 went to /explore/, Back returned to /, and at signal 0 the keys could not be pressed. The stored weekly record gained 34.9 passive seconds for today. The popup lists "This week" under Rates. (An earlier version of this note reported a duplicate id on the "This week" summary; that was the operator misreading a shared class name. The section had no id of its own, which popup task 25 added.)
+
+## 2026-12-06
+
+- Spec and task: `popup`, task 25 (Follow-up: unique ids in the popup page).
+- Operator finding, quoted: the "This week" summary reuses the id of the Rates summary, so Tab order shows `br-rates__summary` twice.
+- Cause: `br-rates__summary` is a class, not an id. `buildPage` gave the "This week" `summary` the Rates classes for styling and no id at all, and no id was repeated in the file as read. The "This week" section had no ids of its own for its summary and panel, and the panel had no accessible name. The change below gives it ids anyway and pins uniqueness with a test.
+- Built:
+  - `src/popup/page.ts`: the "This week" `summary` gets `id="br-week-summary"`, and the panel `div` gets `id="br-week-panel"`, `role="group"` and `aria-labelledby="br-week-summary"`. The classes `br-rates`, `br-rates__summary` and `br-rates__form` stay, so `popup.css` is unchanged. The tree in the header comment lists the new ids. The Rates section is unchanged.
+  - `tests/popup/page.test.ts`: a `buildPage ids` block builds the page over a small fake DOM (the tests have no DOM library) with a try-it address, collects every `id`, and asserts that none occurs twice, that the "This week" summary and panel have their own ids and the shared classes, and that every `aria-labelledby`, `aria-describedby` and `aria-controls` points at an id that exists.
+- Decisions:
+  - No `aria-controls` was added: a native `details` already links its summary and content, and the section had none to correct.
+  - The fake DOM implements only what `buildPage` and `drawTitle` touch (`createElement`, attributes, `append`, `classList`, `style`, `getContext` returning null), so a new DOM call in `buildPage` would need a line added to it.
+- Counterexamples and bugs: none found. Not run (file tools only); `npm test` and `npm run lint` need an operator run. If the fake DOM misses a member, the new block fails on the first `buildPage` call, not on the id check.
+- Kiro features used: specs, steering.
+
+## 2026-12-03
+
+- Spec and task: `device-frame`, task 47 (Follow-up: fix the `scrollDelta` failure in Property 13).
+- Built:
+  - `src/content/shared/handset-keys.ts`: `scrollDelta` now caps the size at `floor(screenHeight)`, so `min(round(0.85 × height), floor(height))`. A screen under 1 px tall gives 0 (no scroll). The doc comment states this. A height that is not finite or not positive still gives 0.
+  - `tests/content/shared/handset-keys.property.test.ts`: the "never past it" check now holds for every finite positive height (the old `h < 1e15` bound is gone), and a height that is not finite or not positive must give 0 in both directions. The "most of the height" check (above half, for heights of 10 or more) is unchanged.
+- Counterexamples and bugs:
+  - `npm test` (operator run): 1984 pass, 1 fails, Property 13 "scrolls by most of the height, never past it, and up is the mirror of down". Seed 341621774, shrunk 33 times, to a height of 0.5882352941176471. `round(0.85 × 0.588)` is `round(0.5)`, which is 1, and 1 is more than the 0.588 px screen.
+  - Cause: the function was wrong and the property was right. The doc comment already promised that the size never exceeds the height, and `Math.round` can round a fraction of a pixel up to 1.
+  - Not run in this session (file tools only): the fix and the changed property are checked by reading. For `h ≥ 10`, `floor(h) ≥ h − 1`, and `round(0.85h) ≥ 0.85h − 0.5`, both above `h / 2`, so the "most of the height" check still holds.
+  - `device.ts` was not opened. It is expected to treat a delta of 0 as no scroll, which Requirement 16 for a non-positive or non-finite height already needs; the operator should confirm in task 46.
+- Kiro features used: specs, steering files, property-based testing from the spec's correctness properties.

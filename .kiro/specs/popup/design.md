@@ -508,6 +508,30 @@ For any value and clock reading, the Stored_State `repairState` returns has `foc
 
 **Validates: Requirements 18.1, 18.6, 18.8**
 
+### Property 16: Rates are sent only when every field is empty or valid and passive drains faster
+
+For any valid stored `rateOverrides` and any typed texts, `planRates(stored, typed).send` is null exactly when some field is invalid; when it is not null, every non-empty field is a finite number in its range and equals the sent value, every empty field is absent from it, the passive drain (typed or default) is greater than the intentional drain (typed or default), the overrides the popup does not edit are kept, and `validateConfig(createConfig(send))` passes. For texts that are empty or numbers written by `String`, `send` is not null exactly when every field is in range and passive is greater than intentional.
+
+**Validates: Requirements 23.3, 23.4, 23.5, 23.6, 23.9**
+
+### Property 17: Resetting the rates always gives empty overrides
+
+For any valid Stored_State, `resetRates()` is `{}`, a state repaired with it keeps `{}`, and `rateTextsFor({})` leaves every field empty.
+
+**Validates: Requirements 23.7, 23.9**
+
+### Property 18: A valid set of rates round-trips through the stored state
+
+For any valid Stored_State and any valid set of the four fields (refill and bonus sometimes left out), with the state's other overrides kept: `planRates(stored, rateTextsFor(o)).send` equals `o`, a state repaired with it holds `o`, and `rateTextsFor` of the stored value gives the same texts.
+
+**Validates: Requirements 23.2, 23.6, 23.9**
+
+## Rates (amendment, Requirement 23)
+
+- `src/popup/rates.ts` (pure): `RATE_FIELDS` (key, slug, label, range, placeholder from `DEFAULT_CONFIG`), `rateTextsFor(stored)`, `planRates(stored, typed)` giving `{ fields, send }`, `resetRates()`, and the plain messages. A field's text is read with a decimal pattern and `Number`; an empty field is the default.
+- `src/popup/page.ts`: a `details#br-rates` at the end of the switch panel, with a `form` (`novalidate`) of four `input type="number"` fields, each with a `label`, a placeholder, `aria-invalid` and a message linked by `aria-describedby`, then a submit button "Save rates" and a button "Reset to defaults". A number input the browser cannot read passes `UNREADABLE_TEXT`. `PageHandlers` gains the optional `onRatesInput`, `onRatesSave` and `onRatesReset`, and `BoundPage` the optional `applyRates(view)`. `PAGE_ORDER` is unchanged.
+- `src/popup/controller.ts`: holds the text being edited (null while the fields follow storage), writes `planRates` through `applyRates` on every refresh, sends `{ type: 'update-settings', settings: { rateOverrides } }` on a valid save or a reset, and sets the Status_Line to "Rates not saved: fix the marked fields." on an invalid save. After a good answer to the latest save or reset, the fields follow storage again.
+
 ## Error Handling
 
 | Input problem | Behaviour |

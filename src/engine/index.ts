@@ -43,4 +43,16 @@ export {
   type TabEntry,
 } from './state';
 export { HEARTBEAT_MS, STALE_LIMIT_MS, combinedContextAt, effectiveTime, settle } from './settle';
+export {
+  WEEK_DAYS,
+  localDayKey,
+  pruneWeek,
+  recordFocus,
+  recordViewing,
+  recordZero,
+  repairWeek,
+  weekTotals,
+  type DayRecord,
+  type WeekTotals,
+} from './week';
 export { STAGE_THRESHOLDS, stageForSignal, type Stage } from '../content/shared/stages';

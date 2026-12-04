@@ -1,3 +1,5 @@
+import { FakeAction, chromeAction } from './action';
+import type { Action } from './action';
 import { FakeAlarms, chromeAlarms } from './alarms';
 import type { Alarms } from './alarms';
 import { FAKE_EXTENSION_ID, FakeRuntime, chromeRuntime } from './runtime';
@@ -7,6 +9,8 @@ import type { StorageArea } from './storage';
 import { FakeWindows, chromeWindows } from './windows';
 import type { Windows } from './windows';
 
+export { FakeAction, chromeAction } from './action';
+export type { Action } from './action';
 export { FakeAlarms, chromeAlarms } from './alarms';
 export type { AlarmInfo, Alarms } from './alarms';
 export { FAKE_EXTENSION_ID, FakeRuntime, chromeRuntime } from './runtime';
@@ -33,6 +37,11 @@ export interface Platform {
    * script or the popup needs none; without it the worker moves no tab.
    */
   readonly windows?: Windows;
+  /**
+   * `chrome.action`, used only by the service worker to show the signal on the toolbar
+   * icon. Optional for the same reason as `windows`; without it no badge is drawn.
+   */
+  readonly action?: Action;
 }
 
 /** A `Platform` made of Fakes, with their test controls visible. */
@@ -42,6 +51,7 @@ export interface FakePlatform extends Platform {
   readonly runtime: FakeRuntime;
   readonly clock: FakeClock;
   readonly windows: FakeWindows;
+  readonly action: FakeAction;
 }
 
 /**
@@ -83,7 +93,7 @@ export class FakeClock implements Clock {
 
 /**
  * Builds the real `Platform` over `chrome.storage.local`, `chrome.alarms`,
- * `chrome.runtime`, `chrome.windows` and `Date.now`.
+ * `chrome.runtime`, `chrome.windows`, `chrome.action` and `Date.now`.
  *
  * Invariants: no `chrome` API is touched by this call or by importing this
  * module; each adapter reaches Chrome only when one of its members is used;
@@ -96,6 +106,7 @@ export function chromePlatform(): Platform {
     runtime: chromeRuntime(),
     clock: systemClock(),
     windows: chromeWindows(),
+    action: chromeAction(),
   };
 }
 
@@ -111,8 +122,8 @@ export interface FakePlatformOptions {
  * Builds a `Platform` of fresh, empty Fakes for tests.
  *
  * Invariants: every call returns new, independent Fakes (empty storage, no
- * alarms, no windows, no listeners, nothing sent); uses no Chrome API, DOM or real clock,
- * so it runs in plain Node.
+ * alarms, no windows, no badge, no listeners, nothing sent); uses no Chrome API, DOM or
+ * real clock, so it runs in plain Node.
  */
 export function fakePlatform(options: FakePlatformOptions = {}): FakePlatform {
   return {
@@ -121,5 +132,6 @@ export function fakePlatform(options: FakePlatformOptions = {}): FakePlatform {
     runtime: new FakeRuntime(options.id ?? FAKE_EXTENSION_ID),
     clock: new FakeClock(options.nowMs ?? 0),
     windows: new FakeWindows(),
+    action: new FakeAction(),
   };
 }

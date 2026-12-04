@@ -256,12 +256,30 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Open YouTube in a focused tab again until its Tab_Entry appears, then navigate that same tab to an untracked site (for example by typing its address). Run `chrome.storage.local.get('state')` and confirm the tab's entry is gone within a second. This is the cross-site navigation case the first real-extension check found: the old document's last hidden report comes from a Departing_Document with a non-zero `frameId`.
   - _Requirements: 8.1, 8.3, 9.1, 9.9, 10.1, 10.2, 10.5, 12.2, 12.3, 14.5, 16.2, 17.1_
 
+- [x] 19. Follow-up: signal on the toolbar icon
+  - Add `src/platform/action.ts` (`Action`, `chromeAction`, `FakeAction`) and `Platform.action` (optional), filled by `chromePlatform` and `fakePlatform`.
+  - Add the pure `src/background/badge.ts` (`BADGE_COLOURS`, `BADGE_OFF_TEXT`, `badgeFor`) using the popup's `displayedSignal` and `stageName`.
+  - In `src/background/worker.ts`, refresh the badge after every successful write (which includes the Tick_Alarm), swallowing every action error. No manifest change.
+  - Tests: `tests/platform/action.test.ts`; `tests/background/badge.test.ts` (examples, colours not Saturated_Red and legible under white text, the worker drawing the badge on install, a message and the tick, nothing after a rejected message or a failed write, errors swallowed, no adapter); `tests/background/badge.property.test.ts` (Property 15).
+  - _Requirements: 15.1, 15.2, 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7_
+
 ## Notes
 
 - Property tests use fast-check with `numRuns: 200` (`PROPERTY_RUNS` from `tests/engine/arbitraries.ts`) and are titled with the tag **Feature: extension-shell, Property {number}: {property_text}**.
 - Each property test task sits directly after the code task it tests. Properties 7 and 8 are the exceptions in file terms: they also need `validateMessage`, so they follow task 6.1.
 - Property test tasks are not marked optional, to match the signal-engine and intent-detection plans.
 - Chrome APIs are tested only through the in-memory fakes in `src/platform/`. Tasks 14 to 18 are for the operator to run and confirm.
+
+- [x] 20. Follow-up: keep a weekly reception report in the stored state
+  - Product owner change: the extension keeps, locally in `state`, one small record per local calendar day for the last 7 days: seconds viewed passively, seconds viewed intentionally, the number of times the signal reached zero and focus sessions completed. `StoredState` gains the optional `week` (a list of `DayRecord`), which `freshState` sets to an empty list and `repairState` repairs (missing or junk gives an empty list, bad days dropped, at most 7 days in date order, every other field unchanged). `settle` records into it where it already splits the interval: viewing seconds per part (real time, also in demo mode, split at local midnights, kept as whole milliseconds so split and whole settling add the same), one count when a part takes the signal from above 0 to 0 (on the day of the part's end), one count when a running session completes, then prunes days older than today and the six before. No new alarm, message or permission; the reducer carries `week` through its spreads.
+  - New pure module `src/engine/week.ts`; changes in `state.ts`, `settle.ts`, `index.ts`. Tests: `tests/engine/week.test.ts`, `tests/engine/week.property.test.ts` (Properties W1 to W4), `storedStateArb` gains a week.
+  - Rules: totals never go down as time passes within a day; the record never holds more than 7 days; time is counted exactly once (a day's seconds equal the viewing time settled in that day); a state without the record is repaired to an empty one with every other field unchanged.
+  - _Requirements: 1.1, 3.1, 3.2 (weekly record; Requirement 16 below)_
+
+- [x] 21. Follow-up: fix the lint and test failures after the weekly record and device-frame changes
+  - `src/content/shared/device.ts`: declare `keysDisabled` with `let`, as `update` assigns it. `src/engine/settle.ts`: in `completeAt`, read the "was running" flag and the status after `completeIfDue` into constants, so the `'completed'` comparison is not narrowed away (TS2367).
+  - Tests: add `week` to the `STATE_KEYS` lists in `tests/background/events.property.test.ts` and `messages.property.test.ts`, to the state literal in `tests/background/worker.test.ts` and to the expected state in `tests/engine/settle.test.ts`. In `tests/engine/week.test.ts` the demo-mode example was wrong, not the code: the signal reaches 0 exactly at the 25 s stale limit, so the day's record has `zeroCount: 1`.
+  - _Requirements: 3.1, 3.2 (weekly record)_
 
 ## Task Dependency Graph
 
@@ -292,7 +310,8 @@ Build the extension shell in the design's dependency order: tooling and lint fir
     { "id": 21, "tasks": ["15"] },
     { "id": 22, "tasks": ["16"] },
     { "id": 23, "tasks": ["17"] },
-    { "id": 24, "tasks": ["18"] }
+    { "id": 24, "tasks": ["18"] },
+    { "id": 25, "tasks": ["19"] }
   ]
 }
 ```

@@ -298,7 +298,7 @@ async function mountPlayer(stage: HTMLElement, view: TvView): Promise<void> {
   });
 }
 
-/** A video site's home grid, for the Viewport_Screen view. */
+/** A video site's home grid, for the Viewport_Screen view. The site, Tellywick, is made up. */
 function mountViewport(stage: HTMLElement): void {
   const screen = buildViewportPage(stage);
   handle = mountTvRenderer({
@@ -320,7 +320,7 @@ function buildViewportPage(stage: HTMLElement): HTMLElement {
   stage.className = 'stage-viewport';
   const masthead = el('header', 'masthead');
   const brand = el('div', 'brand');
-  brand.append(el('span', 'brand-mark'), el('span', undefined, 'Lumen'));
+  brand.append(el('span', 'brand-mark'), el('span', undefined, 'Tellywick'));
   masthead.append(brand, el('div', 'search-box', 'Search'));
 
   const guide = el('nav', 'guide');
@@ -384,7 +384,10 @@ function postElement(post: SamplePost, index: number): HTMLElement {
   return article;
 }
 
-/** A social feed column with a top bar and a bottom tab bar, for phone mode. */
+/**
+ * A social feed column with a top bar and a bottom tab bar, for phone mode. The app,
+ * Chatterfen, is made up.
+ */
 function mountPhone(stage: HTMLElement): void {
   const page = buildPhonePage(stage);
   handle = mountPhoneRenderer({
@@ -418,7 +421,7 @@ function buildPhonePage(stage: HTMLElement): {
 
   const top = el('header', 'phone-top');
   const brand = el('div', 'brand');
-  brand.append(el('span', 'brand-mark'), el('span', undefined, 'Murmur'));
+  brand.append(el('span', 'brand-mark'), el('span', undefined, 'Chatterfen'));
   const topTabs = el('div', 'phone-tabs-top');
   topTabs.append(el('span', 'current', 'For you'), el('span', undefined, 'Following'));
   top.append(brand, topTabs);

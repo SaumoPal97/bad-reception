@@ -56,6 +56,7 @@ const STATE_KEYS = [
   'signal',
   'tabs',
   'version',
+  'week',
 ];
 const SETTINGS_KEYS = [
   'calmEffects',

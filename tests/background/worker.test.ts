@@ -146,6 +146,7 @@ describe('startWorker', () => {
         phoneWindow: false,
         rateOverrides: { passiveDrainPerMinute: 5 },
       },
+      week: [],
     };
     // An unknown field is dropped by the repair; everything else is kept.
     await platform.storage.set(STATE_KEY, { ...state, extra: 'dropped' });

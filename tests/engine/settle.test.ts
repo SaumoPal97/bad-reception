@@ -8,6 +8,7 @@ import {
   settle,
 } from '../../src/engine/settle';
 import type { Settings, StoredState, TabEntry } from '../../src/engine/state';
+import { localDayKey } from '../../src/engine/week';
 import { WEEK_MS } from './arbitraries';
 
 const T0 = 1_700_000_000_000;
@@ -152,7 +153,22 @@ describe('settle', () => {
     expect(result.focus).toEqual({ ...focus, status: 'completed' });
 
     const now = settle(state, T0);
-    expect(now).toEqual({ ...state, signal: 100, focus: { ...focus, status: 'completed' } });
+    // Completing at settledAtMs counts one focus session on that local day.
+    const week = [
+      {
+        day: localDayKey(T0),
+        passiveSeconds: 0,
+        intentionalSeconds: 0,
+        zeroCount: 0,
+        focusCount: 1,
+      },
+    ];
+    expect(now).toEqual({
+      ...state,
+      signal: 100,
+      focus: { ...focus, status: 'completed' },
+      week,
+    });
   });
 
   it('keeps the 25 s stale limit in real time when demo mode is on', () => {

@@ -12,7 +12,7 @@ The popup is the one place where Bad Reception talks to the user in words. It op
 
 Existing behaviour this spec builds on, by name: `repairState`, `settle`, `effectiveTime`, `combinedContextAt`, `activeConfig`, `freshState`, `StoredState`, `Settings`, `FocusSession`, `DEFAULT_CONFIG` (`focusSessionMinutes` 25, `focusBonus` 40, `demoMultiplier` 60) and `stageForSignal` from `src/engine/`; `STAGE_THRESHOLDS` and `Stage` from `src/content/shared/stages.ts`; `textBitmap`, `GLYPHS` and `GLYPH_HEIGHT` from `src/content/shared/bitmap-font.ts`; `calmFlag` from `src/content/shared/calm.ts`; `chromeStorageLocal`, `chromeRuntime`, `systemClock`, `FakeStorage`, `FakeRuntime` and `FakeClock` from `src/platform/`; the Control_Messages `get-state`, `start-focus`, `cancel-focus`, `update-settings` and `set-signal`, the Event_Reducer (`reduceEvent`) and the Message_Validator (`validateMessage`) from `src/background/`; the Build (`scripts/build.mjs`) and the Dist_Check (`scripts/dist-check.mjs`).
 
-Out of scope: the try-it page itself and `npm run demo`, any setting for `rateOverrides` (the stored overrides are honoured but cannot be edited in the popup), any change to the on-page Effects, and any new Chrome permission.
+Out of scope: the try-it page itself and `npm run demo`, any change to the on-page Effects, and any new Chrome permission. (The earlier exclusion of a `rateOverrides` setting is lifted by Requirement 23.)
 
 Decisions taken where the notes were silent (reviewable):
 
@@ -35,6 +35,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Calm_Flag in the popup.** The popup uses the same Calm_Flag as the Effects (`prefers-reduced-motion: reduce` or the `calmEffects` setting). While it is true the popup runs no transition or animation.
 - **Message failures.** When a Control_Message gets no `{ ok: true }` response, the popup shows "No answer from the extension. Try again." in a status line until the next successful response. The view still follows storage.
 - **Purity lint.** The View_Builder, the Announcer, the formatting helpers and the Popup_Palette get the same lint restrictions as the pure effects modules (no `chrome`, DOM, timer, clock or random source).
+- **Rates (amendment).** The popup edits the four user-facing `rateOverrides` fields in a collapsed "Rates" drawer (Requirement 23), through the existing `update-settings` message, which replaces the stored overrides as a whole. Overrides the popup does not edit (`focusSessionMinutes`, `demoMultiplier`) are kept on save and cleared by "Reset to defaults". The drawer is saved explicitly with a button, so a half-typed number is never sent. Requirement 1.3 is amended: the 320 × 600 limit applies with the drawer closed; opened, the popup may scroll.
 
 ## Glossary
 
@@ -98,7 +99,7 @@ Decisions taken where the notes were silent (reviewable):
 
 1. THE `public/manifest.json` SHALL declare `action.default_popup` as `popup.html`, and SHALL keep every other field required by the extension-shell spec, including the permissions `storage` and `alarms` and no other permission.
 2. WHEN the user clicks the extension's toolbar button, THE Popup_Page SHALL open with a layout width of 320 CSS pixels.
-3. THE Popup SHALL fit all its content within 320 × 600 CSS pixels at 100% zoom, so that the Popup_Page needs no scrolling.
+3. THE Popup SHALL fit all its content within 320 × 600 CSS pixels at 100% zoom while the Rates section (Requirement 23) is closed, so that the Popup_Page needs no scrolling; with the Rates section open the Popup_Page may scroll.
 4. THE Popup SHALL show, from top to bottom: the bitmap title, the Bitmap_Meter with the Signal_Text and the Stage_Name, the Activity_Text, the Demo_Label while demo mode is on, the focus section, the Demo_Slider while demo mode is on, the Settings_Switches, the Status_Line while it holds text, and the Try_It_Link while TRY_IT_URL is not empty.
 
 ### Requirement 2: Reading and projecting the state
@@ -375,3 +376,30 @@ Decisions taken where the notes were silent (reviewable):
 3. THE Popup_Controller SHALL receive the Platform_Adapters and the page environment as arguments, so that tests can run it with the Fakes.
 4. THE View_Builder SHALL take stage thresholds only from `stageForSignal` and `STAGE_THRESHOLDS` in `src/content/shared/stages.ts`.
 5. THE modules added by this spec SHALL use named exports only, SHALL have no `any` type, and SHALL have a doc comment on every public function that states its invariants.
+
+### Requirement 22A: The weekly report section (task 24)
+
+**User Story:** As the user, I want to see how the week went without leaving the popup.
+
+#### Acceptance Criteria
+
+1. THE Popup SHALL show a collapsed native `details` element named "This week" in the Settings panel, so it is reachable and operable by keyboard and named for screen readers; it adds no control that sends a message.
+2. WHEN the state is loaded, THE section SHALL hold five lines in plain words and whole minutes, computed from the projected state's weekly record: "Time on feeds: N minutes" (passive), "Time on chosen videos: N minutes" (intentional), "Times off the air: N", "Focus sessions completed: N" and "Busiest day: <weekday>" ("none yet" with no viewing time); minutes are the week's total seconds divided by 60 and rounded down, with "1 minute" for one.
+3. A missing record SHALL read as an empty one; nothing in the section SHALL be shown before the first read.
+
+### Requirement 23: Drain and refill rates (amendment)
+
+**User Story:** As a user, I want to set how fast my signal drains and refills, so that the friction matches my own limits.
+
+#### Acceptance Criteria
+
+1. THE Popup SHALL show, at the end of the Settings_Switches panel, a native `details` element with the summary "Rates", collapsed when the popup opens.
+2. THE Rates section SHALL hold four labelled number inputs: "Passive drain per minute", "Intentional drain per minute", "Refill while away per minute" and "Focus bonus", each with the `DEFAULT_CONFIG` value as its placeholder, and each starting with the stored `rateOverrides` value for its field, or empty when there is none.
+3. THE Rates section SHALL accept, for each field on its own, an empty field (the default) or a decimal number in the range `validateConfig` accepts: 0 or more for the three rates and 0 to 100 for the focus bonus.
+4. THE Rates section SHALL require the passive drain to be greater than the intentional drain, each taken as its typed value or, when empty, its default.
+5. IF a field breaks criterion 3 or 4, THEN THE Popup SHALL mark that field with `aria-invalid="true"` and a short plain message linked by `aria-describedby`, and SHALL send nothing when the user saves, showing "Rates not saved: fix the marked fields." in the Status_Line.
+6. WHEN the user saves (the "Save rates" button or Enter in a field) and every field passes criteria 3 and 4, THE Popup_Controller SHALL send one `update-settings` Control_Message whose `settings` holds only `rateOverrides`: the stored overrides without the four fields, plus each non-empty field's number.
+7. WHEN the user activates "Reset to defaults", THE Popup_Controller SHALL send one `update-settings` Control_Message with `rateOverrides` `{}`.
+8. THE decision of criteria 2 to 7 SHALL be made by a pure function from the stored overrides and the typed texts to each field's state and the overrides to send, using no DOM, Chrome API, timer, clock or random source.
+9. FOR ALL stored overrides and typed texts, nothing SHALL be sent unless every field is empty or valid and the passive drain is greater than the intentional drain; resetting SHALL always produce empty overrides; and a valid set of overrides, written into the fields, sent and stored, SHALL read back unchanged.
+10. THE Rates section SHALL be fully usable by keyboard (the summary, each input and both buttons are native controls in source order) and SHALL be disabled until the first read is applied (Requirement 15.7).

@@ -179,7 +179,25 @@ Pure modules first (Frame_Layout, the off-air logic) with their property tests, 
   - In `tests/engine/index.test.ts`: scan the code with comments removed, and match every forbidden name only as a whole identifier, so `phoneWindow` is not `window`. The setting is not renamed and no engine source changes. Add examples for both cases: longer names not flagged, the global flagged, including beside `phoneWindow`, and comments ignored.
   - _Requirements: 14.1_
 
+- [x] 44. Follow-up: map the Handset keys to actions (pure)
+  - Product owner change: the wide Handset's keys operate the site. Requirement 16 is added.
+  - `src/content/shared/handset-keys.ts`: `siteForHost`, `keyAction`, `keyLabel`, `scrollDelta`, `scrollBehaviour`; listed in the effects scan.
+  - Example tests in `tests/content/shared/handset-keys.test.ts`; Property 13 in `handset-keys.property.test.ts` (total; every path starts with "/" and stays on the origin; unmapped keys give nothing; nothing while blocked).
+  - _Requirements: 16.1 to 16.3_
+
+- [x] 45. Follow-up: make the Handset keys real buttons
+  - In `src/content/shared/device.ts`: the soft keys, the D-pad's up, centre and down, and the twelve keypad keys are named buttons and Own_Controls, with a pressed state, a focus ring and `aria-disabled` while Blocked; a press runs `keyAction` and performs back, a same-origin `location.assign` or `scrollBy`. `DeviceOptions.calm` is passed by `mount.ts`. The Slim_Handset is unchanged (it has no keys).
+  - _Requirements: 16.2 to 16.6_
+
+- [ ] 46. Operator verification: the Handset keys in a browser
+  - Widen an Instagram or X window past 600 px. Tab through the keys (names read as in Requirement 16.4), press each with Enter, Space and the mouse: back, home, scroll down and up by most of the screen (instant with Calm effects on), digits 1 to 4 open the four places, other keys do nothing. At signal 0 nothing happens; during an antenna or raise-phone burst the keys work. The Slim_Handset has no keys.
+
+- [x] 47. Follow-up: fix the `scrollDelta` failure in Property 13
+  - Operator finding: `npm test` had one failure, `handset-keys.property.test.ts > "scrolls by most of the height, never past it, and up is the mirror of down"`, seed 341621774, counterexample 0.5882352941176471: `scrollDelta` gave 1, more than the screen's height. `Math.round(0.85 × 0.588)` rounds up to 1. The function was wrong and the property right.
+  - In `src/content/shared/handset-keys.ts`: cap the size at `floor(screenHeight)`, so a screen under 1 px tall gives 0. A height that is not finite or not positive gives 0, which is no scroll. In the property test: the "never past it" check covers every finite positive height, and a non-finite or non-positive height must give 0 in both directions.
+  - _Requirements: 16.1 to 16.3_
+
 ## Notes
 
 - Property tests use fast-check with `PROPERTY_RUNS` and the tag **Feature: device-frame, Property N**.
-- Tasks 22 to 27, 35 and 42 are for the operator and stay unticked until the operator has run them.
+- Tasks 22 to 27, 35, 42 and 46 are for the operator and stay unticked until the operator has run them.

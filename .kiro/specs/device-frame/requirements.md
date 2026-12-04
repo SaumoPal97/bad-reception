@@ -241,3 +241,16 @@ Since task 30 this requirement lays out the TV_Cabinet only; `frameLayout('phone
 3. FOR every window from 320 to 600 px wide and of any height from 120 px, the Screen SHALL have positive area, its bottom SHALL be exactly the chin's height (at most 10 px) above the window's bottom, and no strip SHALL overlap it.
 4. THE top strip SHALL hold the LCD window with the reception bars at the left, the maker's badge, the earpiece grille and the Raise_Phone_Control at the right; the badge and the grille are each left out unless they keep 8 px across the strip from the LCD window and the control; from a 320 px wide window no two parts overlap and, at full strip size, every part lies in the top strip. There SHALL be no soft keys, D-pad or keypad.
 5. THE Slim_Handset SHALL be drawn with the Handset's materials, with rounded upper corners and a chin with rounded lower corners; the Raise_Phone_Control keeps its name, its keyboard use and its use rules.
+
+### Requirement 16: The Handset keys (tasks 44 and 45)
+
+**User Story:** As an Instagram or X user in a wide window, I want the handset's keys to work, so that I use the site through the phone.
+
+#### Acceptance Criteria
+
+1. THE pure `keyAction(key, site, blocked)` SHALL be total and give: `back` for the left soft key; `go` to "/" for the right soft key (home); `scroll` up and down for the D-pad's up and down keys; nothing for the D-pad centre; on `instagram` the digits 1 to 4 `go` to "/", "/explore/", "/reels/" and "/direct/inbox/"; on `x` (x.com and twitter.com) to "/home", "/explore", "/notifications" and "/messages"; nothing for any other key or site; and nothing at all while `blocked` is true.
+2. EVERY `go` path SHALL start with one "/" and contain no backslash, so it stays on the site the page is on; the Device SHALL navigate only to the page's own origin and not at all when the page is already on that path.
+3. A scroll key SHALL scroll the page by 85% of the Screen's height, with `behavior: 'smooth'` unless calm mode is on and `'auto'` when it is.
+4. EACH key on the wide Handset SHALL be a `button` with an accessible name from `keyLabel` ("Back", "Home", "Scroll up", "Scroll down", "Select", "Search, key 2", "Key 5"), reachable by Tab, with a visible pressed state and focus ring; keys the Handset hides (the Slim_Handset has none) are not focusable.
+5. THE keys SHALL count as Own_Controls for the Input_Filter, and a press SHALL do nothing while the page is Blocked; during a Burst the block is lifted and the keys work. Keys carry `aria-disabled` while Blocked. A press stops at the key and is not seen by the site.
+6. THE navigation is the user's own key press: the Effects never navigate, reload or rewrite the page on their own (Product principle "Block only at zero" is unchanged).

@@ -252,6 +252,13 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
   - Also report: the popup is 320 px wide and needs no scrolling; nothing blinks or flashes; no sound plays; with a screen reader (VoiceOver or ChromeVox) the heading is "Bad Reception", each control is named by its label, and the signal is announced as "Signal N of 100, <Stage_Name>" no more than once every 5 seconds.
   - _Requirements: 1.2, 1.3, 1.4, 3.4, 4.5, 5.5, 5.6, 6.5, 7.1, 7.4, 8.7, 8.8, 9.6, 10.2, 10.3, 10.4, 10.7, 12.3, 12.5, 14.1, 14.2, 14.6, 15.2, 15.3, 15.4, 15.5, 15.6, 16.1, 16.4, 17.1, 17.2, 17.3, 17.4_
 
+- [x] 21. Follow-up: drain and refill rates
+  - Add the pure `src/popup/rates.ts` (`RATE_FIELDS`, `rateTextsFor`, `planRates`, `resetRates`, the messages and `UNREADABLE_TEXT`).
+  - In `src/popup/page.ts`, add the collapsed `details` "Rates" drawer to the switch panel, the optional `onRatesInput`, `onRatesSave` and `onRatesReset` handlers and the optional `applyRates`. Style it in `popup.css` with palette variables only.
+  - In `src/popup/controller.ts`, write the drawer on every refresh, send `update-settings` with only `rateOverrides` on a valid save and `{}` on reset, and show `RATES_INVALID_TEXT` on an invalid save.
+  - Tests: `tests/popup/rates.test.ts` (fields, messages, the passive rule with defaults, purity scan, the controller with the Fakes) and `tests/popup/rates.property.test.ts` (Properties 16 to 18).
+  - _Requirements: 1.3, 15.7, 23.1, 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 23.10_
+
 ## Notes
 
 - Property tests use fast-check with `numRuns: 200` (`PROPERTY_RUNS`) and are titled with the tag **Feature: popup, Property {number}: {property_text}**. They live in `tests/popup/` and end in `.property.test.ts`.
@@ -260,6 +267,17 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
 - No DOM library is added to the tests. The page, meter and controller are tested through their pure plan helpers, the fake `PageEnv` and spy `BoundPage`, the source scans, the Dist_Check and the operator's screenshots.
 - Requirement 3.4 (a Nudge completes a due session) is the existing `get-state` handling, already covered by the extension-shell worker tests; task 20 confirms it end to end.
 - Tasks 17 to 20 are for the operator to run and confirm.
+
+- [x] 24. Follow-up: show the weekly reception report in the popup
+  - Product owner change: the popup gets a collapsed "This week" section (a native `details` element in the Settings panel, styled with the Rates classes) showing, in plain words and whole minutes: "Time on feeds: N minutes", "Time on chosen videos: N minutes", "Times off the air: N", "Focus sessions completed: N" and "Busiest day: <weekday>" (or "none yet").
+  - `src/popup/week-text.ts` (pure: `weekView`, `minutesText`, `weekdayName`, `WEEK_SUMMARY`); `ViewModel.week` (optional, from `settle(state).week`); `page.ts` builds the section and `apply` writes its five lines. No new handler, message or permission.
+  - Tests: `tests/popup/week-text.test.ts` (examples and Property 5: the minutes are `floor(total seconds / 60)` of the week's sums).
+  - _Requirements: extension-shell 10A, popup 22A_
+
+- [x] 25. Follow-up: unique ids in the popup page
+  - Operator finding: the "This week" summary shares `br-rates__summary` with the Rates summary (a class; no id was repeated). In `src/popup/page.ts`, give the "This week" summary the id `br-week-summary` and its panel `br-week-panel` with `role="group"` and `aria-labelledby="br-week-summary"`, and keep the shared class names for styling.
+  - Test: `tests/popup/page.test.ts` builds the page over a small fake DOM and asserts that no id occurs more than once, that the "This week" ids and classes are as above, and that every `aria-labelledby`, `aria-describedby` and `aria-controls` points at an existing id.
+  - _Requirements: 15.3, 15.6_
 
 ## Task Dependency Graph
 
@@ -295,7 +313,8 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
     { "id": 26, "tasks": ["17"] },
     { "id": 27, "tasks": ["18"] },
     { "id": 28, "tasks": ["19"] },
-    { "id": 29, "tasks": ["20"] }
+    { "id": 29, "tasks": ["20"] },
+    { "id": 30, "tasks": ["21"] }
   ]
 }
 ```

@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG, createConfig, validateConfig, type EngineConfig } from './config';
 import type { FocusSession } from './focus';
 import { FRESH_SIGNAL, sanitiseSignal } from './sanitise';
+import { repairWeek, type DayRecord } from './week';
 
 /** One tab currently counted as viewing. */
 export interface TabEntry {
@@ -48,6 +49,11 @@ export interface StoredState {
   /** Why focus was abandoned; null unless focus is an abandoned session. */
   readonly focusAbandonedBy: FocusAbandonedBy;
   readonly settings: Settings;
+  /**
+   * The weekly reception report: one record per local calendar day, in date order, at most
+   * seven. Missing in a state written before the report existed; `repairState` fills it.
+   */
+  readonly week?: readonly DayRecord[];
 }
 
 /** The Stored_State version this code writes. */
@@ -262,6 +268,7 @@ function repairRecord(value: unknown, nowMs: number): StoredState {
     focus,
     focusAbandonedBy: repairAbandonedBy(readField(record, 'focusAbandonedBy'), focus),
     settings: repairSettings(readField(record, 'settings')),
+    week: repairWeek(readField(record, 'week')),
   };
 }
 
@@ -270,7 +277,8 @@ function repairRecord(value: unknown, nowMs: number): StoredState {
  *
  * Invariants: pure and never throws; returns a new object each call with
  * version 1, signal 100 (FRESH_SIGNAL), no Tab_Entries, focus null,
- * focusAbandonedBy null, all three flags false, phoneWindow true and empty rateOverrides;
+ * focusAbandonedBy null, all three flags false, phoneWindow true, empty rateOverrides and
+ * an empty weekly record;
  * settledAtMs is the clock reading when it is finite, and 0 (the epoch) when
  * it is NaN or infinite, the same choice startFocusSession makes for a
  * non-finite start time; -0 is stored as 0.
@@ -284,6 +292,7 @@ export function freshState(nowMs: number): StoredState {
     focus: null,
     focusAbandonedBy: null,
     settings: freshSettings(),
+    week: [],
   };
 }
 
@@ -317,7 +326,10 @@ export function freshState(nowMs: number): StoredState {
  *   keeps every other field);
  * - rateOverrides become empty unless they are a plain object of
  *   EngineConfig fields with finite numbers whose createConfig passes
- *   validateConfig.
+ *   validateConfig;
+ * - the weekly record `week` goes through repairWeek: missing or not an array gives an
+ *   empty record, bad days are dropped and at most seven days in date order remain, with
+ *   every other field exactly as it would be without the record.
  * Every -0 is stored as 0, so the result holds only plain objects, strings,
  * finite numbers, booleans and null and survives structuredClone and a JSON
  * round trip unchanged. Repair is idempotent: repairing a valid Stored_State

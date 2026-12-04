@@ -393,6 +393,7 @@ export function createEffectsHook(options: EffectsHookOptions = {}): EffectsHook
         offAirBlock,
         onUse,
         onError,
+        calm: () => calm,
         // The Handset goes over the site's Main_Column (device-frame task 30).
         handset:
           mode === 'phone'

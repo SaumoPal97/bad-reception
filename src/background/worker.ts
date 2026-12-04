@@ -1,5 +1,6 @@
 import { freshState, repairState, type StoredState } from '../engine';
 import type { Platform, Sender } from '../platform';
+import { badgeFor } from './badge';
 import { reduceEvent, type Event } from './events';
 import { validateMessage, validatePhoneWindowRequest } from './messages';
 import { planPhoneWindow, type PhoneWindowRequest } from './phone-window';
@@ -78,6 +79,26 @@ async function syncFocusAlarm(platform: Platform, state: StoredState): Promise<v
   }
 }
 
+/**
+ * Shows the written state's signal on the toolbar icon: badge text, badge colour and
+ * title from `badgeFor`. Never rejects: without an action adapter nothing is drawn, and
+ * every error from the action API is swallowed, so a badge failure never drops an event.
+ */
+async function syncBadge(platform: Platform, state: StoredState): Promise<void> {
+  const action = platform.action;
+  if (action === undefined) return;
+  try {
+    const badge = badgeFor(state);
+    await Promise.all([
+      action.setBadgeText(badge.text).catch(() => undefined),
+      action.setBadgeBackgroundColor(badge.colour).catch(() => undefined),
+      action.setTitle(badge.title).catch(() => undefined),
+    ]);
+  } catch {
+    // The badge is a convenience; the stored state is already written.
+  }
+}
+
 /** Creates the Tick_Alarm when it does not exist. Never rejects. */
 async function ensureTickAlarm(platform: Platform): Promise<void> {
   try {
@@ -131,6 +152,7 @@ async function runJob(platform: Platform, job: Job): Promise<WorkerResponse> {
   }
 
   await syncFocusAlarm(platform, next);
+  await syncBadge(platform, next);
   return { ok: true, state: next };
 }
 
@@ -180,6 +202,10 @@ function safeRespond(
  *   that window is `normal`, at most once per request, and the response is
  *   `{ ok: true, moved }`; every error there is swallowed and leaves the tab
  *   where it is; any other message goes through `validateMessage` as before;
+ * - after every successful write of `state` (every accepted message, the `tick` and
+ *   `focus-end` alarms, install and startup) the toolbar icon is refreshed from the
+ *   written state through `badgeFor` and `platform.action`; nothing is drawn after a
+ *   failed read or write, and every action error is swallowed;
  * - never sends a message to a tab or anywhere else.
  */
 export function startWorker(platform: Platform): void {

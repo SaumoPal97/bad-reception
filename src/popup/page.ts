@@ -46,6 +46,21 @@
  * │  │     │  ├─ span  .br-switch__track  aria-hidden; holds span .br-switch__thumb
  * │  │     │  └─ span  .br-switch__text   "Calm effects" / "Mute effects sound" / "Demo mode"
  * │  │     └─ p  #br-switch-<key>-desc  .br-switch__desc  linked by aria-describedby
+ * │  │  └─ details  #br-rates  .br-rates     collapsed "Rates" section (Requirement 23)
+ * │  │     ├─ summary  .br-rates__summary    "Rates"
+ * │  │     └─ form  .br-rates__form  (novalidate)
+ * │  │        ├─ p  #br-rates-note  .br-rates__note
+ * │  │        ├─ div  .br-rate  (×4, also .br-rate--passive-drain, --intentional-drain,
+ * │  │        │  │               --refill-away, --focus-bonus)
+ * │  │        │  ├─ label  .br-rate__label
+ * │  │        │  ├─ input[type=number]  #br-rate-<slug>  .br-rate__input  aria-invalid
+ * │  │        │  └─ p  #br-rate-<slug>-msg  .br-rate__message  hidden when fine
+ * │  │        └─ div  .br-rates__buttons: button[type=submit] .br-rates__save,
+ * │  │                                    button .br-rates__reset
+ * │  │  └─ details  #br-week  .br-rates       collapsed "This week" section
+ * │  │     ├─ summary  #br-week-summary  .br-rates__summary
+ * │  │     └─ div  #br-week-panel  .br-rates__form  role=group, labelled by the summary
+ * │  │        └─ p  #br-week-<line>  .br-rates__note  (×5)
  * │  ├─ p  #br-status  .br-status  role=status aria-live=polite; .is-empty while empty
  * │  └─ footer  #br-try-it  .br-footer        only when the try-it address is set
  * │     └─ a  .br-try-it-link                 "Open the try-it page", new tab
@@ -70,7 +85,15 @@
 import type { FocusAction, ViewModel } from './view-model';
 import { drawMeter, drawTitle } from './meter';
 import { paletteCssVariables } from './palette';
+import {
+  RATE_FIELDS,
+  UNREADABLE_TEXT,
+  type RateFieldState,
+  type RateKey,
+  type RateTexts,
+} from './rates';
 import { signalText } from './text';
+import { WEEK_SUMMARY, type WeekView } from './week-text';
 
 // ---------------------------------------------------------------------------------------
 // Public types
@@ -96,6 +119,22 @@ export interface PageHandlers {
    * after that (false). Optional.
    */
   readonly onSliderPointer?: (pressed: boolean) => void;
+  /** The user typed in a Rates field; `texts` holds every field's current text. Optional. */
+  readonly onRatesInput?: (texts: RateTexts) => void;
+  /** The user asked to save the Rates (the Save button or Enter in a field). Optional. */
+  readonly onRatesSave?: (texts: RateTexts) => void;
+  /** The user pressed "Reset to defaults". Optional. */
+  readonly onRatesReset?: () => void;
+}
+
+/** What the Rates section shows: built by the controller from `planRates`. */
+export interface RatesView {
+  /** True while the controls are locked (before the first read). */
+  readonly disabled: boolean;
+  /** One state per Rates field, in `RATE_FIELDS` order. */
+  readonly fields: readonly RateFieldState[];
+  /** When true, each input's text is set to its field's text (the user is not editing). */
+  readonly fill: boolean;
 }
 
 /** Options for one `apply`. */
@@ -119,6 +158,8 @@ export interface BoundPage {
   on(handlers: PageHandlers): void;
   /** Turns calm mode on or off (the `calm` class on the root). */
   setCalm(calm: boolean): void;
+  /** Writes the Rates section. Optional, so a test page may leave it out. */
+  applyRates?(view: RatesView): void;
 }
 
 /** What one text node shows. */
@@ -230,6 +271,12 @@ export const SLIDER_LABEL = 'Set signal (demo)';
 
 /** The Try_It_Link's text (Requirement 13.1). */
 export const TRY_IT_TEXT = 'Open the try-it page';
+
+/** The Rates section's summary, its one-line note and its two buttons (Requirement 23). */
+export const RATES_SUMMARY = 'Rates';
+export const RATES_NOTE = 'Signal points. Leave a field empty to use the default shown.';
+export const SAVE_RATES_TEXT = 'Save rates';
+export const RESET_RATES_TEXT = 'Reset to defaults';
 
 /** Each Settings_Switch's label and one-line description (Requirement 11.1, 11.4; the
  * Phone window switch is device-frame Requirement 14.3). */
@@ -546,6 +593,99 @@ export function buildPage(root: HTMLElement, tryItUrl: string): BoundPage {
     input.addEventListener('change', () => call((h) => h.onToggle(key, input.checked)));
   }
 
+  // The Rates section: a native, collapsed details element in the switch panel.
+  const rates = el(doc, 'details', 'br-rates', { id: 'br-rates' });
+  rates.append(el(doc, 'summary', 'br-rates__summary', {}, RATES_SUMMARY));
+  const ratesForm = el(doc, 'form', 'br-rates__form', {
+    novalidate: '',
+    'aria-describedby': 'br-rates-note',
+  });
+  ratesForm.append(el(doc, 'p', 'br-rates__note', { id: 'br-rates-note' }, RATES_NOTE));
+  const rateInputs = new Map<RateKey, HTMLInputElement>();
+  const rateMessages = new Map<RateKey, HTMLElement>();
+  for (const spec of RATE_FIELDS) {
+    const inputId = `br-rate-${spec.slug}`;
+    const messageId = `${inputId}-msg`;
+    const row = el(doc, 'div', `br-rate br-rate--${spec.slug}`);
+    const label = el(doc, 'label', 'br-rate__label', { for: inputId }, spec.label);
+    const attrs: Readonly<Record<string, string>> = {
+      id: inputId,
+      type: 'number',
+      inputmode: 'decimal',
+      step: 'any',
+      min: String(spec.min),
+      ...(spec.max === null ? {} : { max: String(spec.max) }),
+      placeholder: spec.placeholder,
+      'aria-describedby': messageId,
+      'aria-invalid': 'false',
+    };
+    const input = el(doc, 'input', 'br-rate__input', attrs);
+    input.disabled = true;
+    const message = el(doc, 'p', 'br-rate__message', { id: messageId });
+    message.hidden = true;
+    row.append(label, input, message);
+    ratesForm.append(row);
+    rateInputs.set(spec.key, input);
+    rateMessages.set(spec.key, message);
+  }
+  const ratesButtons = el(doc, 'div', 'br-rates__buttons');
+  const saveRates = el(doc, 'button', 'br-rates__save', { type: 'submit' }, SAVE_RATES_TEXT);
+  const resetRatesButton = el(
+    doc,
+    'button',
+    'br-rates__reset',
+    { type: 'button' },
+    RESET_RATES_TEXT,
+  );
+  saveRates.disabled = true;
+  resetRatesButton.disabled = true;
+  ratesButtons.append(saveRates, resetRatesButton);
+  ratesForm.append(ratesButtons);
+  rates.append(ratesForm);
+  switchPanel.append(rates);
+
+  // The weekly report: a native, collapsed details element in the switch panel, styled with
+  // the Rates section's classes. Its five lines are written by `apply` from `model.week`.
+  const weekLineKeys: readonly (keyof WeekView)[] = ['feeds', 'videos', 'offAir', 'focus', 'busiest'];
+  const weekDetails = el(doc, 'details', 'br-rates', { id: 'br-week' });
+  // Own ids for the summary and the panel (ids must be unique in the document); the shared
+  // class names stay for styling. The panel is named by its summary.
+  weekDetails.append(
+    el(doc, 'summary', 'br-rates__summary', { id: 'br-week-summary' }, WEEK_SUMMARY),
+  );
+  const weekBody = el(doc, 'div', 'br-rates__form', {
+    id: 'br-week-panel',
+    role: 'group',
+    'aria-labelledby': 'br-week-summary',
+  });
+  const weekLines = new Map<keyof WeekView, HTMLElement>();
+  for (const key of weekLineKeys) {
+    const line = el(doc, 'p', 'br-rates__note', { id: `br-week-${key}` });
+    weekLines.set(key, line);
+    weekBody.append(line);
+  }
+  weekDetails.append(weekBody);
+  switchPanel.append(weekDetails);
+  const rateText = (key: RateKey): string => {
+    const input = rateInputs.get(key);
+    if (input === undefined) return '';
+    return input.validity.badInput ? UNREADABLE_TEXT : input.value;
+  };
+  const typedRates = (): RateTexts => ({
+    passiveDrainPerMinute: rateText('passiveDrainPerMinute'),
+    intentionalDrainPerMinute: rateText('intentionalDrainPerMinute'),
+    awayRefillPerMinute: rateText('awayRefillPerMinute'),
+    focusBonus: rateText('focusBonus'),
+  });
+  for (const input of rateInputs.values()) {
+    input.addEventListener('input', () => call((h) => h.onRatesInput?.(typedRates())));
+  }
+  ratesForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    call((h) => h.onRatesSave?.(typedRates()));
+  });
+  resetRatesButton.addEventListener('click', () => call((h) => h.onRatesReset?.()));
+
   // The Status_Line and the Try_It_Link.
   const statusLine = el(doc, 'p', `br-status ${STATUS_EMPTY_CLASS}`, {
     id: PAGE_IDS.status,
@@ -672,6 +812,14 @@ export function buildPage(root: HTMLElement, tryItUrl: string): BoundPage {
         if (input.checked !== state.checked) input.checked = state.checked;
         setDisabled(input, state.disabled);
       }
+
+      const weekModel = model.week;
+      if (weekModel !== undefined) {
+        for (const key of weekLineKeys) {
+          const line = weekLines.get(key);
+          if (line !== undefined) setText(line, weekModel[key]);
+        }
+      }
     },
     announce(text) {
       setText(live, text);
@@ -686,6 +834,19 @@ export function buildPage(root: HTMLElement, tryItUrl: string): BoundPage {
     },
     setCalm(calm) {
       root.classList.toggle(CALM_CLASS, calm);
+    },
+    applyRates(view) {
+      for (const field of view.fields) {
+        const input = rateInputs.get(field.key);
+        const message = rateMessages.get(field.key);
+        if (input === undefined || message === undefined) continue;
+        if (view.fill && input.value !== field.text) input.value = field.text;
+        setDisabled(input, view.disabled);
+        setAttr(input, 'aria-invalid', field.invalid ? 'true' : 'false');
+        writeText(message, optionalText(field.message));
+      }
+      setDisabled(saveRates, view.disabled);
+      setDisabled(resetRatesButton, view.disabled);
     },
   };
 }

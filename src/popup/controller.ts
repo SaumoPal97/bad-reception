@@ -14,10 +14,11 @@
  */
 
 import { calmFlag } from '../content/shared/calm';
-import { repairState, type StoredState } from '../engine';
+import { repairState, type RateOverrides, type StoredState } from '../engine';
 import type { Platform } from '../platform';
 import { announce, startAnnouncer, type AnnouncerState } from './announcer';
 import type { ApplyOptions, BoundPage, PageHandlers, SettingKey } from './page';
+import { planRates, rateTextsFor, resetRates, type RateTexts } from './rates';
 import { buildView, type ViewModel } from './view-model';
 
 /** The Refresh_Interval: how often the View_Model is rebuilt, in milliseconds. */
@@ -34,6 +35,9 @@ export const SLIDER_HOLD_MS = 1000;
 
 /** The Status_Line text for a Control_Message without a good answer (Requirement 19.3). */
 export const NO_ANSWER_TEXT = 'No answer from the extension. Try again.';
+
+/** The Status_Line text when Save is pressed with a Rates field that cannot be saved. */
+export const RATES_INVALID_TEXT = 'Rates not saved: fix the marked fields.';
 
 /** The storage key holding the Stored_State. */
 const STATE_KEY = 'state';
@@ -152,6 +156,7 @@ export function startController(platform: Platform, env: PageEnv): PopupControll
     env,
     currentModel: () => model,
     isStopped: () => stopped,
+    storedOverrides: () => lastRead?.settings.rateOverrides ?? {},
   });
 
   const reducedMotion = (): boolean => {
@@ -169,6 +174,7 @@ export function startController(platform: Platform, env: PageEnv): PopupControll
     const shown = controls.adjust(model);
     const options: ApplyOptions = { keepSliderValue: controls.keepSliderValue() };
     safely(() => page.apply(shown, options));
+    controls.applyRates();
 
     if (lastRead !== undefined) {
       const decision = announce(announcer, model.announceText, nowMs);
@@ -266,7 +272,9 @@ type ControlMessage =
   | { readonly type: 'cancel-focus' }
   | {
       readonly type: 'update-settings';
-      readonly settings: { readonly [K in SettingKey]?: boolean };
+      readonly settings: { readonly [K in SettingKey]?: boolean } & {
+        readonly rateOverrides?: RateOverrides;
+      };
     }
   | { readonly type: 'set-signal'; readonly signal: number };
 
@@ -278,6 +286,8 @@ interface ControlsContext {
   currentModel(): ViewModel;
   /** True once the controller has stopped. */
   isStopped(): boolean;
+  /** The last applied Stored_State's `rateOverrides`, or `{}` before the first read. */
+  storedOverrides(): RateOverrides;
 }
 
 /** What the read and render loop needs from the control handlers. */
@@ -288,6 +298,8 @@ interface Controls {
   keepSliderValue(): boolean;
   /** The View_Model to apply: `model`, with any held switch values written over it. */
   adjust(model: ViewModel): ViewModel;
+  /** Writes the Rates section from the stored overrides and any text being edited. */
+  applyRates(): void;
   /** Tells the controls a read was applied, which releases every held switch (11.3). */
   readApplied(): void;
   /** Ends every pending control send and timer. */
@@ -311,6 +323,17 @@ function isOkAnswer(response: unknown): boolean {
 /** True for a whole slider value from 0 to 100. */
 function isSliderValue(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
+}
+
+/** A copy of the typed Rates texts with anything that is not a string read as empty. */
+function cleanTexts(texts: RateTexts): RateTexts {
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+  return {
+    passiveDrainPerMinute: text(texts.passiveDrainPerMinute),
+    intentionalDrainPerMinute: text(texts.intentionalDrainPerMinute),
+    awayRefillPerMinute: text(texts.awayRefillPerMinute),
+    focusBonus: text(texts.focusBonus),
+  };
 }
 
 /**
@@ -344,6 +367,14 @@ function isSliderValue(value: unknown): value is number {
  * - never lets a throw or rejection escape (Requirement 19.5); after `stop` (or once
  *   the controller has stopped) nothing is sent, the throttle timer is cleared and
  *   late answers are ignored.
+ * - the Rates section (Requirement 23): `applyRates` writes `planRates(stored, texts)`
+ *   through `env.page.applyRates`, with `texts` the text being edited or, while nothing
+ *   is being edited, `rateTextsFor(stored)` written into the fields; Save sends one
+ *   `update-settings` holding only `rateOverrides` exactly when `planRates` gives a
+ *   `send`, and otherwise sends nothing and sets the Status_Line to
+ *   `RATES_INVALID_TEXT`; Reset sends `rateOverrides: {}`; after a good answer to the
+ *   latest save or reset the fields follow storage again, and after any other answer
+ *   the typed text stays.
  */
 function createControls(context: ControlsContext): Controls {
   const { platform, env } = context;
@@ -356,17 +387,18 @@ function createControls(context: ControlsContext): Controls {
     safely(() => page.status(text));
   };
 
-  const send = (message: ControlMessage, onSettled: () => void = ignore): void => {
+  const send = (message: ControlMessage, onSettled: (ok: boolean) => void = ignore): void => {
     if (context.isStopped()) return;
     void attempt(() => platform.runtime.sendMessage(message)).then(
       (response) =>
         safely(() => {
-          onSettled();
-          setStatus(isOkAnswer(response) ? null : NO_ANSWER_TEXT);
+          const ok = isOkAnswer(response);
+          onSettled(ok);
+          setStatus(ok ? null : NO_ANSWER_TEXT);
         }),
       () =>
         safely(() => {
-          onSettled();
+          onSettled(false);
           setStatus(NO_ANSWER_TEXT);
         }),
     );
@@ -421,6 +453,30 @@ function createControls(context: ControlsContext): Controls {
     lastSliderInputMs = platform.clock.now();
   };
 
+  // The Rates section: the texts being edited (null while the fields show the stored
+  // overrides) and a token so only the latest save or reset releases them.
+  let editing: RateTexts | null = null;
+  let ratesToken = 0;
+
+  const applyRates = (): void => {
+    const stored = context.storedOverrides();
+    const plan = planRates(stored, editing ?? rateTextsFor(stored));
+    const view = { disabled: locked(), fields: plan.fields, fill: editing === null };
+    safely(() => page.applyRates?.(view));
+  };
+
+  const sendRates = (rateOverrides: RateOverrides, shownMeanwhile: RateTexts): void => {
+    ratesToken += 1;
+    const token = ratesToken;
+    editing = shownMeanwhile;
+    send({ type: 'update-settings', settings: { rateOverrides } }, (ok) => {
+      // On success the fields show the stored overrides again from the next refresh; on
+      // failure the typed text stays so the user can try again.
+      if (ok && ratesToken === token) editing = null;
+    });
+    applyRates();
+  };
+
   const handlers: PageHandlers = {
     onFocusControl: () => {
       if (locked()) return;
@@ -461,10 +517,32 @@ function createControls(context: ControlsContext): Controls {
     onSliderPointer: (pressed) => {
       sliderPressed = pressed === true;
     },
+    onRatesInput: (texts) => {
+      if (locked()) return;
+      editing = cleanTexts(texts);
+      applyRates();
+    },
+    onRatesSave: (texts) => {
+      if (locked()) return;
+      const typed = cleanTexts(texts);
+      const plan = planRates(context.storedOverrides(), typed);
+      if (plan.send === null) {
+        editing = typed;
+        setStatus(RATES_INVALID_TEXT);
+        applyRates();
+        return;
+      }
+      sendRates(plan.send, typed);
+    },
+    onRatesReset: () => {
+      if (locked()) return;
+      sendRates(resetRates(), rateTextsFor({}));
+    },
   };
 
   return {
     handlers,
+    applyRates,
     keepSliderValue: () =>
       sliderPressed ||
       (sliderFocused && platform.clock.now() - lastSliderInputMs < SLIDER_HOLD_MS),
