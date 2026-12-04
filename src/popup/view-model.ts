@@ -21,6 +21,7 @@ import {
   stageName,
   type Activity,
 } from './text';
+import { weekView, type WeekView } from './week-text';
 
 /** The Focus_Control's single choice: start a session or cancel the running one. */
 export type FocusAction = 'start' | 'cancel';
@@ -56,6 +57,8 @@ export interface ViewModel {
   };
   /** True exactly when not loaded (Requirement 15.7). */
   readonly controlsDisabled: boolean;
+  /** The weekly reception report's lines; absent while not loaded. */
+  readonly week?: WeekView;
 }
 
 /** The number of reception bars in stage 0; each worse stage shows one fewer. */
@@ -161,6 +164,8 @@ function notLoadedView(): ViewModel {
  *   a demoSliderValue (the Displayed_Signal) under the same condition;
  * - settings mirrors the projected calmEffects, muteEffectsSound, demoMode and
  *   phoneWindow;
+ * - `week` holds the five lines of the weekly report from the projected state's record
+ *   (`weekView`), in whole minutes; it is absent while not loaded;
  * - every field is a plain string, finite number, boolean, null or a plain
  *   object of such values.
  */
@@ -210,5 +215,6 @@ export function buildView(state: StoredState | undefined, nowMs: number): ViewMo
     demoSliderValue: demoMode ? displayed : null,
     settings: { calmEffects, muteEffectsSound, demoMode, phoneWindow },
     controlsDisabled: false,
+    week: weekView(projected.week),
   };
 }

@@ -89,6 +89,7 @@ import {
   type RateTexts,
 } from './rates';
 import { signalText } from './text';
+import { WEEK_SUMMARY, type WeekView } from './week-text';
 
 // ---------------------------------------------------------------------------------------
 // Public types
@@ -639,6 +640,20 @@ export function buildPage(root: HTMLElement, tryItUrl: string): BoundPage {
   rates.append(ratesForm);
   switchPanel.append(rates);
 
+  // The weekly report: a native, collapsed details element in the switch panel, styled with
+  // the Rates section's classes. Its five lines are written by `apply` from `model.week`.
+  const weekLineKeys: readonly (keyof WeekView)[] = ['feeds', 'videos', 'offAir', 'focus', 'busiest'];
+  const weekDetails = el(doc, 'details', 'br-rates', { id: 'br-week' });
+  weekDetails.append(el(doc, 'summary', 'br-rates__summary', {}, WEEK_SUMMARY));
+  const weekBody = el(doc, 'div', 'br-rates__form');
+  const weekLines = new Map<keyof WeekView, HTMLElement>();
+  for (const key of weekLineKeys) {
+    const line = el(doc, 'p', 'br-rates__note', { id: `br-week-${key}` });
+    weekLines.set(key, line);
+    weekBody.append(line);
+  }
+  weekDetails.append(weekBody);
+  switchPanel.append(weekDetails);
   const rateText = (key: RateKey): string => {
     const input = rateInputs.get(key);
     if (input === undefined) return '';
@@ -784,6 +799,14 @@ export function buildPage(root: HTMLElement, tryItUrl: string): BoundPage {
         const state = update.switches[spec.key];
         if (input.checked !== state.checked) input.checked = state.checked;
         setDisabled(input, state.disabled);
+      }
+
+      const weekModel = model.week;
+      if (weekModel !== undefined) {
+        for (const key of weekLineKeys) {
+          const line = weekLines.get(key);
+          if (line !== undefined) setText(line, weekModel[key]);
+        }
       }
     },
     announce(text) {

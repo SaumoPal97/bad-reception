@@ -2763,3 +2763,15 @@
   - Pruning keeps today and the six days before it, by calendar day, in `settle`; `repairState` only caps at 7 so it stays idempotent whatever the clock.
 - Counterexamples and bugs: none found. Not run (file tools only). Tests that were not updated and may need `week` added if they fail: any that compare a repaired or fresh state with a literal, or list the exact stored fields (`STATE_KEYS` in `tests/background/events.property.test.ts` and `messages.property.test.ts`, `tests/engine/state.test.ts` examples, `tests/engine/index.test.ts` if it lists exports). A split-settle across local midnight at the exact moment the signal reaches 0 can put the zero on a different day than the whole settle would.
 - Kiro features used: specs, steering, hooks, property-based testing.
+
+## 2026-12-06
+
+- Spec and task: `popup`, task 24 (the "This week" section). Requirement 22A added.
+- Built: `src/popup/week-text.ts` (pure `weekView`, `minutesText`, `weekdayName`, `WEEK_SUMMARY`); an optional `ViewModel.week` filled by `buildView` from `settle(state).week` (absent while not loaded); in `src/popup/page.ts` a collapsed `details#br-week` after the Rates section inside the Settings panel, with a `summary` "This week" and five lines that `apply` writes from `model.week`. Tests in `tests/popup/week-text.test.ts`, including Property 5 (the minutes shown are `floor(week seconds / 60)` and the counts the week's sums, for any state and clock).
+- Decisions:
+  - The section reuses the Rates section's classes (`br-rates`, `br-rates__summary`, `br-rates__form`, `br-rates__note`), so `popup.css` is unchanged and its focus-ring and palette rules and tests still apply. The cost is a look identical to Rates.
+  - It sits inside the Settings panel, not as a new top-level part, so `PAGE_IDS`, `PAGE_ORDER` and `pageUpdate` are unchanged; `week` is optional on `ViewModel` so existing view literals still compile. The page reads it in `apply`, so the controller is unchanged.
+  - Minutes are rounded down from the week's total seconds, so 119 seconds reads "1 minute". The busiest day is named by weekday only, since a week has no repeated weekday.
+- Counterexamples and bugs: none found. Not run (file tools only).
+- Needs a browser: the closed section adds one row to the popup, which may take it past the 600 px height budget in the worst case (demo mode, status line and try-it link all shown); the look of the section (it shares the Rates look); the weekday names in the local time zone; that the figures grow while a tracked site is open.
+- Kiro features used: specs, steering, hooks, property-based testing.

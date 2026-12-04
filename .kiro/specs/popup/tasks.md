@@ -268,6 +268,12 @@ Build the popup in the design's order. Lint rules come first. Next is the one cr
 - Requirement 3.4 (a Nudge completes a due session) is the existing `get-state` handling, already covered by the extension-shell worker tests; task 20 confirms it end to end.
 - Tasks 17 to 20 are for the operator to run and confirm.
 
+- [x] 24. Follow-up: show the weekly reception report in the popup
+  - Product owner change: the popup gets a collapsed "This week" section (a native `details` element in the Settings panel, styled with the Rates classes) showing, in plain words and whole minutes: "Time on feeds: N minutes", "Time on chosen videos: N minutes", "Times off the air: N", "Focus sessions completed: N" and "Busiest day: <weekday>" (or "none yet").
+  - `src/popup/week-text.ts` (pure: `weekView`, `minutesText`, `weekdayName`, `WEEK_SUMMARY`); `ViewModel.week` (optional, from `settle(state).week`); `page.ts` builds the section and `apply` writes its five lines. No new handler, message or permission.
+  - Tests: `tests/popup/week-text.test.ts` (examples and Property 5: the minutes are `floor(total seconds / 60)` of the week's sums).
+  - _Requirements: extension-shell 10A, popup 22A_
+
 ## Task Dependency Graph
 
 ```json

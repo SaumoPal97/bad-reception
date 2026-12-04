@@ -377,6 +377,16 @@ Decisions taken where the notes were silent (reviewable):
 4. THE View_Builder SHALL take stage thresholds only from `stageForSignal` and `STAGE_THRESHOLDS` in `src/content/shared/stages.ts`.
 5. THE modules added by this spec SHALL use named exports only, SHALL have no `any` type, and SHALL have a doc comment on every public function that states its invariants.
 
+### Requirement 22A: The weekly report section (task 24)
+
+**User Story:** As the user, I want to see how the week went without leaving the popup.
+
+#### Acceptance Criteria
+
+1. THE Popup SHALL show a collapsed native `details` element named "This week" in the Settings panel, so it is reachable and operable by keyboard and named for screen readers; it adds no control that sends a message.
+2. WHEN the state is loaded, THE section SHALL hold five lines in plain words and whole minutes, computed from the projected state's weekly record: "Time on feeds: N minutes" (passive), "Time on chosen videos: N minutes" (intentional), "Times off the air: N", "Focus sessions completed: N" and "Busiest day: <weekday>" ("none yet" with no viewing time); minutes are the week's total seconds divided by 60 and rounded down, with "1 minute" for one.
+3. A missing record SHALL read as an empty one; nothing in the section SHALL be shown before the first read.
+
 ### Requirement 23: Drain and refill rates (amendment)
 
 **User Story:** As a user, I want to set how fast my signal drains and refills, so that the friction matches my own limits.
