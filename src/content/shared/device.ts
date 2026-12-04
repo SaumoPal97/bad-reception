@@ -751,7 +751,7 @@ function buildDevice(win: Window, options: DeviceOptions): DeviceHandle {
   // The wide Handset's keys (Requirement 16): each press asks `keyAction` what to do on this
   // site and does only that. `blocked` and `layout` are the Device's own state, set below.
   const keyButtons: HTMLElement[] = [];
-  const keysDisabled = false;
+  let keysDisabled = false;
   const siteNow = (): string => {
     try {
       return siteForHost(win.location.hostname);

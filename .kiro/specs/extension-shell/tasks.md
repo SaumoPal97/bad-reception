@@ -276,6 +276,11 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Rules: totals never go down as time passes within a day; the record never holds more than 7 days; time is counted exactly once (a day's seconds equal the viewing time settled in that day); a state without the record is repaired to an empty one with every other field unchanged.
   - _Requirements: 1.1, 3.1, 3.2 (weekly record; Requirement 16 below)_
 
+- [x] 21. Follow-up: fix the lint and test failures after the weekly record and device-frame changes
+  - `src/content/shared/device.ts`: declare `keysDisabled` with `let`, as `update` assigns it. `src/engine/settle.ts`: in `completeAt`, read the "was running" flag and the status after `completeIfDue` into constants, so the `'completed'` comparison is not narrowed away (TS2367).
+  - Tests: add `week` to the `STATE_KEYS` lists in `tests/background/events.property.test.ts` and `messages.property.test.ts`, to the state literal in `tests/background/worker.test.ts` and to the expected state in `tests/engine/settle.test.ts`. In `tests/engine/week.test.ts` the demo-mode example was wrong, not the code: the signal reaches 0 exactly at the 25 s stale limit, so the day's record has `zeroCount: 1`.
+  - _Requirements: 3.1, 3.2 (weekly record)_
+
 ## Task Dependency Graph
 
 ```json

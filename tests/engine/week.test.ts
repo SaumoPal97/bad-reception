@@ -39,7 +39,9 @@ describe('the weekly record in settle', () => {
     const demo = viewing(100, 'passive');
     const state = { ...demo, settings: { ...demo.settings, demoMode: true } };
     const week = settle(state, NOON + 10 * MINUTE).week ?? [];
-    expect(week).toEqual([day('2026-06-15', { passiveSeconds: 25 })]);
+    // 25 real seconds at 60x passive drain is 25 scaled minutes at -4 per minute: exactly 100,
+    // so the signal reaches zero once, at the end of the stale limit.
+    expect(week).toEqual([day('2026-06-15', { passiveSeconds: 25, zeroCount: 1 })]);
   });
 
   it('records nothing while away', () => {

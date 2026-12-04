@@ -192,9 +192,10 @@ export function settle(state: StoredState, nowMs: number): StoredState {
   let step: FocusStep = { focus: state.focus, signal: sanitiseSignal(state.signal) };
   let week: readonly DayRecord[] = state.week ?? [];
   const completeAt = (atMs: number): void => {
-    const before = step.focus?.status;
+    const wasRunning = step.focus?.status === 'running';
     step = completeIfDue(step, atMs, config);
-    if (before === 'running' && step.focus?.status === 'completed') {
+    const after: FocusSession['status'] | undefined = step.focus?.status;
+    if (wasRunning && after === 'completed') {
       week = recordFocus(week, atMs);
     }
   };

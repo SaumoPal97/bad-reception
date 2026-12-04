@@ -29,6 +29,7 @@ const VALID: StoredState = {
     phoneWindow: true,
     rateOverrides: { passiveDrainPerMinute: 5 },
   },
+  week: [],
 };
 
 function withField(field: string, value: unknown): Record<string, unknown> {
@@ -55,6 +56,7 @@ describe('freshState', () => {
         phoneWindow: true,
         rateOverrides: {},
       },
+      week: [],
     });
     expect(STATE_VERSION).toBe(1);
   });

@@ -2775,3 +2775,16 @@
 - Counterexamples and bugs: none found. Not run (file tools only).
 - Needs a browser: the closed section adds one row to the popup, which may take it past the 600 px height budget in the worst case (demo mode, status line and try-it link all shown); the look of the section (it shares the Rates look); the weekday names in the local time zone; that the figures grow while a tracked site is open.
 - Kiro features used: specs, steering, hooks, property-based testing.
+
+## 2026-12-06
+
+- Spec and task: `extension-shell`, task 21 (fix the lint and test failures after tasks 17, 20, 24, 44 and 45).
+- Built:
+  - `src/content/shared/device.ts`: `keysDisabled` was declared `const` and assigned in `update`, which threw at run time and made the device remove itself. It is now `let`.
+  - `src/engine/settle.ts`: in `completeAt`, whether the session was running and its status after `completeIfDue` are now read into their own constants, so the later comparison with `'completed'` no longer sits behind the narrowing from the first status check (TS2367). Same behaviour.
+  - Tests: the `STATE_KEYS` lists in `tests/background/events.property.test.ts` and `messages.property.test.ts` gain `week`; the stored-state literal in `tests/background/worker.test.ts` and the "completes a session that ended before settledAtMs" expectation in `tests/engine/settle.test.ts` gain the week (empty, and one focus completion on `localDayKey(T0)`).
+- Decisions:
+  - Demo-mode week example in `tests/engine/week.test.ts`: the example was wrong, the code was right. 25 real seconds at 60x is 25 scaled minutes of passive drain at 4 per minute, which is exactly 100, so a signal of 100 does reach 0 once. The stale limit stays 25 s and recorded seconds stay real (25), so the expectation now includes `zeroCount: 1`.
+  - `tests/engine/state.test.ts` was left as it was (uncommitted change kept).
+- Counterexamples and bugs: none beyond the above. Not run (file tools only), so `npm run lint` and `npm test` need an operator run.
+- Kiro features used: specs, steering.
