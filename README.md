@@ -36,6 +36,10 @@ You can drag the **antenna** on the cabinet (or raise the phone) for a burst of 
 2. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the unzipped folder.
 3. Open YouTube or Instagram. Click the extension's icon to see your signal.
 
+The toolbar icon carries the current signal as a badge: green while reception is good, amber when it is bad, and OFF at zero. In the popup you can also change the drain and refill **Rates**, and **This week** shows the last seven days: time on feeds, time on chosen videos, times off the air and focus sessions completed. All of it stays on your machine.
+
+On the wide handset (with **Phone window** off) the keys work: the soft keys go back and home, the D-pad scrolls, and keys 1 to 4 open the site's main places.
+
 To see every stage quickly, turn on **Demo mode** in the popup. Time then runs 60 times faster, a focus session takes 25 seconds, and a slider sets the signal directly.
 
 Chrome 120 or later.
