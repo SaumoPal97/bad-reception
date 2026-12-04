@@ -2661,3 +2661,19 @@
 - Still open: real logged-in instagram.com and x.com in the phone window, and the handset at every stage there.
 
 - Operator check on real instagram.com, signed out, in a 430 x 860 window (the public page instagram.com/nasa): the slim handset mounts, Instagram lays itself out for a phone inside it, and the stages run as designed from clear through pixel blocks and the green-grey LCD to "Searching for network…" and No Service with its off-air line. Instagram's own sign-up prompt appears over the page for a signed-out visitor and closes with its own button; the phone treatment covers it like the rest of the page. The signed-in home feed and x.com are still unchecked.
+
+## 2026-12-05
+
+- Spec and task: `extension-shell`, task 19 (Follow-up: signal on the toolbar icon). Spec amended in place: a Decisions entry, the Toolbar_Badge glossary entry, Requirement 15.1 and a new Requirement 20 in `requirements.md`; Property 15 and a "Toolbar badge" section in `design.md`.
+- Built:
+  - `src/platform/action.ts`: `Action` with `setBadgeText`, `setBadgeBackgroundColor` and `setTitle`; `chromeAction()` over `chrome.action`, touched only when called and with no `tabId`, so one badge covers every tab; `FakeAction` with the last values, a call log and `failNext(n)`. `Platform.action` is optional, like `windows`, and `chromePlatform` and `fakePlatform` fill it. None of these calls needs a permission, so the manifest is unchanged.
+  - `src/background/badge.ts` (pure): `badgeFor(state)` gives `{ text, colour, title }`. The number is the popup's `displayedSignal`, so the icon and the popup always agree; the text is "OFF" at exactly 0; the title is "Bad Reception: signal N of 100, <Stage_Name>" with the popup's `stageName`. `BADGE_COLOURS`: #1f7a3a (stages 0 to 2), #9a6200 (3 and 4), #5e2c22 (5).
+  - `src/background/worker.ts`: `syncBadge` runs after every successful write and the Focus_Alarm sync, so it covers every accepted message, the Tick_Alarm, the Focus_Alarm, install and startup. Each setter's rejection is caught, and a missing adapter draws nothing.
+  - Tests: `tests/platform/action.test.ts`; `tests/background/badge.test.ts` (examples at 100, 42.9, 30, 19.99, 0.4 and 0; the colours; the worker on install, `set-signal`, the tick, a rejected message, a failed write, failing setters and no adapter); `tests/background/badge.property.test.ts` (Property 15: OFF exactly at 0 and otherwise the popup number in 1 to 3 characters; colour by stage only; the same number in the title; the input unchanged).
+- Decisions:
+  - `badge.ts` imports `displayedSignal` and `stageName` from `src/popup/text.ts` instead of copying them, so the display rule exists once. That module is pure, and the lint rule against popup imports covers only `events.ts` and `messages.ts`.
+  - The badge colours are darker than the popup's phosphor green and amber, because Chrome draws badge text in white. Worked by hand against white: green 5.4:1, amber 5.1:1, red-brown 11.3:1. The red-brown has hue about 10° and HSL saturation about 0.47, below the 0.6 Saturated_Red limit. The example test checks both.
+  - The badge is refreshed only when the worker writes. The Tick_Alarm writes every 30 s, so the badge can lag the screen by up to 30 s between events; content scripts do not message the worker more often than their 10 s heartbeat. Drawing the badge from a running timer would break the no-memory rule.
+  - The three setters run in parallel with `Promise.all`, each with its own `catch`, so one failing call does not stop the others.
+- Counterexamples and bugs: None. Not run (file tools only); the hooks run the tests. Risk: a test I did not read that types a hand-built object as `FakePlatform` will fail `tsc` until it gains `action`.
+- Kiro features used: specs, steering files, hooks.

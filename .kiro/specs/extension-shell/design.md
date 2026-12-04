@@ -494,3 +494,15 @@ For any valid Stored_State and any `update-settings` event, when the message's `
 For any valid Stored_State and any in-range signal value, handling a `set-signal` event sets the signal to that value when `demoMode` is on and leaves the settled signal unchanged when `demoMode` is off.
 
 **Validates: Requirements 11.5, 11.6**
+
+### Property 15: The toolbar badge shows the popup number and the stage
+
+For any valid Stored_State, `badgeFor(state).text` is "OFF" exactly when `signal` is 0 and otherwise `String(displayedSignal(signal))`, 1 to 3 characters long; `colour` is `BADGE_COLOURS[stageForSignal(signal)]`, so two states in the same stage get the same colour; and `title` matches "Bad Reception: signal N of 100, <Stage_Name>" with N the badge's number (0 for "OFF"). The input is not changed.
+
+**Validates: Requirements 20.1, 20.2, 20.3, 20.4**
+
+## Toolbar badge (amendment, Requirement 20)
+
+- `src/platform/action.ts`: `Action` (`setBadgeText(text)`, `setBadgeBackgroundColor(colour)`, `setTitle(title)`, each a promise), `chromeAction()` over `chrome.action` with no `tabId`, and `FakeAction` (last values, a call log, `failNext(n)`). `Platform.action` is optional like `Platform.windows`; `chromePlatform` and `fakePlatform` fill it.
+- `src/background/badge.ts` (pure): `BADGE_COLOURS` (#1f7a3a for stages 0 to 2, #9a6200 for 3 and 4, #5e2c22 for 5; each at least 4.5:1 against Chrome's white badge text), `BADGE_OFF_TEXT` and `badgeFor(state)`. It imports `displayedSignal` and `stageName` from `src/popup/text.ts`, so the rule is written once.
+- `src/background/worker.ts`: after a successful write and the Focus_Alarm sync, `syncBadge` calls the three setters with `badgeFor(next)`, each rejection caught. No badge call follows a failed read, a rejected message or a failed write.

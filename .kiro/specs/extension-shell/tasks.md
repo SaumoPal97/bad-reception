@@ -256,6 +256,13 @@ Build the extension shell in the design's dependency order: tooling and lint fir
   - Open YouTube in a focused tab again until its Tab_Entry appears, then navigate that same tab to an untracked site (for example by typing its address). Run `chrome.storage.local.get('state')` and confirm the tab's entry is gone within a second. This is the cross-site navigation case the first real-extension check found: the old document's last hidden report comes from a Departing_Document with a non-zero `frameId`.
   - _Requirements: 8.1, 8.3, 9.1, 9.9, 10.1, 10.2, 10.5, 12.2, 12.3, 14.5, 16.2, 17.1_
 
+- [x] 19. Follow-up: signal on the toolbar icon
+  - Add `src/platform/action.ts` (`Action`, `chromeAction`, `FakeAction`) and `Platform.action` (optional), filled by `chromePlatform` and `fakePlatform`.
+  - Add the pure `src/background/badge.ts` (`BADGE_COLOURS`, `BADGE_OFF_TEXT`, `badgeFor`) using the popup's `displayedSignal` and `stageName`.
+  - In `src/background/worker.ts`, refresh the badge after every successful write (which includes the Tick_Alarm), swallowing every action error. No manifest change.
+  - Tests: `tests/platform/action.test.ts`; `tests/background/badge.test.ts` (examples, colours not Saturated_Red and legible under white text, the worker drawing the badge on install, a message and the tick, nothing after a rejected message or a failed write, errors swallowed, no adapter); `tests/background/badge.property.test.ts` (Property 15).
+  - _Requirements: 15.1, 15.2, 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7_
+
 ## Notes
 
 - Property tests use fast-check with `numRuns: 200` (`PROPERTY_RUNS` from `tests/engine/arbitraries.ts`) and are titled with the tag **Feature: extension-shell, Property {number}: {property_text}**.
@@ -292,7 +299,8 @@ Build the extension shell in the design's dependency order: tooling and lint fir
     { "id": 21, "tasks": ["15"] },
     { "id": 22, "tasks": ["16"] },
     { "id": 23, "tasks": ["17"] },
-    { "id": 24, "tasks": ["18"] }
+    { "id": 24, "tasks": ["18"] },
+    { "id": 25, "tasks": ["19"] }
   ]
 }
 ```

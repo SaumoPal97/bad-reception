@@ -41,6 +41,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Departing documents (correction).** Loading the built extension in Chromium 159 showed that navigating a tab from a YouTube page to an untracked site (example.org) left the tab's Tab_Entry in place, so the signal kept draining until the 25 s Stale_Limit. During a cross-site navigation Chrome has already swapped the tab's top frame, so the old document's last hidden reports arrive with a non-zero `frameId` and a Document_Lifecycle of `pending_deletion`, and the earlier top-frame-only rule rejected them. Requirement 9.1 now also accepts a report from a Departing_Document, and Requirement 9.9 makes such a report always count as not viewing, so it can only remove that tab's Tab_Entry and never add or refresh one. This is safe because removing a Tab_Entry never lowers the signal (Requirement 10.4). Reports from `prerender` documents and from active frames other than the top frame are still rejected (Requirement 9.10).
 - **Tolerance on the comparison criteria (correction).** Requirements 4.5 and 10.4 compare signals from differently split histories, so like Requirement 3.7 they hold within the Tolerance and only when the times they list lie in the Exact_Clock_Range. Requirements 3.7, 4.5 and 10.4 list the end (`startedAtMs + lengthMs`) of the focus session whenever there is one, whatever its status.
 - **Phone window (amendment, device-frame Requirements 13 and 14).** The settings gain `phoneWindow`, on by default and repaired to on when missing or not a boolean. A content script on Instagram or X may send one more message, the Phone_Window_Request `{ type: 'phone-window', availHeight }`, which the worker answers by moving that tab into its own phone-sized `popup` window through a new windows adapter over `chrome.windows` (no permission needed). It is validated beside the other messages by its own function, changes no Stored_State and writes nothing. Requirements 1.3, 2.1, 2.8, 9.3, 9.4 and 15.1 are amended where they stand.
+- **Toolbar badge (amendment).** The Service_Worker shows the signal on the toolbar icon as the Toolbar_Badge (Requirement 20), through a new action adapter over `chrome.action` `setBadgeText`, `setBadgeBackgroundColor` and `setTitle`, which need no permission. The badge uses the popup's Displayed_Signal rule, so the icon and the popup always show the same number, and reads "OFF" at exactly 0. It is drawn after every write of the Stored_State; the Tick_Alarm writes every 30 s, so the badge is never more than 30 s behind while the browser runs. Requirement 15.1 is amended where it stands.
 
 ## Glossary
 
@@ -52,6 +53,7 @@ Decisions taken where the notes were silent (reviewable):
 - **Stored_State**: the one plain-data object kept in `chrome.storage.local` under the key `state`, with the fields in Requirement 1.
 - **Tab_Entry**: the record in the Stored_State for one tab currently counted as viewing: its context (`passive` or `intentional`) and `lastReportMs`.
 - **Stale_Limit**: 25000 milliseconds of real time.
+- **Toolbar_Badge**: the text, background colour and title of the extension's toolbar icon, computed by a pure function from a settled Stored_State (Requirement 20).
 - **Heartbeat_Interval**: 10000 milliseconds of real time.
 - **Viewing_Window**: for a Tab_Entry being settled from `settledAtMs` to Effective_Time T, the interval from `settledAtMs` up to the earlier of T and `lastReportMs + Stale_Limit`. Empty when that bound is at or before `settledAtMs`.
 - **Combined_Context**: at a moment in time, `passive` if any Tab_Entry whose Viewing_Window contains that moment is `passive`; otherwise `intentional` if any is `intentional`; otherwise `away`.
@@ -297,7 +299,7 @@ Decisions taken where the notes were silent (reviewable):
 
 #### Acceptance Criteria
 
-1. THE Platform_Adapters SHALL wrap exactly the Chrome APIs the Extension uses: `chrome.storage.local` get, set and `onChanged`; `chrome.alarms` create, get, clear and `onAlarm`; and `chrome.runtime` `id`, `sendMessage`, `onMessage`, `onInstalled` and `onStartup`; and, since device-frame Requirement 13, `chrome.windows` `get` and `create`.
+1. THE Platform_Adapters SHALL wrap exactly the Chrome APIs the Extension uses: `chrome.storage.local` get, set and `onChanged`; `chrome.alarms` create, get, clear and `onAlarm`; and `chrome.runtime` `id`, `sendMessage`, `onMessage`, `onInstalled` and `onStartup`; and, since device-frame Requirement 13, `chrome.windows` `get` and `create`; and, since Requirement 20, `chrome.action` `setBadgeText`, `setBadgeBackgroundColor` and `setTitle`.
 2. THE Extension SHALL provide a Fake for each Platform_Adapter interface, holding its data in memory.
 3. WHEN a value is set in the storage Fake, THE storage Fake SHALL notify `onChanged` listeners with the old and new values, as `chrome.storage.onChanged` does.
 4. THE alarms Fake SHALL let a test fire an alarm by name.
@@ -358,3 +360,17 @@ Decisions taken where the notes were silent (reviewable):
 3. THE lint step SHALL fail if the Event_Reducer or Message_Validator modules import from `src/platform/`, `src/content/` or `src/popup/`, use the globals `chrome`, `window`, `document`, `setTimeout`, `setInterval` or `performance`, or call `Date.now`.
 4. THE modules added by this spec SHALL use named exports only, SHALL have no `any` type, and SHALL have a doc comment on every public function that states its invariants.
 5. THE Settler, the State_Repairer, the Event_Reducer, the Message_Validator and the Signal_Reading builder SHALL be importable in a plain Node Vitest environment without a DOM or Chrome.
+
+### Requirement 20: Signal on the toolbar icon (amendment)
+
+**User Story:** As a user, I want to see my signal on the toolbar icon, so that I know where I stand without opening the popup.
+
+#### Acceptance Criteria
+
+1. THE Toolbar_Badge SHALL be computed by a pure function from a settled Stored_State, using no Chrome API, DOM, timer, clock or storage.
+2. THE Toolbar_Badge text SHALL be "OFF" exactly when the `signal` is 0, and otherwise the popup's Displayed_Signal (popup Requirement 6.1) written in base-10 digits, from 1 to 3 characters ("100" at full signal).
+3. THE Toolbar_Badge colour SHALL depend only on the Stage of the Displayed_Signal: phosphor green for stages 0 to 2, amber for stages 3 and 4, and a dark red-brown for stage 5 that is not a Saturated_Red (HSL hue 330° to 30° with saturation above 0.6).
+4. THE Toolbar_Badge title SHALL read "Bad Reception: signal N of 100, <Stage_Name>", with N the same number the badge shows (0 when it shows "OFF") and the popup's Stage_Name.
+5. WHEN the Service_Worker has written the Stored_State, including on the Tick_Alarm, THE Service_Worker SHALL set the toolbar icon's badge text, badge colour and title from the Toolbar_Badge of the state it wrote.
+6. IF the action API fails, THEN THE Service_Worker SHALL ignore the error and SHALL still respond and handle later Events as before.
+7. THE Extension SHALL request no new permission for the Toolbar_Badge.
