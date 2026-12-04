@@ -105,7 +105,11 @@ describe('Feature: device-frame, Property 13: The Handset keys map to actions', 
         expect(Object.is(down, -0)).toBe(false);
         expect(Object.is(up, -0)).toBe(false);
         expect(up === 0 ? down === 0 : up === -down).toBe(true);
-        if (Number.isFinite(h) && h > 0 && h < 1e15) expect(down).toBeLessThanOrEqual(h);
+        if (!Number.isFinite(h) || h <= 0) {
+          expect(down).toBe(0);
+          expect(up).toBe(0);
+        }
+        if (Number.isFinite(h) && h > 0) expect(down).toBeLessThanOrEqual(h);
         if (Number.isFinite(h) && h >= 10 && h < 1e15) expect(down).toBeGreaterThan(h / 2);
       }),
       { numRuns: PROPERTY_RUNS },

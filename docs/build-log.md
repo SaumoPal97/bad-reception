@@ -2804,3 +2804,16 @@
   - The fake DOM implements only what `buildPage` and `drawTitle` touch (`createElement`, attributes, `append`, `classList`, `style`, `getContext` returning null), so a new DOM call in `buildPage` would need a line added to it.
 - Counterexamples and bugs: none found. Not run (file tools only); `npm test` and `npm run lint` need an operator run. If the fake DOM misses a member, the new block fails on the first `buildPage` call, not on the id check.
 - Kiro features used: specs, steering.
+
+## 2026-12-03
+
+- Spec and task: `device-frame`, task 47 (Follow-up: fix the `scrollDelta` failure in Property 13).
+- Built:
+  - `src/content/shared/handset-keys.ts`: `scrollDelta` now caps the size at `floor(screenHeight)`, so `min(round(0.85 × height), floor(height))`. A screen under 1 px tall gives 0 (no scroll). The doc comment states this. A height that is not finite or not positive still gives 0.
+  - `tests/content/shared/handset-keys.property.test.ts`: the "never past it" check now holds for every finite positive height (the old `h < 1e15` bound is gone), and a height that is not finite or not positive must give 0 in both directions. The "most of the height" check (above half, for heights of 10 or more) is unchanged.
+- Counterexamples and bugs:
+  - `npm test` (operator run): 1984 pass, 1 fails, Property 13 "scrolls by most of the height, never past it, and up is the mirror of down". Seed 341621774, shrunk 33 times, to a height of 0.5882352941176471. `round(0.85 × 0.588)` is `round(0.5)`, which is 1, and 1 is more than the 0.588 px screen.
+  - Cause: the function was wrong and the property was right. The doc comment already promised that the size never exceeds the height, and `Math.round` can round a fraction of a pixel up to 1.
+  - Not run in this session (file tools only): the fix and the changed property are checked by reading. For `h ≥ 10`, `floor(h) ≥ h − 1`, and `round(0.85h) ≥ 0.85h − 0.5`, both above `h / 2`, so the "most of the height" check still holds.
+  - `device.ts` was not opened. It is expected to treat a delta of 0 as no scroll, which Requirement 16 for a non-positive or non-finite height already needs; the operator should confirm in task 46.
+- Kiro features used: specs, steering files, property-based testing from the spec's correctness properties.

@@ -127,13 +127,14 @@ export function keyLabel(key: string, site: string): string {
 /**
  * How far a scroll key moves the page, in CSS px.
  *
- * Invariants: pure and total; 0 for a screen height that is not finite or not positive;
- * otherwise `round(SCROLL_FRACTION × height)` with the sign of the direction (negative for
- * `up`), so its size never exceeds the screen's height; never -0.
+ * Invariants: pure and total; 0 (no scroll) for a screen height that is not finite or not
+ * positive; otherwise `round(SCROLL_FRACTION × height)` capped at `floor(height)`, with the
+ * sign of the direction (negative for `up`), so its size never exceeds the screen's height
+ * (a screen under 1 px tall gives 0); never -0.
  */
 export function scrollDelta(direction: 'up' | 'down', screenHeight: number): number {
   if (!Number.isFinite(screenHeight) || screenHeight <= 0) return 0;
-  const size = Math.round(SCROLL_FRACTION * screenHeight);
+  const size = Math.min(Math.round(SCROLL_FRACTION * screenHeight), Math.floor(screenHeight));
   if (size === 0) return 0;
   return direction === 'up' ? -size : size;
 }
